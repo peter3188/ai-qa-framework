@@ -264,6 +264,28 @@ describe('G5: diff coverage', () => {
     )
   })
 
+  it('fails when a changed source file lives in a workspace without a coverage report', () => {
+    const diff = parseUnifiedDiff(
+      [
+        added(SRC, { 1: 'a' }),
+        added('apps/other/app/x.ts', { 1: 'export const x = 1' }),
+        added('apps/other/vitest.config.ts', { 1: 'export default {}' }),
+        added('apps/other/test/x.test.ts', { 1: 'it()' }),
+      ].join('\n'),
+    )
+    const ctx = context({
+      diff,
+      coverage: coverageOf({ [SRC]: { 1: 1 } }),
+      coverageWorkspaces: ['apps/web'],
+    })
+    expect(rule(ctx, 'G5')).toMatchObject({
+      status: 'failed',
+      details: ['apps/other/app/x.ts: 이 워크스페이스의 coverage/lcov.info 없음'],
+    })
+    const covered = context({ diff, coverageWorkspaces: ['apps/web', 'apps/other'] })
+    expect(rule(covered, 'G5').status).toBe('passed')
+  })
+
   it('fails without a coverage report and is skipped without a diff', () => {
     expect(rule(context({ coverage: undefined }), 'G5').status).toBe('failed')
     expect(rule(context({ diff: undefined }), 'G5').status).toBe('skipped')

@@ -108,7 +108,7 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
       traceTestFiles: config.trace.testFiles,
       jobs: parseJobs(options.jobs),
       runs,
-      ...(coverage ? { coverage } : {}),
+      ...(coverage ? { coverage, coverageWorkspaces: options.lcov.map(workspaceOf) } : {}),
       ...(diff ? { diff } : {}),
       ...(trace ? { trace } : {}),
       ...(impact ? { impact } : {}),

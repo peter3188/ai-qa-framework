@@ -21,6 +21,8 @@ export interface GateContext {
   runs: readonly TestRunResult[]
   /** Undefined when no coverage report was given. */
   coverage?: LineCoverage
+  /** Workspaces (`apps/web`) that produced a coverage report. */
+  coverageWorkspaces?: readonly string[]
   /** Undefined when there is no base to diff against (e.g. first push). */
   diff?: readonly FileDiff[]
   trace?: TraceReport
@@ -230,11 +232,53 @@ export function diffCoverage(diff: readonly FileDiff[], coverage: LineCoverage) 
   return { ...ratio(covered, total), uncovered }
 }
 
+const SOURCE = /\.(?:[cm]?[jt]sx?|vue)$/
+const CONFIG = /(?:^|\/)[^/]*\.config\.[cm]?[jt]s$|\.d\.ts$/
+
+/**
+ * Changed source files in a workspace that produced no coverage report at all — e.g. Vitest
+ * skipped the report, or the workspace has no tests. Their lines must not silently drop out.
+ */
+export function unmeasuredSources(
+  diff: readonly FileDiff[],
+  coverage: LineCoverage,
+  workspaces: readonly string[],
+  impactConfig: ImpactConfig,
+): string[] {
+  return diff
+    .filter((f) => f.added.length > 0 && SOURCE.test(f.path) && !CONFIG.test(f.path))
+    .filter((f) => !isTestFile(f.path, impactConfig) && !coverage.has(f.path))
+    .filter((f) => {
+      const workspace = f.path.split('/').slice(0, 2).join('/')
+      return f.path.split('/').length > 2 && !workspaces.includes(workspace)
+    })
+    .map((f) => f.path)
+}
+
 /** G5: coverage of the lines this change added or modified. */
-export const diffCoverageRule: Rule = ({ diff, coverage, thresholds }) => {
+export const diffCoverageRule: Rule = ({
+  diff,
+  coverage,
+  coverageWorkspaces,
+  thresholds,
+  impactConfig,
+}) => {
   const title = `Diff coverage ≥ ${thresholds.diffCoverage}%`
   if (!diff) return result('G5', title, 'error', 'skipped', '비교할 기준 커밋 없음')
   if (!coverage) return result('G5', title, 'error', 'failed', '커버리지 리포트(lcov)가 없음')
+  if (coverageWorkspaces) {
+    const missing = unmeasuredSources(diff, coverage, coverageWorkspaces, impactConfig)
+    if (missing.length > 0) {
+      return result(
+        'G5',
+        title,
+        'error',
+        'failed',
+        `커버리지 리포트가 없는 워크스페이스의 소스 변경 ${missing.length}개`,
+        missing.map((path) => `${path}: 이 워크스페이스의 coverage/lcov.info 없음`),
+      )
+    }
+  }
   const measured = diffCoverage(diff, coverage)
   if (measured.percent === null) {
     return result(
