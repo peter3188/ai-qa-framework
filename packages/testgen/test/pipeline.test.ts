@@ -14,8 +14,20 @@ const REQ = {
 
 const DESIGN = JSON.stringify({
   cases: [
-    { criterion: 'AC1', technique: 'boundary-value', description: 'accepts 1', input: '1', expected: 'ok' },
-    { criterion: 'AC2', technique: 'boundary-value', description: 'rejects 0', input: '0', expected: 'below-min' },
+    {
+      criterion: 'AC1',
+      technique: 'boundary-value',
+      description: 'accepts 1',
+      input: '1',
+      expected: 'ok',
+    },
+    {
+      criterion: 'AC2',
+      technique: 'boundary-value',
+      description: 'rejects 0',
+      input: '0',
+      expected: 'below-min',
+    },
   ],
 })
 
@@ -42,10 +54,15 @@ function provider(answers: string[]) {
 }
 
 const strykerReport = (statuses: string[]) =>
-  JSON.stringify({ files: { 'app/utils/cart.ts': { mutants: statuses.map((status) => ({ status })) } } })
+  JSON.stringify({
+    files: { 'app/utils/cart.ts': { mutants: statuses.map((status) => ({ status })) } },
+  })
 
 /** Runner whose results are scripted per command; Stryker writes its report into `files`. */
-function runner(files: Map<string, string>, script: { typecheck?: number[]; test?: number[]; kills?: string[][] } = {}) {
+function runner(
+  files: Map<string, string>,
+  script: { typecheck?: number[]; test?: number[]; kills?: string[][] } = {},
+) {
   const calls: string[] = []
   const take = (list: number[] | undefined) => list?.shift() ?? 0
   const fake: ProcessRunner = {
@@ -60,21 +77,32 @@ function runner(files: Map<string, string>, script: { typecheck?: number[]; test
         const code = take(script.test)
         return { code, output: code ? 'AssertionError: expected 1 to be 2' : 'ok' }
       }
-      files.set('apps/web/reports/testgen/mutation.json', strykerReport(script.kills?.shift() ?? ['Killed', 'Survived']))
+      files.set(
+        'apps/web/reports/testgen/mutation.json',
+        strykerReport(script.kills?.shift() ?? ['Killed', 'Survived']),
+      )
       return { code: 0, output: 'stryker done' }
     },
   }
   return { fake, calls }
 }
 
-function setup(answers: string[], script?: Parameters<typeof runner>[1], extra: Partial<GenerateInput> = {}) {
-  const files = new Map<string, string>([['apps/web/stryker.config.json', '{"mutate":["app/**/*.ts"],"concurrency":2}']])
+function setup(
+  answers: string[],
+  script?: Parameters<typeof runner>[1],
+  extra: Partial<GenerateInput> = {},
+) {
+  const files = new Map<string, string>([
+    ['apps/web/stryker.config.json', '{"mutate":["app/**/*.ts"],"concurrency":2}'],
+  ])
   const writes: string[] = []
   const { llm, prompts } = provider(answers)
   const { fake, calls } = runner(files, script)
   const input: GenerateInput = {
     requirement: REQ,
-    sources: [{ path: 'apps/web/app/utils/cart.ts', content: 'export function validateQuantity() {}' }],
+    sources: [
+      { path: 'apps/web/app/utils/cart.ts', content: 'export function validateQuantity() {}' },
+    ],
     workspaceDir: 'apps/web',
     isNuxt: true,
     provider: llm,
@@ -117,7 +145,9 @@ describe('generateTests', () => {
       mutation: { killed: 1, total: 2, score: 50 },
     })
     expect(files.get('apps/web/test/generated/REQ-001.test.ts')).toBe(`${GOOD}\n`)
-    expect(files.get('test-design/REQ-001.md')).toContain('| 1 | AC1 | 경계값 | accepts 1 | 1 | ok |')
+    expect(files.get('test-design/REQ-001.md')).toContain(
+      '| 1 | AC1 | 경계값 | accepts 1 | 1 | ok |',
+    )
     expect(calls).toEqual([
       'npm run typecheck',
       'npx vitest run test/generated/REQ-001.test.ts',
@@ -171,19 +201,39 @@ describe('generateTests', () => {
 
   it('gives up without code when no design is usable', async () => {
     const wrongCriterion = JSON.stringify({
-      cases: [{ criterion: 'AC9', technique: 'boundary-value', description: 'x', input: '', expected: 'y' }],
+      cases: [
+        {
+          criterion: 'AC9',
+          technique: 'boundary-value',
+          description: 'x',
+          input: '',
+          expected: 'y',
+        },
+      ],
     })
     const { input, calls } = setup(['{}', wrongCriterion, 'nope'])
     const report = await generateTests(input)
 
-    expect(report).toMatchObject({ accepted: false, design: null, uncoveredCriteria: ['AC1', 'AC2'] })
+    expect(report).toMatchObject({
+      accepted: false,
+      design: null,
+      uncoveredCriteria: ['AC1', 'AC2'],
+    })
     expect(report.attempts).toHaveLength(3)
     expect(calls).toEqual([])
   })
 
   it('records criteria the design left uncovered', async () => {
     const onlyAc1 = JSON.stringify({
-      cases: [{ criterion: 'AC1', technique: 'equivalence-partitioning', description: 'x', input: '5', expected: 'ok' }],
+      cases: [
+        {
+          criterion: 'AC1',
+          technique: 'equivalence-partitioning',
+          description: 'x',
+          input: '5',
+          expected: 'ok',
+        },
+      ],
     })
     const { input, files } = setup([onlyAc1, code(GOOD)])
     const report = await generateTests(input)
@@ -207,9 +257,12 @@ describe('generateTests', () => {
   })
 
   it('stops when the model reports a suspected implementation bug after a failing test', async () => {
-    const { input } = setup([DESIGN, code(GOOD), code(GOOD, '0 is accepted although AC2 forbids it')], {
-      test: [1],
-    })
+    const { input } = setup(
+      [DESIGN, code(GOOD), code(GOOD, '0 is accepted although AC2 forbids it')],
+      {
+        test: [1],
+      },
+    )
     const report = await generateTests(input)
 
     expect(report.accepted).toBe(false)

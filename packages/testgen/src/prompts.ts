@@ -15,7 +15,8 @@ export interface PromptContext {
 }
 
 const MAX_SOURCE = 12_000
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}\n/* … truncated … */` : text)
+const clip = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max)}\n/* … truncated … */` : text
 
 export const SYSTEM_PROMPT = `You are a senior QA engineer writing automated tests for a TypeScript project.
 Rules you must follow:
@@ -28,7 +29,10 @@ Rules you must follow:
 
 function sourcesBlock(ctx: PromptContext): string {
   return ctx.sources
-    .map((s) => `### ${s.path} (import from '${s.specifier}')\n\`\`\`\n${clip(s.content, MAX_SOURCE)}\n\`\`\``)
+    .map(
+      (s) =>
+        `### ${s.path} (import from '${s.specifier}')\n\`\`\`\n${clip(s.content, MAX_SOURCE)}\n\`\`\``,
+    )
     .join('\n\n')
 }
 

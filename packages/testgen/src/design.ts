@@ -29,7 +29,10 @@ export function parseDesign(
   const cases = parsed.cases.filter((c) => known.has(c.criterion))
   if (cases.length === 0) throw new Error('the design has no case for any acceptance criterion')
   const covered = new Set(cases.map((c) => c.criterion))
-  return { design: { cases }, uncovered: criteria.map((c) => c.id).filter((id) => !covered.has(id)) }
+  return {
+    design: { cases },
+    uncovered: criteria.map((c) => c.id).filter((id) => !covered.has(id)),
+  }
 }
 
 const TECHNIQUE: Record<TestDesign['cases'][number]['technique'], string> = {

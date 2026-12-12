@@ -22,14 +22,21 @@ function fakeFetch(status: number, body: unknown) {
   return { fetch, calls }
 }
 
-const options = { baseUrl: 'http://localhost:11434/', model: 'm', temperature: 0.2, timeoutMs: 1000 }
+const options = {
+  baseUrl: 'http://localhost:11434/',
+  model: 'm',
+  temperature: 0.2,
+  timeoutMs: 1000,
+}
 
 describe('createOllamaProvider', () => {
   it('posts to /api/chat with format, temperature and num_ctx', async () => {
     const { fetch, calls } = fakeFetch(200, { message: { content: '{"ok":true}' } })
     const llm = createOllamaProvider({ ...options, contextLength: 16384, fetch })
 
-    expect(await llm.complete({ system: 's', prompt: 'p', schema: { type: 'object' } })).toBe('{"ok":true}')
+    expect(await llm.complete({ system: 's', prompt: 'p', schema: { type: 'object' } })).toBe(
+      '{"ok":true}',
+    )
     expect(llm.name).toBe('ollama:m')
     expect(calls[0]?.url).toBe('http://localhost:11434/api/chat')
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
@@ -46,7 +53,10 @@ describe('createOllamaProvider', () => {
 
   it('explains HTTP errors and unreachable runtimes', async () => {
     await expect(
-      createOllamaProvider({ ...options, fetch: fakeFetch(404, 'model "m" not found').fetch }).complete({
+      createOllamaProvider({
+        ...options,
+        fetch: fakeFetch(404, 'model "m" not found').fetch,
+      }).complete({
         system: '',
         prompt: '',
       }),
@@ -55,7 +65,9 @@ describe('createOllamaProvider', () => {
     const offline: Fetch = async () => {
       throw new TypeError('fetch failed')
     }
-    await expect(createOllamaProvider({ ...options, fetch: offline }).complete({ system: '', prompt: '' })).rejects.toThrow(
+    await expect(
+      createOllamaProvider({ ...options, fetch: offline }).complete({ system: '', prompt: '' }),
+    ).rejects.toThrow(
       'cannot reach the local model at http://localhost:11434/api/chat: fetch failed. Is it running?',
     )
   })
@@ -69,7 +81,12 @@ describe('createOllamaProvider', () => {
 describe('createOpenAICompatibleProvider', () => {
   it('posts chat completions with response_format and an optional key', async () => {
     const { fetch, calls } = fakeFetch(200, { choices: [{ message: { content: 'hi' } }] })
-    const llm = createOpenAICompatibleProvider({ ...options, baseUrl: 'http://localhost:1234', apiKey: 'k', fetch })
+    const llm = createOpenAICompatibleProvider({
+      ...options,
+      baseUrl: 'http://localhost:1234',
+      apiKey: 'k',
+      fetch,
+    })
 
     expect(await llm.complete({ system: 's', prompt: 'p', schema: { type: 'object' } })).toBe('hi')
     expect(calls[0]?.url).toBe('http://localhost:1234/v1/chat/completions')
@@ -81,7 +98,10 @@ describe('createOpenAICompatibleProvider', () => {
   })
 
   it('rejects an answer without choices', async () => {
-    const llm = createOpenAICompatibleProvider({ ...options, fetch: fakeFetch(200, { choices: [] }).fetch })
+    const llm = createOpenAICompatibleProvider({
+      ...options,
+      fetch: fakeFetch(200, { choices: [] }).fetch,
+    })
     await expect(llm.complete({ system: '', prompt: '' })).rejects.toThrow('no message content')
   })
 })
@@ -90,7 +110,9 @@ describe('helpers', () => {
   it('builds import specifiers relative to the test file', () => {
     const test = 'apps/web/test/generated/REQ-001.test.ts'
     expect(importSpecifier(test, 'apps/web/app/utils/cart.ts')).toBe('../../app/utils/cart')
-    expect(importSpecifier(test, 'apps/web/app/components/Row.vue')).toBe('../../app/components/Row.vue')
+    expect(importSpecifier(test, 'apps/web/app/components/Row.vue')).toBe(
+      '../../app/components/Row.vue',
+    )
     expect(importSpecifier(test, 'apps/web/test/generated/helper.ts')).toBe('./helper')
   })
 
@@ -104,7 +126,9 @@ describe('helpers', () => {
     const json = JSON.stringify({
       files: {
         a: { mutants: [{ status: 'Killed' }, { status: 'Timeout' }, { status: 'Survived' }] },
-        b: { mutants: [{ status: 'NoCoverage' }, { status: 'CompileError' }, { status: 'Ignored' }] },
+        b: {
+          mutants: [{ status: 'NoCoverage' }, { status: 'CompileError' }, { status: 'Ignored' }],
+        },
       },
     })
     expect(countKills(json)).toEqual({ killed: 2, total: 4, score: 50 })
@@ -117,7 +141,13 @@ describe('helpers', () => {
     )
     const stryker = JSON.parse(
       isolatedStrykerConfig(
-        { $schema: 'x', mutate: ['app/**'], concurrency: 2, htmlReporter: { fileName: 'h' }, vitest: { related: true } },
+        {
+          $schema: 'x',
+          mutate: ['app/**'],
+          concurrency: 2,
+          htmlReporter: { fileName: 'h' },
+          vitest: { related: true },
+        },
         ['app/utils/cart.ts'],
       ),
     )

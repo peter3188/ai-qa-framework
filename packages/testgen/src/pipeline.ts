@@ -16,7 +16,13 @@ import {
   unfence,
   type Criterion,
 } from './design.ts'
-import { codePrompt, designPrompt, fixPrompt, SYSTEM_PROMPT, type PromptContext } from './prompts.ts'
+import {
+  codePrompt,
+  designPrompt,
+  fixPrompt,
+  SYSTEM_PROMPT,
+  type PromptContext,
+} from './prompts.ts'
 
 /** File access relative to the repository root, injected for tests. */
 export interface RepoIO {
@@ -58,7 +64,8 @@ export function importSpecifier(fromFile: string, target: string): string {
   return rel.replace(/\.(?:[cm]?ts)$/, '')
 }
 
-const FORBIDDEN = /\b(?:it|test|describe)\.(?:only|skip|todo)\s*\(|toMatchSnapshot|toMatchInlineSnapshot/
+const FORBIDDEN =
+  /\b(?:it|test|describe)\.(?:only|skip|todo)\s*\(|toMatchSnapshot|toMatchInlineSnapshot/
 
 /** Cheap checks before running anything. */
 export function precheck(code: string, requirementId: string): string | undefined {
@@ -66,7 +73,8 @@ export function precheck(code: string, requirementId: string): string | undefine
     return `no test title references [${requirementId}:ACn]; every title must start with it`
   }
   const forbidden = FORBIDDEN.exec(code)
-  if (forbidden) return `forbidden construct "${forbidden[0]}" (.only/.skip/.todo and snapshots are not allowed)`
+  if (forbidden)
+    return `forbidden construct "${forbidden[0]}" (.only/.skip/.todo and snapshots are not allowed)`
   return undefined
 }
 
@@ -180,16 +188,39 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
   for (let n = 1; n <= input.maxAttempts && !design; n++) {
     log(`design: asking ${input.provider.name} (try ${n})`)
     try {
-      const answer = await input.provider.complete({ system: SYSTEM_PROMPT, prompt: designPrompt(ctx), schema: designJsonSchema })
+      const answer = await input.provider.complete({
+        system: SYSTEM_PROMPT,
+        prompt: designPrompt(ctx),
+        schema: designJsonSchema,
+      })
       ;({ design, uncovered } = parseDesign(answer, req.criteria))
     } catch (error) {
-      attempts.push({ attempt: n, stage: 'design', passed: false, output: (error as Error).message })
+      attempts.push({
+        attempt: n,
+        stage: 'design',
+        passed: false,
+        output: (error as Error).message,
+      })
     }
   }
-  if (!design) return finish(false, null, req.criteria.map((c) => c.id), null)
+  if (!design)
+    return finish(
+      false,
+      null,
+      req.criteria.map((c) => c.id),
+      null,
+    )
   await input.io.write(
     designFile,
-    renderDesignMarkdown({ requirementId: req.id, title: req.title, criteria: req.criteria, design, uncovered, provider: input.provider.name, testFile }),
+    renderDesignMarkdown({
+      requirementId: req.id,
+      title: req.title,
+      criteria: req.criteria,
+      design,
+      uncovered,
+      provider: input.provider.name,
+      testFile,
+    }),
   )
 
   // ---- 2. Code + verification rounds.
@@ -197,15 +228,29 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
   let failure: Failure | undefined
   let mutation: TestgenReport['mutation'] = null
   for (let n = 1; n <= input.maxAttempts; n++) {
-    const prompt = previous && failure ? fixPrompt(ctx, design, previous, failure) : codePrompt(ctx, design)
+    const prompt =
+      previous && failure ? fixPrompt(ctx, design, previous, failure) : codePrompt(ctx, design)
     log(`code: attempt ${n}/${input.maxAttempts}${failure ? ` (fixing ${failure.stage})` : ''}`)
     let code: string
     try {
       const answer = codeAnswerSchema.parse(
-        JSON.parse(unfence(await input.provider.complete({ system: SYSTEM_PROMPT, prompt, schema: codeJsonSchema }))),
+        JSON.parse(
+          unfence(
+            await input.provider.complete({
+              system: SYSTEM_PROMPT,
+              prompt,
+              schema: codeJsonSchema,
+            }),
+          ),
+        ),
       )
       if (answer.suspectedBug.trim() !== '' && failure?.stage === 'test') {
-        attempts.push({ attempt: n, stage: 'test', passed: false, output: `suspected implementation bug: ${answer.suspectedBug}` })
+        attempts.push({
+          attempt: n,
+          stage: 'test',
+          passed: false,
+          output: `suspected implementation bug: ${answer.suspectedBug}`,
+        })
         break
       }
       code = `${unfence(answer.code)}\n`
@@ -233,7 +278,12 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
       return finish(true, design, uncovered, mutation)
     }
     log(`  ✖ ${failure.stage}`)
-    attempts.push({ attempt: n, stage: failure.stage, passed: false, output: failure.output.slice(-4000) })
+    attempts.push({
+      attempt: n,
+      stage: failure.stage,
+      passed: false,
+      output: failure.output.slice(-4000),
+    })
   }
 
   await input.io.remove(testFile)

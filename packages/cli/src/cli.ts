@@ -138,7 +138,11 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
 
   if (command === 'testgen') {
     if (!values.req) return usage('testgen needs --req <REQ-001>')
-    if (values.provider && values.provider !== 'ollama' && values.provider !== 'openai-compatible') {
+    if (
+      values.provider &&
+      values.provider !== 'ollama' &&
+      values.provider !== 'openai-compatible'
+    ) {
       return usage(`--provider must be ollama or openai-compatible (got ${values.provider})`)
     }
     return testgen({

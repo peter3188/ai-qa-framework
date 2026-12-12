@@ -28,7 +28,10 @@ async function post(options: ProviderOptions, path: string, body: unknown): Prom
       signal: AbortSignal.timeout(options.timeoutMs),
     })
   } catch (cause) {
-    const reason = (cause as Error).name === 'TimeoutError' ? `timed out after ${options.timeoutMs} ms` : (cause as Error).message
+    const reason =
+      (cause as Error).name === 'TimeoutError'
+        ? `timed out after ${options.timeoutMs} ms`
+        : (cause as Error).message
     throw new Error(`cannot reach the local model at ${url}: ${reason}. Is it running?`, { cause })
   }
   if (!response.ok) {
@@ -75,7 +78,12 @@ export function createOpenAICompatibleProvider(options: ProviderOptions): LlmPro
         messages: messages(request),
         temperature: options.temperature,
         ...(request.schema
-          ? { response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: request.schema } } }
+          ? {
+              response_format: {
+                type: 'json_schema',
+                json_schema: { name: 'answer', strict: true, schema: request.schema },
+              },
+            }
           : {}),
       })) as { choices?: { message?: { content?: string } }[] }
       const content = body.choices?.[0]?.message?.content

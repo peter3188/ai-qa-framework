@@ -4,7 +4,11 @@ import type { Criterion } from './design.ts'
  * Offline mode (no model): a design table to fill in and a test skeleton with one `it.todo`
  * per acceptance criterion. Nothing is verified; the files are a starting point for a person.
  */
-export function designTemplate(requirementId: string, title: string, criteria: readonly Criterion[]): string {
+export function designTemplate(
+  requirementId: string,
+  title: string,
+  criteria: readonly Criterion[],
+): string {
   return [
     `# 테스트 설계 — ${requirementId} ${title}`,
     '',
@@ -19,7 +23,11 @@ export function designTemplate(requirementId: string, title: string, criteria: r
   ].join('\n')
 }
 
-export function testSkeleton(requirementId: string, title: string, criteria: readonly Criterion[]): string {
+export function testSkeleton(
+  requirementId: string,
+  title: string,
+  criteria: readonly Criterion[],
+): string {
   const escape = (text: string) => text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
   return [
     "import { describe, it } from 'vitest'",

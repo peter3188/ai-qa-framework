@@ -20,7 +20,15 @@ const FILES: Record<string, string> = {
 }
 
 const DESIGN = JSON.stringify({
-  cases: [{ criterion: 'AC1', technique: 'equivalence-partitioning', description: 'adds', input: '1, 2', expected: '3' }],
+  cases: [
+    {
+      criterion: 'AC1',
+      technique: 'equivalence-partitioning',
+      description: 'adds',
+      input: '1, 2',
+      expected: '3',
+    },
+  ],
 })
 const CODE = JSON.stringify({
   code: "import { expect, it } from 'vitest'\nimport { add } from '../../src/math'\nit('[REQ-001:AC1] adds', () => expect(add(1, 2)).toBe(3))",
@@ -78,9 +86,9 @@ describe('qa testgen', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('## AI 테스트 생성 — REQ-001 ✅ 채택')
     expect(result.stdout).toContain('생성 테스트만으로 측정한 mutation: 100% (1/1 탐지)')
-    expect(await readFile(join(cwd, 'packages/lib/test/generated/REQ-001.test.ts'), 'utf8')).toContain(
-      '[REQ-001:AC1] adds',
-    )
+    expect(
+      await readFile(join(cwd, 'packages/lib/test/generated/REQ-001.test.ts'), 'utf8'),
+    ).toContain('[REQ-001:AC1] adds')
     expect(await readFile(join(cwd, 'test-design/REQ-001.md'), 'utf8')).toContain('| 1 | AC1 |')
     const report = JSON.parse(await readFile(join(cwd, 'reports/testgen/REQ-001.json'), 'utf8'))
     expect(report).toMatchObject({ accepted: true, provider: 'fake:m' })
@@ -96,15 +104,18 @@ describe('qa testgen', () => {
 
     expect(result).toEqual({
       exitCode: 0,
-      stdout: 'template written: test-design/REQ-001.md, packages/lib/test/generated/REQ-001.test.ts (no model used)\n',
+      stdout:
+        'template written: test-design/REQ-001.md, packages/lib/test/generated/REQ-001.test.ts (no model used)\n',
     })
-    expect(await readFile(join(cwd, 'packages/lib/test/generated/REQ-001.test.ts'), 'utf8')).toContain(
-      "it.todo('[REQ-001:AC1] adds two numbers')",
-    )
+    expect(
+      await readFile(join(cwd, 'packages/lib/test/generated/REQ-001.test.ts'), 'utf8'),
+    ).toContain("it.todo('[REQ-001:AC1] adds two numbers')")
   })
 
   it('fails for unknown requirements and requirements without matching sources', async () => {
-    expect((await testgen({ cwd, ...base, requirement: 'REQ-404' })).stdout).toBe('unknown requirement REQ-404\n')
+    expect((await testgen({ cwd, ...base, requirement: 'REQ-404' })).stdout).toBe(
+      'unknown requirement REQ-404\n',
+    )
     expect((await testgen({ cwd, ...base, requirement: 'REQ-002' })).stdout).toBe(
       'REQ-002 has no components matching a source file\n',
     )
@@ -112,15 +123,20 @@ describe('qa testgen', () => {
 
   it('validates arguments', async () => {
     expect((await run(['testgen'], cwd)).stdout).toContain('testgen needs --req <REQ-001>')
-    expect((await run(['testgen', '--req', 'REQ-001', '--provider', 'cloud'], cwd)).stdout).toContain(
-      '--provider must be ollama or openai-compatible (got cloud)',
-    )
+    expect(
+      (await run(['testgen', '--req', 'REQ-001', '--provider', 'cloud'], cwd)).stdout,
+    ).toContain('--provider must be ollama or openai-compatible (got cloud)')
   })
 
   it('tells the user when the local model is not running', async () => {
-    const result = await run(['testgen', '--req', 'REQ-001', '--base-url', 'http://127.0.0.1:9'], cwd)
+    const result = await run(
+      ['testgen', '--req', 'REQ-001', '--base-url', 'http://127.0.0.1:9'],
+      cwd,
+    )
     expect(result.exitCode).toBe(1)
     const report = JSON.parse(await readFile(join(cwd, 'reports/testgen/REQ-001.json'), 'utf8'))
-    expect(report.attempts[0].output).toContain('cannot reach the local model at http://127.0.0.1:9/api/chat')
+    expect(report.attempts[0].output).toContain(
+      'cannot reach the local model at http://127.0.0.1:9/api/chat',
+    )
   })
 })

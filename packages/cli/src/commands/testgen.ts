@@ -69,14 +69,22 @@ export async function testgen(options: TestgenOptions): Promise<CommandResult> {
   const project = matched[0]?.project
   if (!project) return { exitCode: 1, stdout: 'no workspace found\n' }
   const sources = await Promise.all(
-    matched.filter((m) => m.project === project).map(async (m) => ({ path: m.path, content: await files.read(m.path) })),
+    matched
+      .filter((m) => m.project === project)
+      .map(async (m) => ({ path: m.path, content: await files.read(m.path) })),
   )
   const isNuxt = project.nuxt !== undefined
 
   if (options.template) {
     const testFile = `${project.dir}/test/generated/${requirement.id}.test.ts`
-    await files.write(`test-design/${requirement.id}.md`, designTemplate(requirement.id, requirement.title, requirement.criteria))
-    await files.write(testFile, testSkeleton(requirement.id, requirement.title, requirement.criteria))
+    await files.write(
+      `test-design/${requirement.id}.md`,
+      designTemplate(requirement.id, requirement.title, requirement.criteria),
+    )
+    await files.write(
+      testFile,
+      testSkeleton(requirement.id, requirement.title, requirement.criteria),
+    )
     return {
       exitCode: 0,
       stdout: `template written: test-design/${requirement.id}.md, ${testFile} (no model used)\n`,
@@ -84,8 +92,16 @@ export async function testgen(options: TestgenOptions): Promise<CommandResult> {
   }
 
   // Style example: an existing unit test of the same workspace (prefer one that imports a source).
-  const tests = project.files.filter((f) => /\/test\/.*\.test\.ts$/.test(f) && !f.includes('/generated/'))
-  const names = sources.map((s) => s.path.split('/').pop()?.replace(/\.(?:ts|vue)$/, '') ?? '')
+  const tests = project.files.filter(
+    (f) => /\/test\/.*\.test\.ts$/.test(f) && !f.includes('/generated/'),
+  )
+  const names = sources.map(
+    (s) =>
+      s.path
+        .split('/')
+        .pop()
+        ?.replace(/\.(?:ts|vue)$/, '') ?? '',
+  )
   let example: { path: string; content: string } | undefined
   for (const path of tests) {
     const content = await files.read(path)
@@ -101,7 +117,9 @@ export async function testgen(options: TestgenOptions): Promise<CommandResult> {
     temperature: settings.temperature,
     timeoutMs: settings.timeoutMs,
     contextLength: settings.contextLength,
-    ...(process.env[settings.apiKeyEnv] ? { apiKey: process.env[settings.apiKeyEnv] as string } : {}),
+    ...(process.env[settings.apiKeyEnv]
+      ? { apiKey: process.env[settings.apiKeyEnv] as string }
+      : {}),
   }
   const llm =
     options.llm ??
@@ -110,7 +128,12 @@ export async function testgen(options: TestgenOptions): Promise<CommandResult> {
       : createOllamaProvider(providerOptions))
 
   const report = await generateTests({
-    requirement: { id: requirement.id, title: requirement.title, criteria: requirement.criteria, text },
+    requirement: {
+      id: requirement.id,
+      title: requirement.title,
+      criteria: requirement.criteria,
+      text,
+    },
     sources,
     ...(example ? { example } : {}),
     workspaceDir: project.dir,
@@ -125,7 +148,10 @@ export async function testgen(options: TestgenOptions): Promise<CommandResult> {
   })
 
   const validated = testgenReportSchema.parse(report)
-  await files.write(`${options.out}/${requirement.id}.json`, `${JSON.stringify(validated, null, 2)}\n`)
+  await files.write(
+    `${options.out}/${requirement.id}.json`,
+    `${JSON.stringify(validated, null, 2)}\n`,
+  )
   const markdown = renderTestgenMarkdown(validated)
   if (options.summary) await appendFile(options.summary, markdown)
   return { exitCode: validated.accepted ? 0 : 1, stdout: markdown }
@@ -141,7 +167,9 @@ export function renderTestgenMarkdown(report: TestgenReport): string {
     '',
     `- 모델: \`${report.provider}\` · 시도 ${report.attempts.length}회 · ${Math.round(report.durationMs / 1000)}초`,
     `- 설계: \`${report.designFile}\` (${report.design?.cases.length ?? 0}개 케이스)` +
-      (report.uncoveredCriteria.length > 0 ? ` · 케이스 없는 AC: ${report.uncoveredCriteria.join(', ')}` : ''),
+      (report.uncoveredCriteria.length > 0
+        ? ` · 케이스 없는 AC: ${report.uncoveredCriteria.join(', ')}`
+        : ''),
     `- 테스트: ${report.accepted ? `\`${report.testFile}\`` : '(검증 실패로 삭제됨)'}`,
     `- 생성 테스트만으로 측정한 mutation: ${mutation}`,
     '',
@@ -152,6 +180,7 @@ export function renderTestgenMarkdown(report: TestgenReport): string {
         `| ${a.attempt} | ${a.stage} | ${a.passed ? '✅' : `❌ ${(a.output ?? '').split('\n').find((l) => l.trim()) ?? ''}`.slice(0, 160).replace(/\|/g, '\\|')} |`,
     ),
   ]
-  if (report.accepted) lines.push('', '> 생성 테스트는 사람이 리뷰한 뒤 merge하세요 (CLAUDE.md: `ai-generated` 라벨).')
+  if (report.accepted)
+    lines.push('', '> 생성 테스트는 사람이 리뷰한 뒤 merge하세요 (CLAUDE.md: `ai-generated` 라벨).')
   return `${lines.join('\n')}\n`
 }
