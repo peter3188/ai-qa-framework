@@ -62,6 +62,38 @@ export function importSpecifier(fromFile: string, target: string): string {
   return rel.replace(/\.(?:[cm]?ts)$/, '')
 }
 
+const stripExt = (path: string) => path.replace(/\.(?:[cm]?[jt]s)$/, '')
+
+/**
+ * Rewrites imports that clearly mean one of the sources (same path tail) to the exact specifier.
+ * Small models often ignore the given path (`~/app/components/X.vue`, `../app/utils/cart.ts`);
+ * this is deterministic and only touches specifiers that match exactly one source.
+ */
+export function fixImports(code: string, sources: readonly { path: string; specifier: string }[]): {
+  code: string
+  fixed: string[]
+} {
+  const fixed: string[] = []
+  const result = code.replace(
+    /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bvi\.mock\(\s*)(['"])([^'"]+)\2/g,
+    (match, prefix: string, quote: string, specifier: string) => {
+      if (sources.some((s) => s.specifier === specifier)) return match
+      // Only relative or aliased paths can mean a project file; packages and #virtual stay.
+      if (!/^(?:\.{1,2}\/|~~?\/|@@?\/)/.test(specifier)) return match
+      const tail = stripExt(specifier.replace(/^(?:(?:\.{1,2}|~~?|@@?)\/)+/, ''))
+      const candidates = sources.filter((s) => {
+        const target = stripExt(s.path)
+        return tail.includes('/') ? target.endsWith(`/${tail}`) : target.split('/').pop() === tail
+      })
+      if (candidates.length !== 1) return match
+      const replacement = (candidates[0] as { specifier: string }).specifier
+      fixed.push(`${specifier} → ${replacement}`)
+      return `${prefix}${quote}${replacement}${quote}`
+    },
+  )
+  return { code: result, fixed }
+}
+
 const FORBIDDEN =
   /\b(?:it|test|describe)\.(?:only|skip|todo)\s*\(|toMatchSnapshot|toMatchInlineSnapshot/
 
@@ -234,7 +266,9 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
       const answer = parseCodeAnswer(
         await input.provider.complete({ system: SYSTEM_PROMPT, prompt }),
       )
-      code = `${answer.code}\n`
+      const repaired = fixImports(answer.code, ctx.sources)
+      if (repaired.fixed.length > 0) log(`  fixed imports: ${repaired.fixed.join(', ')}`)
+      code = `${repaired.code}\n`
       // Only a bug report when the model kept the failing file unchanged, as the prompt asks;
       // small models also use the field for their own mistakes.
       if (answer.suspectedBug.trim() !== '' && failure?.stage === 'test' && code === previous) {
