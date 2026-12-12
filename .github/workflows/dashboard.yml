@@ -1,0 +1,133 @@
+# QA dashboard (docs/architecture.md §3.3 dashboard, ADR-018).
+# After each `ci` run: add its snapshot to the `qa-data` branch, rebuild the static dashboard and
+# deploy it to GitHub Pages (Settings → Pages → Source: GitHub Actions).
+#
+# Security: the snapshot artifact was written by the code of the CI run, which can be a pull
+# request. Only runs of this repository are recorded (no forks), the run identity comes from the
+# workflow_run event (not from the artifact), and `qa dashboard publish` validates the snapshot
+# with the core schema. Nothing from the artifact is executed.
+name: dashboard
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-data
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22
+
+jobs:
+  record:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion != 'cancelled' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - name: Download the snapshot of the CI run
+        id: snapshot
+        if: github.event_name == 'workflow_run'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: dashboard-snapshot
+          path: ${{ runner.temp }}/snapshot
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Check out qa-data (created on first use)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin qa-data > /dev/null; then
+            git fetch --depth 1 origin qa-data
+            git worktree add qa-data FETCH_HEAD
+            git -C qa-data switch -c qa-data
+          else
+            git worktree add --orphan -b qa-data qa-data
+          fi
+      - name: qa dashboard publish
+        if: steps.snapshot.outcome == 'success'
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          REF: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          args=(--run-id "$RUN_ID" --run-url "$RUN_URL" --sha "$SHA" --ref "$REF" --event "$EVENT")
+          [ -n "$PR" ] && args+=(--pr "$PR")
+          npm run qa -- dashboard publish --snapshot "$RUNNER_TEMP/snapshot/snapshot.json" --data qa-data "${args[@]}"
+      - name: Push qa-data
+        run: |
+          cd qa-data
+          git add -A
+          if git diff --cached --quiet; then echo "no data change"; exit 0; fi
+          git commit -q -m "data: CI run ${{ github.event.workflow_run.id || github.run_id }}"
+          git push origin qa-data
+
+  deploy:
+    needs: record
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        continue-on-error: true
+        with:
+          ref: qa-data
+          path: qa-data
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci
+      - name: Build the static dashboard
+        env:
+          NUXT_APP_BASE_URL: /${{ github.event.repository.name }}/
+        run: npm run generate --workspace @aqf/dashboard
+      - name: Add the data files
+        run: |
+          out=apps/dashboard/.output/public
+          mkdir -p "$out/data"
+          if [ -f qa-data/index.json ]; then
+            cp qa-data/index.json "$out/data/"
+            cp -r qa-data/runs "$out/data/"
+          fi
+          # SPA fallback for links like /?run=… is index.html; 404.html helps deep links.
+          [ -f "$out/404.html" ] || cp "$out/index.html" "$out/404.html"
+      - id: pages
+        uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/dashboard/.output/public
+      - uses: actions/deploy-pages@v4

@@ -128,15 +128,18 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-reports
-          path: apps/sample-app/reports/
+          # package.json keeps the artifact root at apps/ even when only one app has reports.
+          path: |
+            apps/*/package.json
+            apps/*/reports/
           retention-days: 14
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: |
-            apps/sample-app/playwright-report/
-            apps/sample-app/test-results/
+            apps/*/playwright-report/
+            apps/*/test-results/
           retention-days: 14
 
   mutation:
@@ -192,7 +195,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: e2e-reports
-          path: apps/sample-app/reports
+          path: apps
       - uses: actions/download-artifact@v4
         with:
           name: impact
@@ -202,14 +205,14 @@ jobs:
         run: |
           args=()
           while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
-          [ -f apps/sample-app/reports/e2e.json ] && args+=(--playwright apps/sample-app/reports/e2e.json)
+          for f in apps/*/reports/e2e.json; do [ -f "$f" ] && args+=(--playwright "$f"); done
           npm run qa -- impact verify "${args[@]}" --summary "$GITHUB_STEP_SUMMARY"
       - name: qa trace
         run: |
           # qa.config.ts `trace.testFiles` (default apps/**) decides which tests count.
           args=()
           while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
-          [ -f apps/sample-app/reports/e2e.json ] && args+=(--playwright apps/sample-app/reports/e2e.json)
+          for f in apps/*/reports/e2e.json; do [ -f "$f" ] && args+=(--playwright "$f"); done
           npm run qa -- trace "${args[@]}" --strict --summary "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
@@ -249,7 +252,7 @@ jobs:
         continue-on-error: true
         with:
           name: e2e-reports
-          path: apps/sample-app/reports
+          path: apps
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
@@ -276,7 +279,7 @@ jobs:
           while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
           while IFS= read -r f; do args+=(--lcov "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/coverage/lcov.info' -print | sort)
           while IFS= read -r f; do args+=(--mutation "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/mutation/mutation.json' -print | sort)
-          [ -f apps/sample-app/reports/e2e.json ] && args+=(--playwright apps/sample-app/reports/e2e.json)
+          for f in apps/*/reports/e2e.json; do [ -f "$f" ] && args+=(--playwright "$f"); done
           [ -f reports/trace/trace.json ] && args+=(--trace reports/trace/trace.json)
           [ -f reports/impact/impact.json ] && args+=(--impact reports/impact/impact.json)
           set +e
@@ -303,6 +306,31 @@ jobs:
         with:
           name: gate
           path: reports/gate/
+          retention-days: 30
+      - name: qa dashboard collect (snapshot for the QA dashboard)
+        if: always()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REF: ${{ github.head_ref || github.ref_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
+          while IFS= read -r f; do args+=(--mutation "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/mutation/mutation.json' -print | sort)
+          for f in apps/*/reports/e2e.json; do [ -f "$f" ] && args+=(--playwright "$f"); done
+          [ -f reports/gate/gate.json ] && args+=(--gate reports/gate/gate.json)
+          [ -f reports/trace/trace.json ] && args+=(--trace reports/trace/trace.json)
+          [ -f reports/impact/impact.json ] && args+=(--impact reports/impact/impact.json)
+          [ -n "$PR" ] && args+=(--pr "$PR")
+          npm run qa -- dashboard collect "${args[@]}" --sha "$SHA" --ref "$REF" \
+            --event "$GITHUB_EVENT_NAME" --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --run-url "$RUN_URL"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-snapshot
+          path: reports/dashboard/snapshot.json
+          if-no-files-found: ignore
           retention-days: 30
       - name: Enforce gate result
         if: always()

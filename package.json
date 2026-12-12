@@ -17,7 +17,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test:unit",
     "test:unit": "npm run test:unit --workspaces --if-present",
-    "test:e2e": "npm run test:e2e --workspace @aqf/sample-app",
+    "test:e2e": "npm run test:e2e --workspaces --if-present",
     "qa": "node --disable-warning=ExperimentalWarning packages/cli/src/main.ts",
     "req:lint": "npm run qa -- req lint",
     "incident:lint": "npm run qa -- incident lint",
