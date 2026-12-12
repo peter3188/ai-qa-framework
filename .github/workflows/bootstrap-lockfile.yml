@@ -5,6 +5,11 @@ name: bootstrap-lockfile
 
 on:
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: Delete package-lock.json and resolve from scratch
+        type: boolean
+        default: true
   push:
     branches: ['feature/**', 'chore/**', 'fix/**']
     paths:
@@ -27,8 +32,16 @@ jobs:
       - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
         run: npm install -g npm@11
       - name: Install and refresh lockfile
+        env:
+          FRESH: ${{ github.event_name != 'workflow_dispatch' || inputs.fresh }}
         run: |
+          # Resolve from scratch so a stale tree cannot leak into the new lockfile.
+          if [ "$FRESH" = "true" ]; then rm -f package-lock.json; fi
           if ! npm install --no-audit --no-fund; then
+            echo "::group::diagnostics"
+            npm ls nuxt @nuxt/cli --all || true
+            ls node_modules/.bin apps/sample-app/node_modules/.bin 2>/dev/null | grep -i nux || true
+            echo "::endgroup::"
             echo "::group::npm debug log (npm $(npm -v))"
             tail -n 120 "$(ls -t ~/.npm/_logs/*-debug-0.log | head -1)"
             echo "::endgroup::"
