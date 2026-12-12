@@ -58,3 +58,11 @@ describe('cart totals', () => {
     expect(formatKrw(3500)).toBe('3,500원')
   })
 })
+
+describe('DEMO (not for merge)', () => {
+  it('[REQ-002:AC2] fails on purpose', () => {
+    expect(cartTotal([])).toBe(1)
+  })
+
+  it.skip('is skipped without an issue link', () => {})
+})

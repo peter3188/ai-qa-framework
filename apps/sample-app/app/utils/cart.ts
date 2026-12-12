@@ -41,3 +41,10 @@ export function cartTotal(items: readonly CartItem[]): number {
 export function formatKrw(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`
 }
+
+/** DEMO (not for merge): intentionally untested to show the diff coverage rule. */
+export function applyDiscount(total: number, percent: number): number {
+  if (percent <= 0) return total
+  if (percent >= 100) return 0
+  return Math.round(total * (1 - percent / 100))
+}
