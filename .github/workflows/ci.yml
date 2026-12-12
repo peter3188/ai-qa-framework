@@ -51,6 +51,13 @@ jobs:
       - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
         run: npm install -g npm@11
       - run: npm ci
+      - name: TEMP probe nuxt generated types
+        if: matrix.node == 22
+        run: |
+          cd apps/sample-app/.nuxt && ls -1 && ls -1 types | head -30
+          echo "=== imports.d.ts"; grep -n "app/\|from '\.\./" imports.d.ts | head -40 || true
+          echo "=== components.d.ts"; grep -n "CartItemRow\|NuxtPage" components.d.ts types/components.d.ts 2>/dev/null | head -20 || true
+          echo "=== tsconfig paths"; node -e "const t=require('./tsconfig.app.json');console.log(JSON.stringify(t.compilerOptions.paths,null,1).slice(0,1500))" || true
       - run: npm run test:unit
       - if: always() && matrix.node == 22
         uses: actions/upload-artifact@v4
