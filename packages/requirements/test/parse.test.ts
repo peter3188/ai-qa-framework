@@ -39,7 +39,7 @@ describe('parseRequirement', () => {
   })
 
   it('accepts CRLF line endings, a BOM, "*" bullets, full-width colons and English headings', () => {
-    const content = `﻿---\r\nid: REQ-001\r\ntitle: T\r\npriority: low\r\n---\r\n## Acceptance Criteria\r\n* AC1：one\r\n`
+    const content = `\uFEFF---\r\nid: REQ-001\r\ntitle: T\r\npriority: low\r\n---\r\n## Acceptance Criteria\r\n* AC1：one\r\n`
     const { requirement, issues } = parseRequirement(content, 'REQ-001.md')
 
     expect(issues).toEqual([])

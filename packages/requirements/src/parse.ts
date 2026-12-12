@@ -40,7 +40,7 @@ export interface ParseResult {
 }
 
 function splitFrontmatter(content: string): { data: string; body: string } | undefined {
-  const normalized = content.replace(/^﻿/, '').replace(/\r\n/g, '\n')
+  const normalized = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
   if (!normalized.startsWith('---\n')) return undefined
   const end = normalized.indexOf('\n---', 4)
   if (end === -1) return undefined
