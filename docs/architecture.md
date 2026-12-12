@@ -155,7 +155,8 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 - 모든 결과를 core 스키마로 정규화해 `.qa/results/<run-id>/`에 저장.
 
 #### gate (Quality Gate)
-- 규칙은 `qa.config.ts`의 선언형 정책. 규칙별 `level: error | warn`.
+- 규칙은 `qa.config.ts`의 선언형 정책. 규칙별 `level: error | warn`. 설정 파일은 Node 타입 스트리핑으로 그대로 import(ADR-011).
+- 입력 파서: `git diff -U0`(탭·따옴표 경로 처리), lcov(`SF:` 상대/절대 경로 → 저장소 기준), 여러 lcov 병합.
 - 입력: 정규화 결과 + `impact.json` + git diff. 출력: `gate-result.json`, GitHub Job Summary, PR 스티키 코멘트, exit code.
 - 규칙 목록과 임계값은 `docs/qa-strategy.md` §5.
 

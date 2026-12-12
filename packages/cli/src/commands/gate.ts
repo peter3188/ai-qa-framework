@@ -1,0 +1,124 @@
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import {
+  impactReportSchema,
+  traceReportSchema,
+  type GitClient,
+  type TestRunResult,
+} from '@aqf/core'
+import {
+  evaluateGate,
+  mergeCoverage,
+  parseLcov,
+  parseUnifiedDiff,
+  renderGateMarkdown,
+  workspaceOf,
+  type FileDiff,
+} from '@aqf/gate'
+import { createGitClient } from '@aqf/impact'
+import { fromPlaywrightJson, fromVitestJson } from '@aqf/runner'
+import { loadQaConfig } from '../config.ts'
+import type { CommandResult } from './req-lint.ts'
+
+export interface GateOptions {
+  cwd: string
+  vitest: string[]
+  playwright: string[]
+  lcov: string[]
+  trace?: string
+  impact?: string
+  /** `toJSON(needs)` from GitHub Actions, or a plain `{ job: result }` object. */
+  jobs?: string
+  base?: string
+  head: string
+  out: string
+  summary?: string
+  runUrl?: string
+  git?: GitClient
+  now?: Date
+}
+
+/** `{ unit: { result: 'success' } }` or `{ unit: 'success' }` → `{ unit: 'success' }` */
+export function parseJobs(json: string | undefined): Record<string, string> {
+  if (!json) return {}
+  const parsed = JSON.parse(json) as Record<string, string | { result?: string }>
+  return Object.fromEntries(
+    Object.entries(parsed).map(([name, value]) => [
+      name,
+      typeof value === 'string' ? value : (value.result ?? 'unknown'),
+    ]),
+  )
+}
+
+const NO_BASE = /^0+$/
+
+/** `qa gate` — evaluates the Quality Gate and writes gate.json / comment.md. */
+export async function gate(options: GateOptions): Promise<CommandResult> {
+  const { cwd } = options
+  const config = await loadQaConfig(cwd)
+  const text = (path: string) => readFile(resolve(cwd, path), 'utf8')
+  const json = async (path: string): Promise<unknown> => JSON.parse(await text(path))
+
+  const runs: TestRunResult[] = []
+  for (const path of options.vitest) runs.push(fromVitestJson(await json(path), { cwd }))
+  for (const path of options.playwright) runs.push(fromPlaywrightJson(await json(path), { cwd }))
+
+  const coverage =
+    options.lcov.length === 0
+      ? undefined
+      : mergeCoverage(
+          await Promise.all(
+            options.lcov.map(async (path) =>
+              parseLcov(await text(path), { repoRoot: cwd, workspaceDir: workspaceOf(path) }),
+            ),
+          ),
+        )
+
+  let diff: FileDiff[] | undefined
+  const notes: string[] = []
+  if (options.base && !NO_BASE.test(options.base)) {
+    try {
+      const git = options.git ?? createGitClient(cwd)
+      diff = parseUnifiedDiff(await git.unifiedDiff(options.base, options.head))
+    } catch (error) {
+      notes.push(`git diff 실패, 변경 기반 규칙 건너뜀: ${(error as Error).message.split('\n')[0]}`)
+    }
+  }
+
+  const optional = async <T>(path: string | undefined, parse: (v: unknown) => T, label: string) => {
+    if (!path) return undefined
+    try {
+      return parse(await json(path))
+    } catch {
+      notes.push(`${label}(${path})를 읽지 못해 관련 규칙 건너뜀`)
+      return undefined
+    }
+  }
+  const trace = await optional(options.trace, (v) => traceReportSchema.parse(v), '추적성 리포트')
+  const impact = await optional(options.impact, (v) => impactReportSchema.parse(v), '영향 분석 리포트')
+
+  const report = evaluateGate(
+    {
+      thresholds: config.gate,
+      impactConfig: config.impact,
+      jobs: parseJobs(options.jobs),
+      runs,
+      ...(coverage ? { coverage } : {}),
+      ...(diff ? { diff } : {}),
+      ...(trace ? { trace } : {}),
+      ...(impact ? { impact } : {}),
+    },
+    options.now,
+  )
+
+  const markdown =
+    renderGateMarkdown(report, options.runUrl ? { runUrl: options.runUrl } : {}) +
+    notes.map((n) => `\n> ${n}\n`).join('')
+  const outDir = resolve(cwd, options.out)
+  await mkdir(outDir, { recursive: true })
+  await writeFile(join(outDir, 'gate.json'), `${JSON.stringify(report, null, 2)}\n`)
+  await writeFile(join(outDir, 'comment.md'), markdown)
+  if (options.summary) await appendFile(options.summary, markdown)
+
+  return { exitCode: report.passed ? 0 : 1, stdout: markdown }
+}

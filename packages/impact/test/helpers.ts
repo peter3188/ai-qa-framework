@@ -16,8 +16,9 @@ export async function createRepo(files: Record<string, string>): Promise<string>
 export const removeRepo = (root: string) => rm(root, { recursive: true, force: true })
 
 /** GitClient that returns a fixed list of changes. */
-export const fakeGit = (changed: ChangedFile[]): GitClient => ({
+export const fakeGit = (changed: ChangedFile[], diff = ''): GitClient => ({
   changedFiles: async () => changed,
+  unifiedDiff: async () => diff,
 })
 
 export const modified = (...paths: string[]): ChangedFile[] =>

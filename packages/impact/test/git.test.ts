@@ -80,6 +80,10 @@ describe('createGitClient (real git)', () => {
 
     const changed = await createGitClient(root).changedFiles('main', 'HEAD')
 
+    const diff = await createGitClient(root).unifiedDiff('main', 'HEAD')
+    expect(diff).toContain('+export const edit = 2')
+    expect(diff).not.toContain('keep = 2')
+
     expect(changed.sort((a, b) => a.path.localeCompare(b.path))).toEqual([
       { path: 'edit.ts', status: 'modified' },
       { path: 'gone.ts', status: 'deleted' },

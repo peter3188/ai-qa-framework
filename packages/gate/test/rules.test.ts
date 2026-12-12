@@ -1,0 +1,337 @@
+import {
+  defineQaConfig,
+  impactReportSchema,
+  parseTestRunResult,
+  traceReportSchema,
+  type TestRunResult,
+} from '@aqf/core'
+import { describe, expect, it } from 'vitest'
+import {
+  evaluateGate,
+  lineRanges,
+  parseUnifiedDiff,
+  renderGateMarkdown,
+  COMMENT_MARKER,
+  type GateContext,
+  type LineCoverage,
+} from '../src/index.ts'
+
+const config = defineQaConfig()
+
+function run(
+  tool: string,
+  tests: { name: string; status?: string; filePath?: string; flaky?: boolean; tags?: string[] }[],
+): TestRunResult {
+  return parseTestRunResult({
+    results: {
+      tool: { name: tool },
+      summary: { tests: tests.length, passed: 0, failed: 0, skipped: 0, start: 0, stop: 0 },
+      tests: tests.map((t) => ({ status: 'passed', duration: 1, ...t })),
+    },
+  })
+}
+
+/** Builds a `git diff -U0` text adding `lines` (line number → text) to `path`. */
+function added(path: string, lines: Record<number, string>, removed: Record<number, string> = {}): string {
+  const body = [
+    ...Object.entries(removed).flatMap(([n, text]) => [`@@ -${n} +${n},0 @@`, `-${text}`]),
+    ...Object.entries(lines).flatMap(([n, text]) => [`@@ -${n},0 +${n} @@`, `+${text}`]),
+  ]
+  return [`diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`, ...body].join('\n')
+}
+
+const coverageOf = (files: Record<string, Record<number, number>>): LineCoverage =>
+  new Map(
+    Object.entries(files).map(([file, lines]) => [
+      file,
+      new Map(Object.entries(lines).map(([line, hits]) => [Number(line), hits])),
+    ]),
+  )
+
+const SRC = 'apps/web/app/utils/price.ts'
+const TEST = 'apps/web/test/unit/price.test.ts'
+
+function context(overrides: Partial<GateContext> = {}): GateContext {
+  return {
+    thresholds: config.gate,
+    impactConfig: config.impact,
+    jobs: { static: 'success', impact: 'success', unit: 'success', e2e: 'success', trace: 'success' },
+    runs: [run('vitest', [{ name: '[REQ-001:AC1] sums', filePath: TEST }])],
+    diff: parseUnifiedDiff(added(SRC, { 1: 'export const a = 1', 2: 'export const b = 2' })),
+    coverage: coverageOf({ [SRC]: { 1: 1, 2: 1, 3: 0 } }),
+    ...overrides,
+  }
+}
+
+const rule = (ctx: GateContext, id: string) => {
+  const found = evaluateGate(ctx).rules.find((r) => r.id === id)
+  if (!found) throw new Error(`rule ${id} missing`)
+  return found
+}
+
+describe('evaluateGate — a good change', () => {
+  const report = evaluateGate(context(), new Date('2026-12-12T00:00:00.000Z'))
+
+  it('passes with every blocking rule green', () => {
+    expect(report.passed).toBe(true)
+    expect(report.rules.map((r) => `${r.id}:${r.status}`)).toEqual([
+      'G0:passed',
+      'G1:passed',
+      'G2:passed',
+      'G3:passed',
+      'G4:passed',
+      'G5:passed',
+      'G6:skipped',
+      'G7:skipped',
+      'G8:skipped',
+      'G9:passed',
+      'G10:passed',
+    ])
+  })
+
+  it('records metrics', () => {
+    expect(report.metrics).toEqual({
+      diffCoverage: 100,
+      lineCoverage: 66.7,
+      tests: 1,
+      failedTests: 0,
+      flakyTests: 0,
+    })
+  })
+})
+
+describe('G0–G2: jobs and test results', () => {
+  it('G0 fails when a supporting job failed', () => {
+    const g0 = rule(context({ jobs: { static: 'success', impact: 'failure', trace: 'success' } }), 'G0')
+    expect(g0).toMatchObject({ status: 'failed', details: ['impact: failure'] })
+  })
+
+  it('G1 fails when the static job failed and blocks the gate', () => {
+    const ctx = context({ jobs: { static: 'failure' } })
+    expect(rule(ctx, 'G1')).toMatchObject({ status: 'failed', summary: 'static 잡: failure' })
+    expect(evaluateGate(ctx).passed).toBe(false)
+  })
+
+  it('G2 lists failing tests and failed test jobs', () => {
+    const ctx = context({
+      jobs: { static: 'success', unit: 'failure', e2e: 'success' },
+      runs: [run('vitest', [{ name: 'breaks', status: 'failed', filePath: TEST }, { name: 'ok' }])],
+    })
+    expect(rule(ctx, 'G2')).toMatchObject({
+      status: 'failed',
+      summary: '실패 1건 / 2건',
+      details: ['unit 잡: failure', `vitest: ${TEST} — breaks`],
+    })
+  })
+
+  it('G2 passes when nothing ran (enforce mode selected nothing)', () => {
+    expect(rule(context({ runs: [] }), 'G2')).toMatchObject({ status: 'passed', summary: '실행된 테스트 없음' })
+  })
+})
+
+describe('G3: incident regression tests', () => {
+  it('fails when an incident test is skipped', () => {
+    const ctx = context({
+      runs: [run('vitest', [{ name: '@INC-2026-001 keeps total', status: 'skipped', filePath: TEST }])],
+    })
+    expect(rule(ctx, 'G3')).toMatchObject({
+      status: 'failed',
+      details: ['INC-2026-001 테스트가 skipped: @INC-2026-001 keeps total'],
+    })
+  })
+
+  it('fails when an incident reference is removed from a test file', () => {
+    const diff = parseUnifiedDiff(added(TEST, {}, { 7: "it('@INC-2026-001 keeps total', () => {" }))
+    expect(rule(context({ diff }), 'G3').details).toEqual([
+      `${TEST}: INC-2026-001 참조가 삭제됨 (원래 7행)`,
+    ])
+  })
+
+  it('allows moving an incident test (removed and re-added)', () => {
+    const diff = parseUnifiedDiff(
+      [
+        added(TEST, {}, { 7: "it('@INC-2026-001 keeps total', () => {" }),
+        added('apps/web/test/unit/other.test.ts', { 3: "it('@INC-2026-001 keeps total', () => {" }),
+      ].join('\n'),
+    )
+    expect(rule(context({ diff }), 'G3').status).toBe('passed')
+  })
+
+  it('counts passing incident tests', () => {
+    const ctx = context({ runs: [run('playwright', [{ name: 'total', tags: ['INC-2026-002'] }])] })
+    expect(rule(ctx, 'G3').summary).toBe('장애 회귀 테스트 1건 통과')
+  })
+})
+
+describe('G4: .only and skip without a reason', () => {
+  const diffFor = (lines: Record<number, string>) => parseUnifiedDiff(added(TEST, lines))
+
+  it.each([
+    ["it.only('x', () => {})", '.only 사용'],
+    ["describe.only('x', () => {})", '.only 사용'],
+    ["it.skip('x', () => {})", '이슈 링크(#123 또는 URL) 없는 skip'],
+    ["test.skip(browserName === 'webkit', 'flaky')", '이슈 링크(#123 또는 URL) 없는 skip'],
+    ["xit('x', () => {})", '이슈 링크(#123 또는 URL) 없는 skip'],
+  ])('flags %s', (line, message) => {
+    const result = rule(context({ diff: diffFor({ 10: line }) }), 'G4')
+    expect(result).toMatchObject({ status: 'failed', details: [`${TEST}:10 ${message}`] })
+  })
+
+  it.each([
+    { 10: "it.skip('x', () => {}) // #42" },
+    { 9: '// blocked by https://github.com/o/r/issues/7', 10: "it.skip('x', () => {})" },
+  ])('accepts a skip with an issue link on the same or previous line', (lines) => {
+    expect(rule(context({ diff: diffFor(lines) }), 'G4').status).toBe('passed')
+  })
+
+  it('ignores source files and is skipped without a diff', () => {
+    expect(rule(context({ diff: parseUnifiedDiff(added(SRC, { 1: 'x.only(1)' })) }), 'G4').status).toBe(
+      'passed',
+    )
+    expect(rule(context({ diff: undefined }), 'G4').status).toBe('skipped')
+  })
+})
+
+describe('G5: diff coverage', () => {
+  it('fails below the threshold and lists uncovered line ranges', () => {
+    const diff = parseUnifiedDiff(
+      added(SRC, { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e', 9: 'not instrumented' }),
+    )
+    const coverage = coverageOf({ [SRC]: { 1: 1, 2: 0, 3: 0, 4: 0, 5: 1 } })
+    const ctx = context({ diff, coverage })
+
+    expect(rule(ctx, 'G5')).toMatchObject({
+      status: 'failed',
+      summary: '40% (2/5줄)',
+      details: [`${SRC}: 2-4행 미커버`],
+    })
+    expect(evaluateGate(ctx).passed).toBe(false)
+  })
+
+  it('passes exactly at the threshold', () => {
+    const diff = parseUnifiedDiff(added(SRC, { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' }))
+    const coverage = coverageOf({ [SRC]: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 0 } })
+    expect(rule(context({ diff, coverage }), 'G5')).toMatchObject({ status: 'passed', summary: '80% (4/5줄)' })
+  })
+
+  it('passes when only tests, config or docs changed', () => {
+    const diff = parseUnifiedDiff(added('docs/a.md', { 1: 'text' }))
+    expect(rule(context({ diff }), 'G5').summary).toBe('측정 대상 변경 라인 없음 (테스트·설정·문서만 변경)')
+  })
+
+  it('fails without a coverage report and is skipped without a diff', () => {
+    expect(rule(context({ coverage: undefined }), 'G5').status).toBe('failed')
+    expect(rule(context({ diff: undefined }), 'G5').status).toBe('skipped')
+  })
+})
+
+describe('G6–G10', () => {
+  it('G6 compares line coverage with a baseline (warn only)', () => {
+    const coverage = coverageOf({ [SRC]: { 1: 1, 2: 0 } })
+    const dropped = context({ coverage, baselineLineCoverage: 60 })
+    expect(rule(dropped, 'G6')).toMatchObject({
+      level: 'warn',
+      status: 'failed',
+      summary: '50% (기준선 60%, 변화 -10%p)',
+    })
+    expect(evaluateGate(dropped).passed).toBe(true)
+    expect(rule(context({ coverage, baselineLineCoverage: 50.5 }), 'G6').status).toBe('passed')
+  })
+
+  it('G8 warns about uncovered high-priority criteria of affected requirements', () => {
+    const trace = traceReportSchema.parse({
+      generatedAt: 'x',
+      summary: {
+        requirements: 2,
+        criteria: 3,
+        coveredCriteria: 1,
+        criteriaCoverage: 33.3,
+        failingCriteria: 0,
+        uncoveredHighPriorityCriteria: 2,
+        unknownRefs: 0,
+      },
+      requirements: [
+        {
+          id: 'REQ-001',
+          title: 'a',
+          priority: 'high',
+          filePath: 'r',
+          status: 'partial',
+          unscopedTests: [],
+          criteria: [
+            { id: 'AC1', text: 'one', status: 'passed', tests: [] },
+            { id: 'AC2', text: 'two', status: 'uncovered', tests: [] },
+          ],
+        },
+        {
+          id: 'REQ-002',
+          title: 'b',
+          priority: 'high',
+          filePath: 'r',
+          status: 'uncovered',
+          unscopedTests: [],
+          criteria: [{ id: 'AC1', text: 'other', status: 'uncovered', tests: [] }],
+        },
+      ],
+      unknownRefs: [],
+    })
+    const impact = impactReportSchema.parse({
+      generatedAt: 'x',
+      base: 'b',
+      head: 'h',
+      changedFiles: [],
+      fullRunReasons: [],
+      unit: { mode: 'selected', projects: [] },
+      e2e: { mode: 'none', projects: [], reasons: [] },
+      requirements: [{ id: 'REQ-001', files: [SRC] }],
+      affectedFiles: [SRC],
+    })
+
+    expect(rule(context({ trace, impact }), 'G8')).toMatchObject({
+      status: 'failed',
+      level: 'warn',
+      summary: '영향 REQ 1개 중 미커버 high AC 1개',
+      details: ['REQ-001:AC2 two'],
+    })
+    expect(rule(context({ trace }), 'G8').details).toEqual(['REQ-001:AC2 two', 'REQ-002:AC1 other'])
+  })
+
+  it('G9 warns about flaky tests without blocking', () => {
+    const ctx = context({
+      runs: [run('playwright', [{ name: 'cart', flaky: true, filePath: 'apps/web/e2e/a.spec.ts' }])],
+    })
+    expect(rule(ctx, 'G9')).toMatchObject({ status: 'failed', level: 'warn' })
+    expect(evaluateGate(ctx).passed).toBe(true)
+  })
+})
+
+describe('lineRanges', () => {
+  it('compresses consecutive lines', () => {
+    expect(lineRanges([9, 3, 4, 5, 12, 13])).toBe('3-5, 9, 12-13')
+    expect(lineRanges([])).toBe('')
+  })
+})
+
+describe('renderGateMarkdown', () => {
+  it('starts with the comment marker and shows a passing headline', () => {
+    const md = renderGateMarkdown(evaluateGate(context()), { runUrl: 'https://ci/run/1' })
+    expect(md.startsWith(`${COMMENT_MARKER}\n## ✅ Quality Gate 통과`)).toBe(true)
+    expect(md).toContain('Diff coverage **100%**')
+    expect(md).toContain('| ✅ | G5 Diff coverage ≥ 80% | error | 100% (2/2줄) |')
+    expect(md).toContain('[CI 실행 보기](https://ci/run/1)')
+  })
+
+  it('opens the details of failing rules', () => {
+    const ctx = context({ diff: parseUnifiedDiff(added(TEST, { 4: "it.only('x', () => {})" })) })
+    const md = renderGateMarkdown(evaluateGate(ctx))
+    expect(md).toContain('## ❌ Quality Gate 실패 — 차단 1건')
+    expect(md).toContain('| ❌ | G4 .only / 사유 없는 skip | error | 1건 |')
+    expect(md).toContain('<details open><summary>G4 .only / 사유 없는 skip</summary>')
+  })
+
+  it('shows warnings in the passing headline', () => {
+    const ctx = context({ runs: [run('playwright', [{ name: 'x', flaky: true }])] })
+    expect(renderGateMarkdown(evaluateGate(ctx))).toContain('## ✅ Quality Gate 통과 (경고 1)')
+  })
+})
+

@@ -1,0 +1,278 @@
+import { matchesGlob } from 'node:path'
+import {
+  traceRefsOf,
+  type GateRuleResult,
+  type ImpactConfig,
+  type ImpactReport,
+  type QaConfig,
+  type TestRunResult,
+  type TraceReport,
+} from '@aqf/core'
+import type { FileDiff } from './diff.ts'
+import { lineCoverage, ratio, type LineCoverage } from './lcov.ts'
+
+export interface GateContext {
+  thresholds: QaConfig['gate']
+  impactConfig: ImpactConfig
+  /** CI job → result (`success`, `failure`, `cancelled`, `skipped`). */
+  jobs: Readonly<Record<string, string>>
+  runs: readonly TestRunResult[]
+  /** Undefined when no coverage report was given. */
+  coverage?: LineCoverage
+  /** Undefined when there is no base to diff against (e.g. first push). */
+  diff?: readonly FileDiff[]
+  trace?: TraceReport
+  impact?: ImpactReport
+  /** Line coverage (0–100) of the base branch, when known. */
+  baselineLineCoverage?: number
+}
+
+type Rule = (ctx: GateContext) => GateRuleResult
+
+const MAX_DETAILS = 20
+const limit = (items: string[]) =>
+  items.length > MAX_DETAILS ? [...items.slice(0, MAX_DETAILS), `… 외 ${items.length - MAX_DETAILS}건`] : items
+
+const result = (
+  id: string,
+  title: string,
+  level: 'error' | 'warn',
+  status: GateRuleResult['status'],
+  summary: string,
+  details: string[] = [],
+): GateRuleResult => ({ id, title, level, status, summary, details: limit(details) })
+
+/** Test file = matches a unit/E2E pattern inside some workspace (`apps/x/test/a.test.ts`). */
+export function isTestFile(path: string, config: ImpactConfig): boolean {
+  return [...config.unitTests, ...config.e2eTests].some((pattern) =>
+    matchesGlob(path, `*/*/${pattern}`),
+  )
+}
+
+const OK = new Set(['success', 'skipped'])
+
+/** G0: jobs that are not covered by a more specific rule. */
+export const pipelineJobs: Rule = ({ jobs }) => {
+  const others = Object.entries(jobs).filter(([name]) => !['static', 'unit', 'e2e'].includes(name))
+  const failed = others.filter(([, status]) => !OK.has(status))
+  if (others.length === 0) return result('G0', 'CI 잡', 'error', 'skipped', '잡 결과가 전달되지 않음')
+  return failed.length === 0
+    ? result('G0', 'CI 잡', 'error', 'passed', `${others.map(([n]) => n).join(', ')} 성공`)
+    : result(
+        'G0',
+        'CI 잡',
+        'error',
+        'failed',
+        `${failed.length}개 잡 실패`,
+        failed.map(([name, status]) => `${name}: ${status}`),
+      )
+}
+
+/** G1: lint, format, typecheck, requirement lint and package boundaries (static job). */
+export const staticChecks: Rule = ({ jobs }) => {
+  const status = jobs.static
+  if (status === undefined) return result('G1', 'Lint / Typecheck', 'error', 'skipped', 'static 잡 결과 없음')
+  return status === 'success'
+    ? result('G1', 'Lint / Typecheck', 'error', 'passed', 'lint · format · typecheck · req lint · 패키지 경계 통과')
+    : result('G1', 'Lint / Typecheck', 'error', 'failed', `static 잡: ${status}`)
+}
+
+/** G2: every executed test passed and the test jobs finished. */
+export const testsPass: Rule = ({ runs, jobs }) => {
+  const failed = runs.flatMap((run) =>
+    run.results.tests
+      .filter((t) => t.status === 'failed')
+      .map((t) => `${run.results.tool.name}: ${t.filePath ?? '?'} — ${t.name}`),
+  )
+  const jobFailures = ['unit', 'e2e']
+    .filter((name) => jobs[name] !== undefined && !OK.has(jobs[name] as string))
+    .map((name) => `${name} 잡: ${jobs[name]}`)
+  const total = runs.reduce((sum, run) => sum + run.results.tests.length, 0)
+  if (failed.length > 0 || jobFailures.length > 0) {
+    return result('G2', '테스트 통과', 'error', 'failed', `실패 ${failed.length}건 / ${total}건`, [
+      ...jobFailures,
+      ...failed,
+    ])
+  }
+  return result('G2', '테스트 통과', 'error', 'passed', total === 0 ? '실행된 테스트 없음' : `${total}건 모두 통과`)
+}
+
+const INC_ID = /INC-\d{4}-\d{3,}/g
+
+/** G3: incident regression tests are never removed, skipped or failing. */
+export const incidentProtection: Rule = ({ runs, diff, impactConfig }) => {
+  const problems: string[] = []
+  let incidentTests = 0
+  for (const run of runs) {
+    for (const test of run.results.tests) {
+      const ids = traceRefsOf(test).filter((r) => r.id.startsWith('INC-'))
+      if (ids.length === 0) continue
+      incidentTests++
+      if (test.status !== 'passed') {
+        problems.push(`${ids.map((r) => r.id).join(', ')} 테스트가 ${test.status}: ${test.name}`)
+      }
+    }
+  }
+  if (diff) {
+    const added = new Set(diff.flatMap((f) => f.added.flatMap((l) => l.text.match(INC_ID) ?? [])))
+    for (const file of diff.filter((f) => isTestFile(f.path, impactConfig))) {
+      for (const line of file.removed) {
+        for (const id of line.text.match(INC_ID) ?? []) {
+          if (!added.has(id)) problems.push(`${file.path}: ${id} 참조가 삭제됨 (원래 ${line.line}행)`)
+        }
+      }
+    }
+  }
+  if (problems.length > 0) {
+    return result('G3', '장애 회귀 테스트 보호', 'error', 'failed', `${problems.length}건 위반`, problems)
+  }
+  return result(
+    'G3',
+    '장애 회귀 테스트 보호',
+    'error',
+    'passed',
+    incidentTests === 0 ? '장애 회귀 테스트 없음' : `장애 회귀 테스트 ${incidentTests}건 통과`,
+  )
+}
+
+const ONLY = /\b(?:it|test|describe|suite)\.only\s*\(/
+const SKIP = /\b(?:it|test|describe|suite)\.(?:skip(?:If)?|fixme)\s*\(|\bx(?:it|describe)\s*\(/
+const REASON = /#\d+|https?:\/\/\S+/
+
+/** G4: no focused tests, and every new skip carries an issue link (same or previous line). */
+export const focusAndSkip: Rule = ({ diff, impactConfig }) => {
+  if (!diff) return result('G4', '.only / 사유 없는 skip', 'error', 'skipped', '비교할 기준 커밋 없음')
+  const problems: string[] = []
+  for (const file of diff.filter((f) => isTestFile(f.path, impactConfig))) {
+    const byLine = new Map(file.added.map((l) => [l.line, l.text]))
+    for (const { line, text } of file.added) {
+      if (ONLY.test(text)) problems.push(`${file.path}:${line} .only 사용`)
+      if (SKIP.test(text) && !REASON.test(text) && !REASON.test(byLine.get(line - 1) ?? '')) {
+        problems.push(`${file.path}:${line} 이슈 링크(#123 또는 URL) 없는 skip`)
+      }
+    }
+  }
+  return problems.length > 0
+    ? result('G4', '.only / 사유 없는 skip', 'error', 'failed', `${problems.length}건`, problems)
+    : result('G4', '.only / 사유 없는 skip', 'error', 'passed', '새로 추가된 .only / 사유 없는 skip 없음')
+}
+
+/** `[3,4,5,9]` → `3-5, 9` */
+export function lineRanges(lines: readonly number[]): string {
+  const sorted = [...lines].sort((a, b) => a - b)
+  const parts: string[] = []
+  for (let i = 0; i < sorted.length; ) {
+    let j = i
+    while (j + 1 < sorted.length && (sorted[j + 1] as number) === (sorted[j] as number) + 1) j++
+    parts.push(i === j ? `${sorted[i]}` : `${sorted[i]}-${sorted[j]}`)
+    i = j + 1
+  }
+  return parts.join(', ')
+}
+
+/** Changed lines that the coverage report instruments, and how many of them are hit. */
+export function diffCoverage(diff: readonly FileDiff[], coverage: LineCoverage) {
+  const uncovered: { path: string; lines: number[] }[] = []
+  let covered = 0
+  let total = 0
+  for (const file of diff) {
+    const lines = coverage.get(file.path)
+    if (!lines) continue
+    const missing: number[] = []
+    for (const { line } of file.added) {
+      const hits = lines.get(line)
+      if (hits === undefined) continue
+      total++
+      if (hits > 0) covered++
+      else missing.push(line)
+    }
+    if (missing.length > 0) uncovered.push({ path: file.path, lines: missing })
+  }
+  return { ...ratio(covered, total), uncovered }
+}
+
+/** G5: coverage of the lines this change added or modified. */
+export const diffCoverageRule: Rule = ({ diff, coverage, thresholds }) => {
+  const title = `Diff coverage ≥ ${thresholds.diffCoverage}%`
+  if (!diff) return result('G5', title, 'error', 'skipped', '비교할 기준 커밋 없음')
+  if (!coverage) return result('G5', title, 'error', 'failed', '커버리지 리포트(lcov)가 없음')
+  const measured = diffCoverage(diff, coverage)
+  if (measured.percent === null) {
+    return result('G5', title, 'error', 'passed', '측정 대상 변경 라인 없음 (테스트·설정·문서만 변경)')
+  }
+  const summary = `${measured.percent}% (${measured.covered}/${measured.total}줄)`
+  const details = measured.uncovered.map((u) => `${u.path}: ${lineRanges(u.lines)}행 미커버`)
+  return measured.percent >= thresholds.diffCoverage
+    ? result('G5', title, 'error', 'passed', summary, details)
+    : result('G5', title, 'error', 'failed', summary, details)
+}
+
+/** G6: overall line coverage must not drop more than the allowed amount. */
+export const overallCoverage: Rule = ({ coverage, baselineLineCoverage, thresholds }) => {
+  const title = '전체 라인 커버리지'
+  if (!coverage) return result('G6', title, 'warn', 'skipped', '커버리지 리포트(lcov)가 없음')
+  const current = lineCoverage(coverage)
+  const value = current.percent === null ? '측정 대상 없음' : `${current.percent}%`
+  if (baselineLineCoverage === undefined || current.percent === null) {
+    return result('G6', title, 'warn', 'skipped', `${value} (기준선 없음: Phase 8에서 main 기록과 비교)`)
+  }
+  const drop = Math.round((baselineLineCoverage - current.percent) * 10) / 10
+  const summary = `${value} (기준선 ${baselineLineCoverage}%, 변화 ${drop > 0 ? '-' : '+'}${Math.abs(drop)}%p)`
+  return drop > thresholds.maxCoverageDropPercentPoints
+    ? result('G6', title, 'warn', 'failed', summary)
+    : result('G6', title, 'warn', 'passed', summary)
+}
+
+/** G7: mutation score — added in Phase 5. */
+export const mutationScore: Rule = ({ thresholds }) =>
+  result('G7', `Mutation score ≥ ${thresholds.mutationScoreBreak}%`, 'warn', 'skipped', 'Phase 5에서 활성화')
+
+/** G8: high-priority acceptance criteria of the affected requirements are covered. */
+export const highPriorityCriteria: Rule = ({ trace, impact }) => {
+  const title = '영향 REQ의 high AC 커버'
+  if (!trace) return result('G8', title, 'warn', 'skipped', '추적성 리포트 없음')
+  const scope = impact && impact.unit.mode !== 'all' ? new Set(impact.requirements.map((r) => r.id)) : undefined
+  const uncovered = trace.requirements
+    .filter((req) => req.priority === 'high' && (!scope || scope.has(req.id)))
+    .flatMap((req) =>
+      req.criteria.filter((c) => c.status === 'uncovered').map((c) => `${req.id}:${c.id} ${c.text}`),
+    )
+  const where = scope ? `영향 REQ ${scope.size}개` : '전체 REQ'
+  return uncovered.length > 0
+    ? result('G8', title, 'warn', 'failed', `${where} 중 미커버 high AC ${uncovered.length}개`, uncovered)
+    : result('G8', title, 'warn', 'passed', `${where}의 high AC 모두 커버`)
+}
+
+/** G9: tests that only passed after a retry. */
+export const flakyTests: Rule = ({ runs }) => {
+  const flaky = runs.flatMap((run) =>
+    run.results.tests.filter((t) => t.flaky).map((t) => `${run.results.tool.name}: ${t.filePath ?? '?'} — ${t.name}`),
+  )
+  return flaky.length > 0
+    ? result('G9', 'Flaky 테스트', 'warn', 'failed', `재시도 후 통과 ${flaky.length}건`, flaky)
+    : result('G9', 'Flaky 테스트', 'warn', 'passed', '없음')
+}
+
+/** G10: package boundaries — enforced by ESLint inside the static job (G1). */
+export const architecture: Rule = ({ jobs }) =>
+  result(
+    'G10',
+    '아키텍처 규칙',
+    'error',
+    jobs.static === undefined ? 'skipped' : jobs.static === 'success' ? 'passed' : 'failed',
+    'ESLint 패키지 경계 규칙 (static 잡에서 검사, ADR-012)',
+  )
+
+export const RULES: readonly Rule[] = [
+  pipelineJobs,
+  staticChecks,
+  testsPass,
+  incidentProtection,
+  focusAndSkip,
+  diffCoverageRule,
+  overallCoverage,
+  mutationScore,
+  highPriorityCriteria,
+  flakyTests,
+  architecture,
+]

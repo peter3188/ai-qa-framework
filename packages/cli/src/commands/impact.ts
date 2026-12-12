@@ -1,7 +1,6 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
-  defineQaConfig,
   impactReportSchema,
   type GitClient,
   type ImpactReport,
@@ -10,6 +9,7 @@ import {
 import { computeImpact, createGitClient, renderImpactMarkdown, verifySelection } from '@aqf/impact'
 import { lintRequirements, loadRequirementFiles } from '@aqf/requirements'
 import { fromPlaywrightJson, fromVitestJson } from '@aqf/runner'
+import { loadQaConfig } from '../config.ts'
 import type { CommandResult } from './req-lint.ts'
 
 export interface ImpactOptions {
@@ -40,7 +40,7 @@ export async function impact(options: ImpactOptions): Promise<CommandResult> {
     base: options.base,
     head: options.head,
     git: options.git ?? createGitClient(cwd),
-    config: defineQaConfig().impact,
+    config: (await loadQaConfig(cwd)).impact,
     requirements,
     ...(options.now ? { now: options.now } : {}),
   })

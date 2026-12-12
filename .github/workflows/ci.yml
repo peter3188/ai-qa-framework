@@ -188,20 +188,86 @@ jobs:
           path: reports/trace/
           retention-days: 14
 
-  # Placeholder for Phase 4. Register this job as the required status check.
+  # Required status check. Evaluates docs/qa-strategy.md §5.1 from every report above.
   quality-gate:
     name: quality-gate
     if: always()
     needs: [static, impact, unit, e2e, trace]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - name: Evaluate
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      # Reports may be missing when a job failed early; the gate reports that instead.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: unit-reports
+          path: .
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: e2e-reports
+          path: apps/sample-app/reports
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: trace
+          path: reports/trace
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: impact
+          path: reports/impact
+      - name: qa gate
+        id: gate
         env:
-          RESULTS: ${{ toJSON(needs) }}
+          NEEDS: ${{ toJSON(needs) }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"' | tee -a "$GITHUB_STEP_SUMMARY"
-          failed=$(echo "$RESULTS" | jq '[.[] | select(.result != "success")] | length')
-          if [ "$failed" -ne 0 ]; then
-            echo "::error::Quality Gate failed ($failed job(s) not successful)"
-            exit 1
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
+          while IFS= read -r f; do args+=(--lcov "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/coverage/lcov.info' -print | sort)
+          [ -f apps/sample-app/reports/e2e.json ] && args+=(--playwright apps/sample-app/reports/e2e.json)
+          [ -f reports/trace/trace.json ] && args+=(--trace reports/trace/trace.json)
+          [ -f reports/impact/impact.json ] && args+=(--impact reports/impact/impact.json)
+          set +e
+          npm run qa -- gate "${args[@]}" --jobs "$NEEDS" --base "$BASE" --head HEAD \
+            --run-url "$RUN_URL" --summary "$GITHUB_STEP_SUMMARY"
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+      - name: Update PR comment
+        # Fork PRs get a read-only token; the Job Summary still has the result.
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          [ -f reports/gate/comment.md ] || exit 0
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- aqf-quality-gate -->")) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@reports/gate/comment.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@reports/gate/comment.md > /dev/null
           fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate
+          path: reports/gate/
+          retention-days: 30
+      - name: Enforce gate result
+        if: always()
+        run: exit "${{ steps.gate.outputs.exit || 1 }}"
