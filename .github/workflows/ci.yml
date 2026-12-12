@@ -138,6 +138,39 @@ jobs:
             apps/sample-app/test-results/
           retention-days: 14
 
+  mutation:
+    name: mutation (stryker)
+    needs: impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci
+      - name: TEMP full mutation run (feasibility probe)
+        run: |
+          for w in packages/core packages/runner packages/requirements packages/impact packages/gate packages/cli apps/sample-app; do
+            echo "::group::$w"; start=$(date +%s)
+            (cd "$w" && npx stryker run) || echo "STRYKER FAILED in $w"
+            echo "TIME $w $(( $(date +%s) - start ))s"; echo "::endgroup::"
+          done
+          for f in packages/*/reports/mutation/mutation.json apps/*/reports/mutation/mutation.json; do
+            [ -f "$f" ] && node -e "const r=require('./$f');const fs=Object.entries(r.files);console.log('$f', fs.length,'files', Object.keys(fs[0]?.[1]??{}).join(','), JSON.stringify(fs[0]?.[1]?.mutants?.[0]??{}).slice(0,400), 'key0=', fs[0]?.[0])"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-reports
+          path: |
+            packages/*/reports/mutation/
+            apps/*/reports/mutation/
+          retention-days: 14
+
   trace:
     name: trace (requirements)
     # Still report traceability when tests fail; skip only if a test job never ran.
