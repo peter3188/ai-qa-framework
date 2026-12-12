@@ -1,5 +1,5 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join, matchesGlob, resolve } from 'node:path'
 import { traceReportSchema, type TestRunResult } from '@aqf/core'
 import {
   buildTraceReport,
@@ -9,7 +9,16 @@ import {
   renderTraceMarkdown,
 } from '@aqf/requirements'
 import { fromPlaywrightJson, fromVitestJson } from '@aqf/runner'
+import { loadQaConfig } from '../config.ts'
 import { formatIssues, type CommandResult } from './req-lint.ts'
+
+/** Keeps only tests whose file matches one of the globs. */
+export function scopeRun(run: TestRunResult, globs: readonly string[]): TestRunResult {
+  const tests = run.results.tests.filter(
+    (t) => t.filePath !== undefined && globs.some((g) => matchesGlob(t.filePath as string, g)),
+  )
+  return { results: { ...run.results, tests, summary: { ...run.results.summary, tests: tests.length } } }
+}
 
 export interface TraceOptions {
   cwd: string
@@ -47,8 +56,11 @@ export async function trace(options: TraceOptions): Promise<CommandResult> {
   for (const path of options.playwright) {
     runs.push(fromPlaywrightJson(await readJson(cwd, path), { cwd }))
   }
+  // Only tests inside the trace scope count (framework tests use REQ ids as test data).
+  const scope = (await loadQaConfig(cwd)).trace.testFiles
+  const scoped = runs.map((run) => scopeRun(run, scope))
 
-  const report = traceReportSchema.parse(buildTraceReport(requirements, runs, options.now))
+  const report = traceReportSchema.parse(buildTraceReport(requirements, scoped, options.now))
   const markdown = renderTraceMarkdown(report)
 
   const outDir = resolve(cwd, options.out)

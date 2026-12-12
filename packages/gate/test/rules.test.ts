@@ -175,6 +175,19 @@ describe('G3: incident regression tests', () => {
     expect(rule(context({ diff }), 'G3').status).toBe('passed')
   })
 
+  it('only counts incident tests inside the trace scope', () => {
+    const ctx = context({
+      traceTestFiles: ['apps/**'],
+      runs: [
+        run('vitest', [
+          { name: '@INC-2026-001 data in a title', status: 'skipped', filePath: 'packages/core/test/t.test.ts' },
+        ]),
+      ],
+      diff: parseUnifiedDiff(added('packages/core/test/t.test.ts', {}, { 3: "'@INC-2026-001'" })),
+    })
+    expect(rule(ctx, 'G3')).toMatchObject({ status: 'passed', summary: '장애 회귀 테스트 없음' })
+  })
+
   it('counts passing incident tests', () => {
     const ctx = context({ runs: [run('playwright', [{ name: 'total', tags: ['INC-2026-002'] }])] })
     expect(rule(ctx, 'G3').summary).toBe('장애 회귀 테스트 1건 통과')
@@ -199,6 +212,11 @@ describe('G4: .only and skip without a reason', () => {
     { 10: "it.skip('x', () => {}) // #42" },
     { 9: '// blocked by https://github.com/o/r/issues/7', 10: "it.skip('x', () => {})" },
   ])('accepts a skip with an issue link on the same or previous line', (lines) => {
+    expect(rule(context({ diff: diffFor(lines) }), 'G4').status).toBe('passed')
+  })
+
+  it('ignores .only / .skip that only appear inside strings (test data)', () => {
+    const lines = { 3: `["it.only('x', () => {})", '.only 사용']`, 4: "const s = 'it.skip('" }
     expect(rule(context({ diff: diffFor(lines) }), 'G4').status).toBe('passed')
   })
 

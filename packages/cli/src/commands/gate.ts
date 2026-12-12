@@ -105,6 +105,7 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
     {
       thresholds: config.gate,
       impactConfig: config.impact,
+      traceTestFiles: config.trace.testFiles,
       jobs: parseJobs(options.jobs),
       runs,
       ...(coverage ? { coverage } : {}),

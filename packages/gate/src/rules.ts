@@ -14,6 +14,8 @@ import { lineCoverage, ratio, type LineCoverage } from './lcov.ts'
 export interface GateContext {
   thresholds: QaConfig['gate']
   impactConfig: ImpactConfig
+  /** Test files whose INC references count (QaConfig.trace.testFiles). Default: all. */
+  traceTestFiles?: readonly string[]
   /** CI job → result (`success`, `failure`, `cancelled`, `skipped`). */
   jobs: Readonly<Record<string, string>>
   runs: readonly TestRunResult[]
@@ -116,11 +118,14 @@ export const testsPass: Rule = ({ runs, jobs }) => {
 const INC_ID = /INC-\d{4}-\d{3,}/g
 
 /** G3: incident regression tests are never removed, skipped or failing. */
-export const incidentProtection: Rule = ({ runs, diff, impactConfig }) => {
+export const incidentProtection: Rule = ({ runs, diff, impactConfig, traceTestFiles }) => {
+  const inScope = (path: string | undefined) =>
+    !traceTestFiles || (path !== undefined && traceTestFiles.some((g) => matchesGlob(path, g)))
   const problems: string[] = []
   let incidentTests = 0
   for (const run of runs) {
     for (const test of run.results.tests) {
+      if (!inScope(test.filePath)) continue
       const ids = traceRefsOf(test).filter((r) => r.id.startsWith('INC-'))
       if (ids.length === 0) continue
       incidentTests++
@@ -131,7 +136,7 @@ export const incidentProtection: Rule = ({ runs, diff, impactConfig }) => {
   }
   if (diff) {
     const added = new Set(diff.flatMap((f) => f.added.flatMap((l) => l.text.match(INC_ID) ?? [])))
-    for (const file of diff.filter((f) => isTestFile(f.path, impactConfig))) {
+    for (const file of diff.filter((f) => isTestFile(f.path, impactConfig) && inScope(f.path))) {
       for (const line of file.removed) {
         for (const id of line.text.match(INC_ID) ?? []) {
           if (!added.has(id))
@@ -162,6 +167,8 @@ export const incidentProtection: Rule = ({ runs, diff, impactConfig }) => {
 const ONLY = /\b(?:it|test|describe|suite)\.only\s*\(/
 const SKIP = /\b(?:it|test|describe|suite)\.(?:skip(?:If)?|fixme)\s*\(|\bx(?:it|describe)\s*\(/
 const REASON = /#\d+|https?:\/\/\S+/
+/** Blanks string literals so `".only("` in test data is not mistaken for code. */
+const withoutStrings = (code: string) => code.replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""')
 
 /** G4: no focused tests, and every new skip carries an issue link (same or previous line). */
 export const focusAndSkip: Rule = ({ diff, impactConfig }) => {
@@ -171,8 +178,9 @@ export const focusAndSkip: Rule = ({ diff, impactConfig }) => {
   for (const file of diff.filter((f) => isTestFile(f.path, impactConfig))) {
     const byLine = new Map(file.added.map((l) => [l.line, l.text]))
     for (const { line, text } of file.added) {
-      if (ONLY.test(text)) problems.push(`${file.path}:${line} .only 사용`)
-      if (SKIP.test(text) && !REASON.test(text) && !REASON.test(byLine.get(line - 1) ?? '')) {
+      const code = withoutStrings(text)
+      if (ONLY.test(code)) problems.push(`${file.path}:${line} .only 사용`)
+      if (SKIP.test(code) && !REASON.test(text) && !REASON.test(byLine.get(line - 1) ?? '')) {
         problems.push(`${file.path}:${line} 이슈 링크(#123 또는 URL) 없는 skip`)
       }
     }

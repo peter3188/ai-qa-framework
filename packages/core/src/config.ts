@@ -58,13 +58,25 @@ export const impactConfigSchema = z.object({
     ]),
 })
 
+/** Which tests count for requirement / incident traceability. */
+export const traceConfigSchema = z.object({
+  /**
+   * Repository-relative globs of test files whose REQ/INC references count.
+   * Framework packages use ids as test data in titles, so only apps count by default.
+   */
+  testFiles: z.array(z.string()).default(['apps/**']),
+})
+
 export const qaConfigSchema = z.object({
   requirementsDir: z.string().min(1).default('requirements'),
   incidentsDir: z.string().min(1).default('incidents'),
   baseBranch: z.string().min(1).default('main'),
   gate: gateThresholdsSchema.default(() => gateThresholdsSchema.parse({})),
   impact: impactConfigSchema.default(() => impactConfigSchema.parse({})),
+  trace: traceConfigSchema.default(() => traceConfigSchema.parse({})),
 })
+
+export type TraceConfig = z.output<typeof traceConfigSchema>
 
 export type ImpactConfig = z.output<typeof impactConfigSchema>
 
