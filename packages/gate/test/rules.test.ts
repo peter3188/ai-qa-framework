@@ -251,7 +251,8 @@ describe('G5: diff coverage', () => {
 describe('G6–G10', () => {
   it('G6 compares line coverage with a baseline (warn only)', () => {
     const coverage = coverageOf({ [SRC]: { 1: 1, 2: 0 } })
-    const dropped = context({ coverage, baselineLineCoverage: 60 })
+    // No diff, so only G6 looks at the (low) coverage.
+    const dropped = context({ coverage, diff: undefined, baselineLineCoverage: 60 })
     expect(rule(dropped, 'G6')).toMatchObject({
       level: 'warn',
       status: 'failed',
