@@ -145,13 +145,13 @@ describe('qa testgen', () => {
 })
 
 describe('keyLine', () => {
-  it('picks the line that explains the failure', async () => {
+  it('prefers the error line over FAIL / RUN / separator lines', async () => {
     const { keyLine } = await import('../src/commands/testgen.ts')
     expect(
       keyLine(
         ' RUN  v4.1.12 /x\n\n ✓ a\n FAIL  test/a.test.ts > b\nAssertionError: expected 1 to be 2',
       ),
-    ).toBe('FAIL  test/a.test.ts > b')
+    ).toBe('AssertionError: expected 1 to be 2')
     expect(
       keyLine(
         ' RUN  v4\n⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯\n FAIL  a.test.ts\nError: Failed to resolve import "~/x"',
