@@ -17,7 +17,9 @@ export function scopeRun(run: TestRunResult, globs: readonly string[]): TestRunR
   const tests = run.results.tests.filter(
     (t) => t.filePath !== undefined && globs.some((g) => matchesGlob(t.filePath as string, g)),
   )
-  return { results: { ...run.results, tests, summary: { ...run.results.summary, tests: tests.length } } }
+  return {
+    results: { ...run.results, tests, summary: { ...run.results.summary, tests: tests.length } },
+  }
 }
 
 export interface TraceOptions {

@@ -180,7 +180,11 @@ describe('G3: incident regression tests', () => {
       traceTestFiles: ['apps/**'],
       runs: [
         run('vitest', [
-          { name: '@INC-2026-001 data in a title', status: 'skipped', filePath: 'packages/core/test/t.test.ts' },
+          {
+            name: '@INC-2026-001 data in a title',
+            status: 'skipped',
+            filePath: 'packages/core/test/t.test.ts',
+          },
         ]),
       ],
       diff: parseUnifiedDiff(added('packages/core/test/t.test.ts', {}, { 3: "'@INC-2026-001'" })),
