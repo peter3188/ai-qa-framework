@@ -15,6 +15,7 @@ describe('defineQaConfig', () => {
         mutationScoreBreak: 60,
         mutationScoreTarget: 75,
       },
+      trace: { testFiles: ['apps/**'] },
       impact: expect.objectContaining({
         unitTests: ['test/**/*.test.ts'],
         e2eTests: ['e2e/**/*.spec.ts'],

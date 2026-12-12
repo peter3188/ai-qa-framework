@@ -34,6 +34,7 @@ afterEach(() => rm(cwd, { recursive: true, force: true }))
 
 const git = {
   changedFiles: async () => [{ path: 'packages/lib/src/math.ts', status: 'modified' as const }],
+  unifiedDiff: async () => '',
 }
 
 describe('qa impact', () => {

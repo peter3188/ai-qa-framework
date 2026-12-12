@@ -52,7 +52,8 @@
 
 | # | 규칙 | 임계값 | 수준 | 근거 |
 |---|---|---|---|---|
-| G1 | Lint / Typecheck | 오류 0 | error | 기본 위생 |
+| G0 | 보조 CI 잡(impact, trace) | 성공 | error | 분석 단계가 깨진 채 merge 방지 |
+| G1 | Lint / Typecheck (+ format, req lint) | 오류 0 | error | 기본 위생 |
 | G2 | 선택 실행된 테스트 통과율 | 100% | error | 실패 테스트 merge 금지 |
 | G3 | 장애 회귀(`@INC-*`) | 전부 실행·통과, 삭제/skip 0 | error | 재발 방지 |
 | G4 | `.only` / 사유 없는 `.skip` | 0 | error | 실수 방지 |
@@ -61,14 +62,21 @@
 | G7 | 변경 파일 Mutation Score | ≥ 60% (break), 목표 75% | Phase 5부터 error | 테스트 효과성 |
 | G8 | 영향 REQ 의 high-priority AC 커버 | 100% | warn → Phase 6 이후 error | 추적성 |
 | G9 | 새 Flaky 테스트 | 0 | warn | Phase 9에서 error |
-| G10 | 아키텍처 규칙(dependency-cruiser) | 위반 0 | error | 패키지 경계 |
+| G10 | 아키텍처 규칙(ESLint `no-restricted-imports`, ADR-012) | 위반 0 | error | 패키지 경계 |
 
 - 임계값은 `qa.config.ts`에서 관리, 변경은 이 문서와 함께 별도 PR.
+- 구현(Phase 4): `packages/gate` + `qa gate`. 각 규칙의 판정 근거:
+  - G3: 테스트 결과의 `@INC-*` 테스트가 skip/실패면 위반, 테스트 파일에서 `INC-` 참조가 지워지고 다른 곳에 다시 추가되지 않으면 위반
+  - G4: PR에서 **추가된 줄**만 검사. `.only`는 항상 위반, `skip`/`skipIf`/`fixme`/`xit`는 같은 줄이나 바로 윗줄에 `#123` 또는 URL이 있어야 허용
+  - G5: `git diff -U0`의 추가 줄 중 lcov가 계측하는 줄만 분모. 측정 대상이 없으면(테스트·설정·문서만 변경) 통과
+  - G6: 기준선(main의 전체 커버리지)이 필요해 Phase 8(`qa-data`) 전까지는 값만 기록
 - Diff coverage를 기본으로 한 이유: 레거시가 있는 저장소에도 즉시 도입할 수 있고, "새 코드부터 좋게"가 현실적이다.
 - Mutation 임계값 60%는 Stryker 기본 `break` 관행에 맞춘 출발점이며, 데이터가 쌓이면 상향한다.
 
 ### 5.2 결과 표시
 - GitHub Job Summary(표), PR 스티키 코멘트(규칙별 ✅/⚠️/❌ + 생존 mutant 상위 5개 + 영향 REQ 목록), 체크 이름 `quality-gate`.
+- 코멘트는 `<!-- aqf-quality-gate -->` 표식으로 찾아 **같은 코멘트를 갱신**한다(푸시마다 새 코멘트 X). 포크 PR은 권한이 없어 Job Summary만 남는다.
+- `reports/gate/gate.json`(metrics 포함)은 30일 보관 → Phase 8 대시보드 입력.
 
 ## 6. CI/CD 설계 (GitHub Actions)
 

@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util'
+import { gate } from './commands/gate.ts'
 import { impact, impactVerify } from './commands/impact.ts'
 import { reqLint, type CommandResult } from './commands/req-lint.ts'
 import { runTests } from './commands/run.ts'
@@ -14,6 +15,9 @@ Usage:
   qa impact verify --impact <impact.json> --vitest <report.json>... --playwright <report.json>...
            [--out reports/impact] [--summary <file>] [--strict]
   qa run unit|e2e --impact <impact.json> [--mode shadow|enforce]
+  qa gate --vitest <report.json>... --playwright <report.json>... --lcov <lcov.info>...
+          [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
+          [--out reports/gate] [--summary <file>] [--run-url <url>]
 
 Commands:
   req lint       Validate requirement files (frontmatter, acceptance criteria, ids)
@@ -21,6 +25,7 @@ Commands:
   impact         Select the unit tests and E2E specs a change needs (git diff + dependency graph)
   impact verify  Compare a full test run with the selection (misses must stay at 0)
   run            Run tests from an impact report. shadow = everything, enforce = selection only
+  gate           Evaluate the Quality Gate (docs/qa-strategy.md §5.1); exit 1 when it fails
 `
 
 const usage = (message: string): CommandResult => ({ exitCode: 1, stdout: `${message}\n\n${HELP}` })
@@ -39,7 +44,11 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       strict: { type: 'boolean', default: false },
       base: { type: 'string', default: 'origin/main' },
       head: { type: 'string', default: 'HEAD' },
-      impact: { type: 'string', default: 'reports/impact/impact.json' },
+      impact: { type: 'string' },
+      lcov: { type: 'string', multiple: true, default: [] },
+      trace: { type: 'string' },
+      jobs: { type: 'string' },
+      'run-url': { type: 'string' },
       mode: { type: 'string', default: 'shadow' },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -69,7 +78,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
   if (command === 'impact' && sub === 'verify') {
     return impactVerify({
       cwd,
-      impact: values.impact,
+      impact: values.impact ?? 'reports/impact/impact.json',
       vitest: values.vitest,
       playwright: values.playwright,
       out: values.out ?? 'reports/impact',
@@ -93,7 +102,30 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     if (values.mode !== 'shadow' && values.mode !== 'enforce') {
       return usage(`--mode must be shadow or enforce (got ${values.mode})`)
     }
-    return runTests({ cwd, kind: sub, impact: values.impact, mode: values.mode })
+    return runTests({
+      cwd,
+      kind: sub,
+      impact: values.impact ?? 'reports/impact/impact.json',
+      mode: values.mode,
+    })
+  }
+
+  if (command === 'gate') {
+    return gate({
+      cwd,
+      vitest: values.vitest,
+      playwright: values.playwright,
+      lcov: values.lcov,
+      head: values.head,
+      out: values.out ?? 'reports/gate',
+      ...(values.trace ? { trace: values.trace } : {}),
+      ...(values.impact ? { impact: values.impact } : {}),
+      ...(values.jobs ? { jobs: values.jobs } : {}),
+      // Only diff when a base was given explicitly (the default is for `qa impact`).
+      ...(argv.includes('--base') ? { base: values.base } : {}),
+      ...(values['run-url'] ? { runUrl: values['run-url'] } : {}),
+      ...summary,
+    })
   }
 
   return usage(`unknown command: ${positionals.join(' ')}`)

@@ -20,7 +20,7 @@ const vitestReport = (cwd: string) => ({
   startTime: 1000,
   testResults: [
     {
-      name: join(cwd, 'test/cart.test.ts'),
+      name: join(cwd, 'apps/web/test/cart.test.ts'),
       endTime: 2000,
       assertionResults: [
         { ancestorTitles: [], title: '[REQ-001:AC1] accepts 1', status: 'passed', duration: 1 },
@@ -30,7 +30,8 @@ const vitestReport = (cwd: string) => ({
   ],
 })
 
-const playwrightReport = {
+const playwrightReport = (cwd: string) => ({
+  config: { rootDir: join(cwd, 'apps/web/e2e') },
   suites: [
     {
       title: 'cart.spec.ts',
@@ -46,7 +47,7 @@ const playwrightReport = {
     },
   ],
   stats: { startTime: '2026-12-12T00:00:00.000Z', duration: 5 },
-}
+})
 
 let cwd: string
 
@@ -56,7 +57,7 @@ beforeEach(async () => {
   await mkdir(join(cwd, 'reports'))
   await writeFile(join(cwd, 'requirements', 'REQ-001.md'), REQ)
   await writeFile(join(cwd, 'reports', 'vitest.json'), JSON.stringify(vitestReport(cwd)))
-  await writeFile(join(cwd, 'reports', 'e2e.json'), JSON.stringify(playwrightReport))
+  await writeFile(join(cwd, 'reports', 'e2e.json'), JSON.stringify(playwrightReport(cwd)))
 })
 
 afterEach(async () => {
@@ -122,7 +123,7 @@ describe('qa trace', () => {
       name: 'rejects 0',
       tool: 'playwright',
       status: 'passed',
-      filePath: 'cart.spec.ts',
+      filePath: 'apps/web/e2e/cart.spec.ts',
     })
 
     const md = await readFile(join(cwd, 'reports/trace/trace.md'), 'utf8')

@@ -72,6 +72,8 @@ DoD
 
 DoD: 의도적으로 나쁜 PR(테스트 없는 변경, `.only`, 실패 테스트)이 각각 올바른 사유로 차단됨.
 
+결과(2026-12-12): `packages/gate`(diff·lcov 파서, 규칙 G0~G10, 판정, Markdown), `qa gate`, `qa.config.ts` 로더, CI `quality-gate` 잡 + PR 스티키 코멘트. 데모 PR로 차단 확인(PR 본문 참고).
+
 ## Phase 5 — Mutation Testing
 - Stryker + vitest-runner, `--incremental`, 캐시는 `actions/cache`
 - PR: 변경 소스 파일만 `--mutate`, nightly: 전체

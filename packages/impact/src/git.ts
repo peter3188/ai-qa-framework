@@ -42,5 +42,13 @@ export function createGitClient(cwd: string): GitClient {
       )
       return parseNameStatus(stdout)
     },
+    async unifiedDiff(base, head) {
+      const { stdout } = await run(
+        'git',
+        ['diff', '-U0', '--no-color', '--no-ext-diff', '--find-renames', `${base}...${head}`],
+        { cwd, maxBuffer: 64 * 1024 * 1024 },
+      )
+      return stdout
+    },
   }
 }

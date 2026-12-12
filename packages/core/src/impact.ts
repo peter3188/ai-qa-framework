@@ -14,6 +14,8 @@ export type ChangedFile = z.output<typeof changedFileSchema>
 export interface GitClient {
   /** Files changed between the merge base of `base` and `head`, and `head`. */
   changedFiles(base: string, head: string): Promise<ChangedFile[]>
+  /** `git diff -U0` between the merge base of `base` and `head`, and `head`. */
+  unifiedDiff(base: string, head: string): Promise<string>
 }
 
 export const selectionModeSchema = z.enum(['all', 'selected', 'none'])
