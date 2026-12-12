@@ -165,7 +165,12 @@ export function keyLine(output: string | undefined): string {
     .filter(Boolean)
   const informative = /error|fail|expected|cannot|unterminated|unexpected|not found|×|✖|✗/i
   const useful = lines.filter((l) => !/^RUN\s/.test(l) && !/⎯{3,}/.test(l))
-  return useful.find((l) => /^\w*Error\b/.test(l)) ?? useful.find((l) => informative.test(l)) ?? useful[0] ?? ''
+  return (
+    useful.find((l) => /^\w*Error\b/.test(l)) ??
+    useful.find((l) => informative.test(l)) ??
+    useful[0] ??
+    ''
+  )
 }
 
 export function renderTestgenMarkdown(report: TestgenReport): string {

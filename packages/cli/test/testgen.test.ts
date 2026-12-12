@@ -152,9 +152,11 @@ describe('keyLine', () => {
         ' RUN  v4.1.12 /x\n\n ✓ a\n FAIL  test/a.test.ts > b\nAssertionError: expected 1 to be 2',
       ),
     ).toBe('FAIL  test/a.test.ts > b')
-    expect(keyLine(' RUN  v4\n⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯\n FAIL  a.test.ts\nError: Failed to resolve import "~/x"')).toBe(
-      'Error: Failed to resolve import "~/x"',
-    )
+    expect(
+      keyLine(
+        ' RUN  v4\n⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯\n FAIL  a.test.ts\nError: Failed to resolve import "~/x"',
+      ),
+    ).toBe('Error: Failed to resolve import "~/x"')
     expect(keyLine('just text')).toBe('just text')
     expect(keyLine(undefined)).toBe('')
   })

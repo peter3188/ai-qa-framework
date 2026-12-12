@@ -69,7 +69,10 @@ const stripExt = (path: string) => path.replace(/\.(?:[cm]?[jt]s)$/, '')
  * Small models often ignore the given path (`~/app/components/X.vue`, `../app/utils/cart.ts`);
  * this is deterministic and only touches specifiers that match exactly one source.
  */
-export function fixImports(code: string, sources: readonly { path: string; specifier: string }[]): {
+export function fixImports(
+  code: string,
+  sources: readonly { path: string; specifier: string }[],
+): {
   code: string
   fixed: string[]
 } {

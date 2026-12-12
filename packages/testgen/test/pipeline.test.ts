@@ -133,16 +133,25 @@ function setup(
 describe('fixImports', () => {
   const sources = [
     { path: 'apps/web/app/utils/cart.ts', specifier: '../../app/utils/cart' },
-    { path: 'apps/web/app/components/CartItemRow.vue', specifier: '../../app/components/CartItemRow.vue' },
+    {
+      path: 'apps/web/app/components/CartItemRow.vue',
+      specifier: '../../app/components/CartItemRow.vue',
+    },
     { path: 'apps/web/app/composables/useCart.ts', specifier: '../../app/composables/useCart' },
   ]
 
   it.each([
-    ["import X from '~/app/components/CartItemRow.vue'", "import X from '../../app/components/CartItemRow.vue'"],
+    [
+      "import X from '~/app/components/CartItemRow.vue'",
+      "import X from '../../app/components/CartItemRow.vue'",
+    ],
     ["import { a } from '~/utils/cart'", "import { a } from '../../app/utils/cart'"],
     ['import { a } from "../app/utils/cart.ts"', 'import { a } from "../../app/utils/cart"'],
     ["vi.mock('@/composables/useCart')", "vi.mock('../../app/composables/useCart')"],
-    ["const m = await import('./useCart')", "const m = await import('../../app/composables/useCart')"],
+    [
+      "const m = await import('./useCart')",
+      "const m = await import('../../app/composables/useCart')",
+    ],
   ])('%s', (line, expected) => {
     expect(fixImports(line, sources).code).toBe(expected)
   })
@@ -160,7 +169,9 @@ describe('fixImports', () => {
   it('does not guess between two sources with the same file name', () => {
     const twin = [...sources, { path: 'apps/web/app/lib/cart.ts', specifier: '../../app/lib/cart' }]
     expect(fixImports("import { a } from './cart'", twin).fixed).toEqual([])
-    expect(fixImports("import { a } from '~/lib/cart'", twin).code).toBe("import { a } from '../../app/lib/cart'")
+    expect(fixImports("import { a } from '~/lib/cart'", twin).code).toBe(
+      "import { a } from '../../app/lib/cart'",
+    )
   })
 })
 
@@ -347,7 +358,9 @@ describe('generateTests', () => {
     const report = await generateTests(input)
 
     expect(report.accepted).toBe(true)
-    expect(files.get('apps/web/test/generated/REQ-001.test.ts')).toContain("from '../../app/utils/cart'")
+    expect(files.get('apps/web/test/generated/REQ-001.test.ts')).toContain(
+      "from '../../app/utils/cart'",
+    )
   })
 
   it('reports typecheck failures and invalid code answers', async () => {
