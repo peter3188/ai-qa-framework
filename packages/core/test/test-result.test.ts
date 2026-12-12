@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractTraceIds, parseTestRunResult } from '../src'
+import { parseTestRunResult } from '../src/index.ts'
 
 function report(overrides: { tests?: unknown[]; summary?: Record<string, number> } = {}) {
   const tests = overrides.tests ?? [
@@ -23,20 +23,6 @@ function report(overrides: { tests?: unknown[]; summary?: Record<string, number>
   }
 }
 
-describe('extractTraceIds', () => {
-  it.each([
-    ['[REQ-001] quantity accepts 1', ['REQ-001']],
-    ['cart total @REQ-002', ['REQ-002']],
-    ['regression @INC-2026-001 keeps total', ['INC-2026-001']],
-    ['[REQ-001] [REQ-001] duplicated', ['REQ-001']],
-    ['[REQ-001] and @INC-2026-003', ['REQ-001', 'INC-2026-003']],
-    ['no ids here', []],
-    ['REQ-001 without marker', []],
-  ])('%s → %j', (title, expected) => {
-    expect(extractTraceIds(title)).toEqual(expected)
-  })
-})
-
 describe('parseTestRunResult', () => {
   it('parses a valid report and defaults tags to an empty list', () => {
     const result = parseTestRunResult(report())
@@ -44,6 +30,8 @@ describe('parseTestRunResult', () => {
     expect(result.results.tests[0]?.tags).toEqual([])
     expect(result.results.tests[1]?.tags).toEqual(['@REQ-002'])
     expect(result.results.summary.pending).toBe(0)
+    expect(result.results.tests[0]?.flaky).toBe(false)
+    expect(result.results.tests[0]?.suite).toEqual([])
   })
 
   it('rejects an unknown status', () => {

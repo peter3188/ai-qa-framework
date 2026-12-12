@@ -1,0 +1,81 @@
+{
+  "numTotalTestSuites": 3,
+  "numPassedTestSuites": 2,
+  "numFailedTestSuites": 1,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 5,
+  "numPassedTests": 2,
+  "numFailedTests": 1,
+  "numPendingTests": 1,
+  "numTodoTests": 1,
+  "startTime": 1797062698013,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["CartItemRow"],
+          "fullName": "CartItemRow [REQ-002:AC1] shows the name and line total",
+          "status": "passed",
+          "title": "[REQ-002:AC1] shows the name and line total",
+          "duration": 125.9878839999999,
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": ["CartItemRow"],
+          "fullName": "CartItemRow [REQ-003:AC2] emits the entered quantity",
+          "status": "failed",
+          "title": "[REQ-003:AC2] emits the entered quantity",
+          "duration": 3.38,
+          "failureMessages": [
+            "AssertionError: expected [ [ 5 ], [ 5 ] ] to deeply equal [ [ 5 ] ]"
+          ],
+          "meta": {},
+          "tags": ["@REQ-003:AC2"]
+        }
+      ],
+      "startTime": 1797062699366,
+      "endTime": 1797062699497.3843,
+      "status": "failed",
+      "message": "",
+      "name": "/repo/apps/sample-app/test/nuxt/CartItemRow.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["validateQuantity", "integers"],
+          "fullName": "validateQuantity integers [REQ-001:AC1] accepts 1",
+          "status": "passed",
+          "title": "[REQ-001:AC1] accepts 1",
+          "duration": 0.2,
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": ["validateQuantity"],
+          "title": "skipped one",
+          "status": "skipped",
+          "duration": null,
+          "failureMessages": [],
+          "meta": {}
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "later",
+          "title": "later",
+          "status": "todo",
+          "failureMessages": [],
+          "meta": {}
+        }
+      ],
+      "startTime": 1797062699363,
+      "endTime": 1797062699367.343,
+      "status": "passed",
+      "message": "",
+      "name": "/repo/apps/sample-app/test/unit/cart.test.ts"
+    }
+  ]
+}

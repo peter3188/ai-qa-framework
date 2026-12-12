@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defineQaConfig } from '../src'
+import { defineQaConfig } from '../src/index.ts'
 
 describe('defineQaConfig', () => {
   it('fills defaults that match docs/qa-strategy.md §5.1', () => {

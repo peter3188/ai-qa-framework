@@ -32,6 +32,7 @@ jobs:
       - run: npm run lint
       - run: npm run format
       - run: npm run typecheck
+      - run: npm run req:lint
 
   unit:
     name: unit (node ${{ matrix.node }})
@@ -54,8 +55,12 @@ jobs:
       - if: always() && matrix.node == 22
         uses: actions/upload-artifact@v4
         with:
-          name: coverage
-          path: '**/coverage/'
+          name: unit-reports
+          path: |
+            packages/*/coverage/
+            packages/*/reports/
+            apps/*/coverage/
+            apps/*/reports/
           retention-days: 14
 
   e2e:
@@ -78,6 +83,12 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reports
+          path: apps/sample-app/reports/
+          retention-days: 14
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -87,11 +98,50 @@ jobs:
             apps/sample-app/test-results/
           retention-days: 14
 
+  trace:
+    name: trace (requirements)
+    # Still report traceability when tests fail; skip only if a test job never ran.
+    if: always() && needs.unit.result != 'skipped' && needs.e2e.result != 'skipped'
+    needs: [unit, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: unit-reports
+          path: .
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-reports
+          path: apps/sample-app/reports
+      - name: qa trace
+        run: |
+          # Only application test results are traced. Framework packages use REQ ids as test
+          # data in their titles, which would otherwise count as (false) coverage.
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
+          [ -f apps/sample-app/reports/e2e.json ] && args+=(--playwright apps/sample-app/reports/e2e.json)
+          npm run qa -- trace "${args[@]}" --strict --summary "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trace
+          path: reports/trace/
+          retention-days: 14
+
   # Placeholder for Phase 4. Register this job as the required status check.
   quality-gate:
     name: quality-gate
     if: always()
-    needs: [static, unit, e2e]
+    needs: [static, unit, e2e, trace]
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate

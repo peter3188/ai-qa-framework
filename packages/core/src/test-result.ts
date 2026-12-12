@@ -11,7 +11,11 @@ export const testCaseSchema = z.object({
   status: testStatusSchema,
   duration: z.number().nonnegative(),
   filePath: z.string().optional(),
+  /** Suite path, e.g. ['useCart'] or ['cart.spec.ts', 'cart']. */
+  suite: z.array(z.string()).default([]),
   tags: z.array(z.string()).default([]),
+  /** Passed only after a retry. */
+  flaky: z.boolean().default(false),
 })
 
 export const testRunResultSchema = z.object({
@@ -33,17 +37,6 @@ export const testRunResultSchema = z.object({
 
 export type TestCase = z.output<typeof testCaseSchema>
 export type TestRunResult = z.output<typeof testRunResultSchema>
-
-const TRACE_TAG = /(?:\[|@)((?:REQ|INC)-[\w-]+?)(?:\]|(?=\s|$))/g
-
-/** Extracts requirement / incident IDs from a test title, e.g. `[REQ-001]` or `@INC-2026-001`. */
-export function extractTraceIds(title: string): string[] {
-  const ids = new Set<string>()
-  for (const match of title.matchAll(TRACE_TAG)) {
-    if (match[1]) ids.add(match[1])
-  }
-  return [...ids]
-}
 
 /** Parses an unknown report and checks that the summary matches the listed tests. */
 export function parseTestRunResult(input: unknown): TestRunResult {

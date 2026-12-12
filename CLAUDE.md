@@ -66,7 +66,8 @@ docs/             # 설계 문서, ADR
 ### 테스트
 
 - 모든 `packages/*` 변경은 단위 테스트를 동반한다. 버그 수정은 실패하는 테스트를 먼저 쓴다.
-- 요구사항을 구현한 테스트는 제목에 ID를 붙인다: Vitest `it('[REQ-012] ...')`, Playwright `{ tag: '@REQ-012' }`.
+- 요구사항을 구현한 테스트는 **수용 기준(AC)까지** 참조한다: Vitest `it('[REQ-012:AC1] ...')`, Playwright `{ tag: ['@REQ-012:AC1'] }`.
+  AC 없이 `[REQ-012]`만 쓰면 AC 커버리지에 잡히지 않는다. 형식은 `requirements/README.md`.
 - 장애 회귀 테스트는 `@INC-2026-001` 태그를 달고, **삭제·skip 금지**(Quality Gate가 검사).
 - `test.only`, `.skip` 커밋 금지(사유 주석 + 이슈 링크가 있는 `skip`만 허용).
 - 테스트는 시간·랜덤·네트워크에 의존하지 않는다(`vi.useFakeTimers`, 시드 고정, MSW/route mock).
@@ -78,16 +79,18 @@ docs/             # 설계 문서, ADR
 3. 생성 테스트는 `typecheck → 실행 → (변경 파일) mutation` 을 통과해야 PR에 포함된다.
 4. 생성물은 항상 사람 리뷰 대상이다. 자동 merge 하지 않는다. PR에 `ai-generated` 라벨.
 
-## 6. 자주 쓰는 명령 (Phase 1에서 구현 예정)
+## 6. 자주 쓰는 명령
 
 ```bash
 npm ci
 npm run lint && npm run typecheck
 npm run test:unit            # vitest run
 npm run test:e2e             # playwright test
-npm run test:mutation        # stryker run --incremental
-npx qa impact --base origin/main   # 변경 영향 분석
-npx qa gate                         # Quality Gate 평가
+npm run req:lint             # 요구사항 문서 형식 검사
+npm run qa -- trace --vitest <report> --playwright <report>   # 추적성 매트릭스
+npm run test:mutation        # (Phase 5) stryker run --incremental
+npm run qa -- impact --base origin/main   # (Phase 3) 변경 영향 분석
+npm run qa -- gate                        # (Phase 4) Quality Gate 평가
 ```
 
 ## 7. 하지 말 것
