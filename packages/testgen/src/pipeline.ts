@@ -45,6 +45,12 @@ export interface GenerateInput {
   repoRoot: string
   maxAttempts: number
   skipMutation?: boolean
+  /**
+   * What the tests are for. Incidents get `@INC-…` titles and live in `test/regression/`.
+   * `expect: 'fail'` (incident not fixed yet): accepted only when the tests fail on the current
+   * code with assertion failures, i.e. they reproduce the incident.
+   */
+  subject?: { kind: 'requirement' | 'incident'; expect: 'pass' | 'fail' }
   /** Progress lines (attempt n, stage …). */
   log?: (line: string) => void
   clock?: () => number
@@ -102,8 +108,15 @@ const FORBIDDEN =
   /\b(?:it|test|describe)\.(?:only|skip|todo)\s*\(|toMatchSnapshot|toMatchInlineSnapshot/
 
 /** Cheap checks before running anything. */
-export function precheck(code: string, requirementId: string): string | undefined {
-  if (!code.includes(`[${requirementId}:AC`)) {
+export function precheck(
+  code: string,
+  requirementId: string,
+  kind: 'requirement' | 'incident' = 'requirement',
+): string | undefined {
+  if (kind === 'incident' && !code.includes(`@${requirementId}`)) {
+    return `no test title references @${requirementId}; every title must start with it`
+  }
+  if (kind === 'requirement' && !code.includes(`[${requirementId}:AC`)) {
     return `no test title references [${requirementId}:ACn]; every title must start with it`
   }
   const forbidden = FORBIDDEN.exec(code)
@@ -179,7 +192,9 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
   const started = clock()
   const log = input.log ?? (() => {})
   const req = input.requirement
-  const testFile = `${input.workspaceDir}/test/generated/${req.id}.test.ts`
+  const subject = input.subject ?? { kind: 'requirement', expect: 'pass' }
+  const folder = subject.kind === 'incident' ? 'regression' : 'generated'
+  const testFile = `${input.workspaceDir}/test/${folder}/${req.id}.test.ts`
   const designFile = `test-design/${req.id}.md`
   const inWorkspace = (path: string) => path.slice(input.workspaceDir.length + 1)
   const cwd = posix.join(input.repoRoot, input.workspaceDir)
@@ -193,6 +208,8 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
     ...(input.example ? { example: input.example } : {}),
     testFile,
     isNuxt: input.isNuxt,
+    kind: subject.kind,
+    expect: subject.expect,
   }
 
   const attempts: TestgenReport['attempts'] = []
@@ -294,7 +311,7 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
     }
     previous = code
 
-    const problem = precheck(code, req.id)
+    const problem = precheck(code, req.id, subject.kind)
     if (problem) {
       failure = { stage: 'code', output: problem }
       attempts.push({ attempt: n, stage: 'code', passed: false, output: problem, code })
@@ -321,7 +338,7 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
   }
 
   // ---- 3. Salvage: keep the passing tests of the last file, report the failing ones.
-  if (previous && failure?.stage === 'test') {
+  if (previous && failure?.stage === 'test' && subject.expect === 'pass') {
     const salvaged = await salvage(input, cwd, testFile, previous, (m) => {
       mutation = m
     })
@@ -387,6 +404,34 @@ async function salvage(
   return { accepted: !failure, dropped, attempt }
 }
 
+/**
+ * Fail mode: the incident is not fixed, so the tests must fail — with assertion failures, which
+ * show the bug, not with errors that show a broken test. Mutation testing does not apply.
+ */
+async function reproduces(
+  input: GenerateInput,
+  test: { code: number; output: string },
+): Promise<Failure | undefined> {
+  if (test.code === 0) {
+    return {
+      stage: 'test',
+      output:
+        'every test passes on the current code, so the tests do not reproduce the incident. Assert the expected behaviour that the bug breaks.',
+    }
+  }
+  let outcome: ReturnType<typeof vitestOutcome>
+  try {
+    outcome = vitestOutcome(await input.io.read(`${input.workspaceDir}/${VITEST_REPORT}`))
+  } catch {
+    return { stage: 'test', output: test.output }
+  }
+  const broken = outcome.failed.filter((f) => !/AssertionError|expected/i.test(f.message))
+  if (outcome.failed.length === 0 || broken.length > 0) {
+    return { stage: 'test', output: `the tests are broken rather than failing on the bug:\n${test.output}` }
+  }
+  return undefined
+}
+
 /** Runs typecheck → test → mutation for the generated file. Returns the first failure. */
 async function verify(
   input: GenerateInput,
@@ -410,6 +455,7 @@ async function verify(
     ],
     { cwd },
   )
+  if (input.subject?.expect === 'fail') return reproduces(input, test)
   if (test.code !== 0) return { stage: 'test', output: test.output }
 
   if (input.skipMutation) return undefined

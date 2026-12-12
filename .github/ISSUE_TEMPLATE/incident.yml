@@ -1,0 +1,65 @@
+name: 운영 장애 (Incident)
+description: 운영 장애를 등록하면 incidents/INC-YYYY-NNN.md 초안과 회귀 테스트 초안이 만들어집니다.
+title: '[장애] '
+labels: [incident]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `incident` 라벨이 붙으면 **incident** 워크플로가 장애 문서 초안과 (로컬 LLM으로) 재현 테스트를 생성해 리뷰 브랜치를 만듭니다.
+        비밀값·개인정보·운영 로그 원문은 적지 마세요.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 심각도
+      options:
+        - sev1 — 서비스 중단
+        - sev2 — 주요 기능 오류
+        - sev3 — 일부 기능 오류
+        - sev4 — 경미
+      default: 2
+    validations:
+      required: true
+  - type: input
+    id: occurred
+    attributes:
+      label: 발생 시각
+      placeholder: '2026-12-12 14:10 KST'
+  - type: input
+    id: requirements
+    attributes:
+      label: 관련 요구사항
+      description: 알면 적어 주세요. 쉼표로 구분
+      placeholder: REQ-001, REQ-003
+  - type: textarea
+    id: components
+    attributes:
+      label: 관련 파일
+      description: 원인으로 의심되는 소스 경로 (한 줄에 하나). 비우면 요구사항의 components를 사용합니다.
+      placeholder: apps/sample-app/app/composables/useCart.ts
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 증상
+      description: 사용자가 겪은 현상
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 재현 절차
+      placeholder: |
+        1. 장바구니를 연다
+        2. 수량에 2.5를 입력한다
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 동작
+      description: 올바른 동작 (한 줄에 하나). 회귀 테스트의 기대값이 됩니다.
+      placeholder: |
+        - 정수가 아닌 수량은 반영되지 않는다
+        - "수량은 정수여야 합니다"가 표시된다
+    validations:
+      required: true

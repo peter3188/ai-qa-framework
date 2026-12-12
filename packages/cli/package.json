@@ -16,6 +16,7 @@
     "@aqf/core": "0.0.0",
     "@aqf/gate": "0.0.0",
     "@aqf/impact": "0.0.0",
+    "@aqf/incidents": "0.0.0",
     "@aqf/requirements": "0.0.0",
     "@aqf/runner": "0.0.0",
     "@aqf/testgen": "0.0.0"

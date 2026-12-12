@@ -23,6 +23,8 @@ export interface AnalyzeInput {
   requirements: readonly RequirementComponents[]
   /** REQ ids referenced by each E2E spec (repository-relative path → ids). */
   e2eRefs: ReadonlyMap<string, ReadonlySet<string>>
+  /** Test files that always run (incident regression tests, docs/qa-strategy.md §7). */
+  alwaysRun?: ReadonlySet<string>
   config: ImpactConfig
   now?: Date
 }
@@ -36,6 +38,7 @@ const local = (project: Project, path: string) => path.slice(project.dir.length 
 /** Decides which unit tests and E2E specs a change needs. Pure: all I/O happens before. */
 export function analyzeImpact(input: AnalyzeInput): ImpactReport {
   const { config, projects } = input
+  const always = input.alwaysRun ?? new Set<string>()
   const relevant = input.changed.filter((file) => !matchesAny(file.path, config.ignore))
 
   // ---- Fail-safe rules: when in doubt, run everything (or everything in one project).
@@ -91,7 +94,7 @@ export function analyzeImpact(input: AnalyzeInput): ImpactReport {
       const all = project.files.filter((f) => matchesAny(local(project, f), config.unitTests))
       if (all.length === 0) return undefined
       const reasons = projectFullRun.get(project.dir)
-      const selected = all.filter((f) => affected.has(f))
+      const selected = all.filter((f) => affected.has(f) || always.has(f))
       const mode: SelectionMode =
         fullRun || reasons ? 'all' : selected.length > 0 ? 'selected' : 'none'
       return {
@@ -139,6 +142,7 @@ export function analyzeImpact(input: AnalyzeInput): ImpactReport {
         specs = all.filter(
           (spec) =>
             affected.has(spec) ||
+            always.has(spec) ||
             [...(input.e2eRefs.get(spec) ?? [])].some((id) => touchedIds.has(id)),
         )
         mode = specs.length > 0 ? 'selected' : 'none'

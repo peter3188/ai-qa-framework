@@ -27,7 +27,10 @@ export function testSkeleton(
   requirementId: string,
   title: string,
   criteria: readonly Criterion[],
+  kind: 'requirement' | 'incident' = 'requirement',
 ): string {
+  const prefix = (c: Criterion) =>
+    kind === 'incident' ? `@${requirementId}` : `[${requirementId}:${c.id}]`
   const escape = (text: string) => text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
   return [
     "import { describe, it } from 'vitest'",
@@ -35,7 +38,7 @@ export function testSkeleton(
     `// TODO: implement from test-design/${requirementId}.md. it.todo is not allowed to be committed`,
     '// for long: the Quality Gate only accepts tests with real assertions.',
     `describe('${escape(`${requirementId} ${title}`)}', () => {`,
-    ...criteria.map((c) => `  it.todo('[${requirementId}:${c.id}] ${escape(c.text)}')`),
+    ...criteria.map((c) => `  it.todo('${prefix(c)} ${escape(c.text)}')`),
     '})',
     '',
   ].join('\n')

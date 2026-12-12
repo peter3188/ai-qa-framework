@@ -60,6 +60,7 @@ export default tseslint.config(
     files: [
       'packages/gate/**/*.ts',
       'packages/impact/**/*.ts',
+      'packages/incidents/**/*.ts',
       'packages/requirements/**/*.ts',
       'packages/runner/**/*.ts',
       'packages/testgen/**/*.ts',

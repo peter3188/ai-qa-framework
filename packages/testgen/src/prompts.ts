@@ -12,6 +12,10 @@ export interface PromptContext {
   example?: { path: string; content: string }
   testFile: string
   isNuxt: boolean
+  /** `requirement` (default) or `incident` (regression test for a production incident). */
+  kind?: 'requirement' | 'incident'
+  /** `fail`: the incident is not fixed yet, so the tests must fail on the current code. */
+  expect?: 'pass' | 'fail'
 }
 
 const MAX_SOURCE = 12_000
@@ -24,7 +28,7 @@ Rules you must follow:
 - Tests are deterministic: no real time, randomness or network.
 - Test each criterion where its behaviour is implemented: call pure functions and composables directly;
   use a component only to check what it renders or emits (a component that just forwards input does not validate it).
-- Every test title starts with the criterion it verifies, e.g. "[REQ-001:AC2] rejects 0".
+- Every test title starts with the reference the task asks for (requirement criterion or incident id).
 - Never use .only, .skip, .todo or snapshots. Every test has at least one meaningful assertion.
 - Use Vitest 4 APIs imported from 'vitest' (describe, it, expect, vi, beforeEach).
 - When a JSON schema is requested, answer with JSON only; when code is requested, answer with one ts code block.`
@@ -38,9 +42,27 @@ function sourcesBlock(ctx: PromptContext): string {
     .join('\n\n')
 }
 
+/** How test titles must start, per subject. */
+export function titleRule(ctx: PromptContext): string {
+  return ctx.kind === 'incident'
+    ? `Start every test title with "@${ctx.requirementId} " followed by what it checks, e.g. "@${ctx.requirementId} rejects 1.5".`
+    : `Start every test title with "[${ctx.requirementId}:ACn] " where ACn is the criterion it verifies, e.g. "[${ctx.requirementId}:AC1] ...".`
+}
+
+function goal(ctx: PromptContext): string {
+  if (ctx.kind !== 'incident') return ''
+  return ctx.expect === 'fail'
+    ? '\nThis incident is NOT fixed yet. Assert the expected (correct) behaviour so that the tests FAIL on the current code because of the bug — with an assertion failure, not a broken test.'
+    : '\nThis incident is fixed. The tests must pass and would have caught the bug: assert the expected behaviour precisely.'
+}
+
 function requirementBlock(ctx: PromptContext): string {
+  const heading =
+    ctx.kind === 'incident'
+      ? `## Production incident ${ctx.requirementId}: ${ctx.title}\nExpected behaviour (criteria):`
+      : `## Requirement ${ctx.requirementId}: ${ctx.title}`
   return [
-    `## Requirement ${ctx.requirementId}: ${ctx.title}`,
+    heading,
     ...ctx.criteria.map((c) => `- ${c.id}: ${c.text}`),
     '',
     'Full document:',
@@ -57,7 +79,7 @@ export function designPrompt(ctx: PromptContext): string {
 ${sourcesBlock(ctx)}
 
 ## Task
-Design test cases before writing any code. Cover every acceptance criterion with at least one case.
+Design test cases before writing any code. Cover every criterion with at least one case.${goal(ctx)}
 Choose a technique per case: equivalence-partitioning, boundary-value, decision-table,
 state-transition or error-guessing. Prefer boundary values (just inside / on / just outside) for ranges.
 Write "input" and "expected" in plain words; "expected" must follow from the criterion text.
@@ -96,7 +118,8 @@ ${JSON.stringify(design.cases, null, 2)}
 ${environmentNotes(ctx)}
 
 ## Task
-Write the complete test file. Answer with the whole file inside ONE \`\`\`ts code block and nothing else.`
+Write the complete test file. ${titleRule(ctx)}${goal(ctx)}
+Answer with the whole file inside ONE \`\`\`ts code block and nothing else.`
 }
 
 export function fixPrompt(

@@ -206,3 +206,26 @@ describe('computeImpact — fail-safe full runs', () => {
     expect(selection(report).e2e).toEqual({ 'apps/web': ['e2e/about.spec.ts'] })
   })
 })
+
+describe('computeImpact — incident regression tests', () => {
+  it('always selects tests that reference an incident, even for unrelated changes', async () => {
+    const root = await createRepo({
+      ...FIXTURE,
+      'apps/web/test/regression/INC-2026-001.test.ts':
+        "import { sum } from '../../app/utils/price'\nit('@INC-2026-001 keeps totals integer', () => sum([]))\n",
+      'apps/web/e2e/incident.spec.ts': "test('cart', { tag: ['@INC-2026-001'] }, async () => {})\n",
+    })
+    try {
+      const report = await impact(modified('apps/web/app/pages/about.vue'), root)
+
+      expect(selection(report)).toEqual({
+        unit: { 'packages/lib': 'none', 'apps/web': ['test/regression/INC-2026-001.test.ts'] },
+        e2e: { 'apps/web': ['e2e/about.spec.ts', 'e2e/incident.spec.ts'] },
+        requirements: ['REQ-002'],
+        fullRun: false,
+      })
+    } finally {
+      await removeRepo(root)
+    }
+  })
+})

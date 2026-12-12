@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import { gate } from './commands/gate.ts'
 import { impact, impactVerify } from './commands/impact.ts'
+import { incidentLint, incidentNew, incidentTest } from './commands/incident.ts'
 import { testgen } from './commands/testgen.ts'
 import { reqLint, type CommandResult } from './commands/req-lint.ts'
 import { runTests } from './commands/run.ts'
@@ -22,6 +23,9 @@ Usage:
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
   qa testgen --req <REQ-001> [--model <name>] [--base-url <url>] [--provider ollama|openai-compatible]
           [--template] [--skip-mutation] [--out reports/testgen] [--summary <file>]
+  qa incident new --issue <issue.json> [--id-file <file>]
+  qa incident lint [--dir requirements]
+  qa incident test --id <INC-2026-001> [same options as testgen]
 
 Commands:
   req lint       Validate requirement files (frontmatter, acceptance criteria, ids)
@@ -31,6 +35,9 @@ Commands:
   run            Run tests from an impact report. shadow = everything, enforce = selection only
   gate           Evaluate the Quality Gate (docs/qa-strategy.md §5.1); exit 1 when it fails
   testgen        Generate tests for a requirement with a local model (design → code → verify)
+  incident new   Draft incidents/INC-YYYY-NNN.md from a GitHub issue (gh issue view --json)
+  incident lint  Validate incidents; resolved incidents must keep a regression test
+  incident test  Generate a regression test (open: must fail now, resolved: must pass)
 `
 
 const usage = (message: string): CommandResult => ({ exitCode: 1, stdout: `${message}\n\n${HELP}` })
@@ -57,6 +64,9 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       mutation: { type: 'string', multiple: true, default: [] },
       scope: { type: 'string', default: 'changed' },
       req: { type: 'string' },
+      id: { type: 'string' },
+      issue: { type: 'string' },
+      'id-file': { type: 'string' },
       model: { type: 'string' },
       'base-url': { type: 'string' },
       provider: { type: 'string' },
@@ -136,8 +146,21 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     })
   }
 
-  if (command === 'testgen') {
-    if (!values.req) return usage('testgen needs --req <REQ-001>')
+  if (command === 'incident' && sub === 'lint') return incidentLint({ cwd, dir: values.dir })
+
+  if (command === 'incident' && sub === 'new') {
+    if (!values.issue) return usage('incident new needs --issue <issue.json>')
+    return incidentNew({
+      cwd,
+      issue: values.issue,
+      ...(values['id-file'] ? { idFile: values['id-file'] } : {}),
+    })
+  }
+
+  if (command === 'testgen' || (command === 'incident' && sub === 'test')) {
+    const incident = command === 'incident'
+    if (incident && !values.id) return usage('incident test needs --id <INC-2026-001>')
+    if (!incident && !values.req) return usage('testgen needs --req <REQ-001>')
     if (
       values.provider &&
       values.provider !== 'ollama' &&
@@ -145,10 +168,9 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     ) {
       return usage(`--provider must be ollama or openai-compatible (got ${values.provider})`)
     }
-    return testgen({
+    const common = {
       cwd,
       dir: values.dir,
-      requirement: values.req,
       template: values.template,
       skipMutation: values['skip-mutation'],
       out: values.out ?? 'reports/testgen',
@@ -156,7 +178,10 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       ...(values['base-url'] ? { baseUrl: values['base-url'] } : {}),
       ...(values.provider ? { provider: values.provider } : {}),
       ...summary,
-    })
+    }
+    return incident
+      ? incidentTest({ ...common, id: values.id ?? '' })
+      : testgen({ ...common, requirement: values.req ?? '' })
   }
 
   if (command === 'gate') {

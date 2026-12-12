@@ -89,7 +89,7 @@
 | `ci.yml` | `pull_request`, `push: main` | 정적검사 → 영향 분석 → unit/e2e/mutation 병렬 → gate |
 | `nightly.yml` | `schedule` (매일 03:00 KST) | 전체 unit, E2E 3브라우저, 전체 mutation, flaky 감지(`--repeat-each`), 영향 분석 누락률 계산 |
 | `ai-testgen.yml` | PR 라벨 `ai:generate-tests`, `workflow_dispatch` | testgen → 검증 → 대상 브랜치로 별도 PR |
-| `incident.yml` | Issue 라벨 `incident` | INC 문서 + 회귀 테스트 초안 PR |
+| `incident.yml` | Issue 라벨 `incident`, `workflow_dispatch`(issue 번호) | INC 문서 + 재현 테스트 초안 → 리뷰 브랜치 + Issue 코멘트 |
 | `dashboard.yml` | `workflow_run`(ci on main, nightly) | 결과를 `qa-data`에 기록 → 대시보드 빌드 → Pages 배포 |
 
 ### 6.2 `ci.yml` 작업 그래프
@@ -126,10 +126,18 @@ flowchart LR
 
 ## 7. 운영 장애 기반 회귀 테스트 프로세스
 
-1. 장애 발생 → Issue Form으로 등록(증상, 재현 절차, 영향 범위, 관련 REQ) → 라벨 `incident`
-2. 워크플로가 `incidents/INC-YYYY-NNN.md` 초안과 **실패하는 재현 테스트** 초안 PR 생성
-3. 개발자가 수정 → 재현 테스트가 통과로 바뀜 → 근본 원인·재발 방지책을 문서에 기록
-4. 테스트는 `@INC-YYYY-NNN` 태그로 모든 PR에서 항상 실행(G3)
+1. 장애 발생 → Issue Form(`.github/ISSUE_TEMPLATE/incident.yml`)으로 등록(심각도, 증상, 재현 절차, 기대 동작, 관련 REQ·파일) → 라벨 `incident`
+2. `incident.yml` 워크플로:
+   - `draft` 작업(읽기 전용 토큰, git 자격 증명 저장 안 함): `qa incident new`로 `incidents/INC-YYYY-NNN.md`(status: open) 초안 →
+     `qa incident test`로 로컬 LLM이 **지금 실패하는(장애를 재현하는) 테스트** 생성. 통과해 버리거나 assertion이 아닌 오류로 깨지는 테스트는 거부.
+     모델이 재현하지 못하면 `it.todo` 골격만 남긴다.
+   - `publish` 작업(쓰기 권한): 산출물 파일만 복사해 `incident/<ID>-<run>` 브랜치로 push, Issue에 PR 링크 코멘트. 생성 코드를 실행하지 않는다.
+   - 분리 이유: Issue 본문과 그로부터 만든 테스트는 신뢰할 수 없는 입력이므로 쓰기 토큰이 있는 곳에서 실행하지 않는다.
+3. 개발자가 같은 브랜치에서 수정 → 재현 테스트가 통과로 바뀜 → 근본 원인·재발 방지를 채우고 `status: resolved` → PR
+4. 보호 장치
+   - `@INC-YYYY-NNN` 테스트는 변경 영향과 무관하게 **항상 선택**된다(`qa impact`의 always-run, enforce 모드에서도).
+   - G3: `@INC-*` 테스트가 실패·skip되거나 참조가 삭제되면 Gate 실패.
+   - `qa incident lint`(CI static): 문서 형식, 존재하지 않는 REQ 참조, **resolved 장애에 회귀 테스트가 없으면 오류**(open이면 경고).
 5. 분기별 회고: 근본 원인 패턴을 "오류 추측" 체크리스트와 AI 프롬프트에 반영
 
 ## 8. 품질 지표 (대시보드)

@@ -1,0 +1,20 @@
+{
+  "name": "@aqf/incidents",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Incident documents, lint and regression-test bookkeeping",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --coverage",
+    "test:mutation": "stryker run"
+  },
+  "dependencies": {
+    "@aqf/core": "0.0.0",
+    "yaml": "^2.8.0",
+    "zod": "^4.1.0"
+  }
+}

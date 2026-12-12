@@ -33,4 +33,21 @@ test.describe('cart', () => {
       await expect(page.getByTestId('cart-total')).toHaveText('5,000원')
     },
   )
+
+  // Incident regression test (incidents/INC-2026-002.md). Never delete or skip.
+  test(
+    'removes the error message once a valid quantity is entered',
+    { tag: ['@INC-2026-002', '@REQ-001:AC5'] },
+    async ({ page }) => {
+      const qty = page.getByTestId('qty-apple')
+      await qty.fill('0')
+      await qty.blur()
+      await expect(page.getByRole('alert')).toHaveText('수량은 1 이상이어야 합니다')
+
+      await qty.fill('3')
+      await qty.blur()
+      await expect(page.getByRole('alert')).toHaveCount(0)
+      await expect(page.getByTestId('cart-total')).toHaveText('6,000원')
+    },
+  )
 })
