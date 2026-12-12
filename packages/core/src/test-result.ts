@@ -50,7 +50,9 @@ export function parseTestRunResult(input: unknown): TestRunResult {
   const result = testRunResultSchema.parse(input)
   const { summary, tests } = result.results
   if (summary.tests !== tests.length) {
-    throw new Error(`summary.tests (${summary.tests}) does not match tests.length (${tests.length})`)
+    throw new Error(
+      `summary.tests (${summary.tests}) does not match tests.length (${tests.length})`,
+    )
   }
   if (summary.stop < summary.start) {
     throw new Error('summary.stop must not be before summary.start')

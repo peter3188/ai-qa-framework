@@ -19,7 +19,13 @@
     },
     {
       "groupName": "eslint",
-      "matchPackageNames": ["eslint", "@eslint/**", "typescript-eslint", "eslint-plugin-vue", "vue-eslint-parser"]
+      "matchPackageNames": [
+        "eslint",
+        "@eslint/**",
+        "typescript-eslint",
+        "eslint-plugin-vue",
+        "vue-eslint-parser"
+      ]
     },
     {
       "description": "Major upgrades need an ADR update (docs/architecture.md)",

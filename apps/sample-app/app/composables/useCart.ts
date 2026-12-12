@@ -1,9 +1,4 @@
-import {
-  cartTotal,
-  QUANTITY_ERROR_MESSAGES,
-  validateQuantity,
-  type CartItem,
-} from '~/utils/cart'
+import { cartTotal, QUANTITY_ERROR_MESSAGES, validateQuantity, type CartItem } from '~/utils/cart'
 
 const SEED_ITEMS: CartItem[] = [
   { id: 'apple', name: '사과', unitPrice: 1000, quantity: 2 },
