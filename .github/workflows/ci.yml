@@ -14,6 +14,10 @@ permissions:
 
 env:
   NODE_VERSION: 22
+  # shadow: run every test and only measure the impact selection (default).
+  # enforce: run only the selection. Set the repository variable IMPACT_MODE=enforce to switch.
+  # Pushes to main always run everything.
+  IMPACT_MODE: ${{ github.event_name == 'pull_request' && vars.IMPACT_MODE || 'shadow' }}
 
 jobs:
   static:
@@ -34,8 +38,35 @@ jobs:
       - run: npm run typecheck
       - run: npm run req:lint
 
+  impact:
+    name: impact (change analysis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      # Scripts must run: `nuxt prepare` generates the auto-import maps the analysis reads.
+      - run: npm ci
+      - name: qa impact
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: npm run qa -- impact --base "$BASE" --head HEAD --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: impact
+          path: reports/impact/
+          retention-days: 14
+
   unit:
     name: unit (node ${{ matrix.node }})
+    needs: impact
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -51,14 +82,11 @@ jobs:
       - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
         run: npm install -g npm@11
       - run: npm ci
-      - name: TEMP probe nuxt generated types
-        if: matrix.node == 22
-        run: |
-          cd apps/sample-app/.nuxt && ls -1 && ls -1 types | head -30
-          echo "=== imports.d.ts"; grep -n "app/\|from '\.\./" imports.d.ts | head -40 || true
-          echo "=== components.d.ts"; grep -n "CartItemRow\|NuxtPage" components.d.ts types/components.d.ts 2>/dev/null | head -20 || true
-          echo "=== tsconfig paths"; node -e "const t=require('./tsconfig.app.json');console.log(JSON.stringify(t.compilerOptions.paths,null,1).slice(0,1500))" || true
-      - run: npm run test:unit
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - run: npm run qa -- run unit --mode "$IMPACT_MODE"
       - if: always() && matrix.node == 22
         uses: actions/upload-artifact@v4
         with:
@@ -72,6 +100,7 @@ jobs:
 
   e2e:
     name: e2e (chromium)
+    needs: impact
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -89,7 +118,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - run: npm run qa -- run e2e --mode "$IMPACT_MODE"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -109,7 +142,7 @@ jobs:
     name: trace (requirements)
     # Still report traceability when tests fail; skip only if a test job never ran.
     if: always() && needs.unit.result != 'skipped' && needs.e2e.result != 'skipped'
-    needs: [unit, e2e]
+    needs: [impact, unit, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -129,6 +162,17 @@ jobs:
         with:
           name: e2e-reports
           path: apps/sample-app/reports
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - name: qa impact verify (selection vs. full run)
+        if: env.IMPACT_MODE == 'shadow'
+        run: |
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
+          [ -f apps/sample-app/reports/e2e.json ] && args+=(--playwright apps/sample-app/reports/e2e.json)
+          npm run qa -- impact verify "${args[@]}" --summary "$GITHUB_STEP_SUMMARY"
       - name: qa trace
         run: |
           # Only application test results are traced. Framework packages use REQ ids as test
@@ -148,7 +192,7 @@ jobs:
   quality-gate:
     name: quality-gate
     if: always()
-    needs: [static, unit, e2e, trace]
+    needs: [static, impact, unit, e2e, trace]
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate

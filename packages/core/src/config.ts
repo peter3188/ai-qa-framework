@@ -11,12 +11,62 @@ export const gateThresholdsSchema = z.object({
   mutationScoreTarget: z.number().min(0).max(100).default(75),
 })
 
+/** Change impact analysis rules (docs/architecture.md §3.3 impact). Globs are repository-relative. */
+export const impactConfigSchema = z.object({
+  /** Unit/component test files, relative to each workspace. */
+  unitTests: z.array(z.string()).default(['test/**/*.test.ts']),
+  /** E2E spec files, relative to each workspace. */
+  e2eTests: z.array(z.string()).default(['e2e/**/*.spec.ts']),
+  /** A change to any of these files makes every test run (fail-safe). */
+  fullRun: z
+    .array(z.string())
+    .default([
+      'package.json',
+      'package-lock.json',
+      '.nvmrc',
+      'tsconfig*.json',
+      'qa.config.*',
+      '.github/workflows/**',
+      '*/*/package.json',
+      '*/*/tsconfig*.json',
+      '*/*/nuxt.config.*',
+      '*/*/app.config.*',
+      '*/*/vitest.config.*',
+      '*/*/playwright.config.*',
+      '*/*/app/app.vue',
+      '*/*/app/app.config.*',
+      '*/*/app/error.vue',
+      '*/*/app/router.options.*',
+      '*/*/app/layouts/**',
+      '*/*/app/middleware/**',
+      '*/*/app/plugins/**',
+    ]),
+  /** Changes to these files never select tests (documentation, editor and lint settings). */
+  ignore: z
+    .array(z.string())
+    .default([
+      '**/*.md',
+      'docs/**',
+      'requirements/**',
+      'LICENSE',
+      '.gitignore',
+      '.prettierrc*',
+      '.prettierignore',
+      'eslint.config.*',
+      'renovate.json',
+      '.github/ISSUE_TEMPLATE/**',
+    ]),
+})
+
 export const qaConfigSchema = z.object({
   requirementsDir: z.string().min(1).default('requirements'),
   incidentsDir: z.string().min(1).default('incidents'),
   baseBranch: z.string().min(1).default('main'),
   gate: gateThresholdsSchema.default(() => gateThresholdsSchema.parse({})),
+  impact: impactConfigSchema.default(() => impactConfigSchema.parse({})),
 })
+
+export type ImpactConfig = z.output<typeof impactConfigSchema>
 
 export type QaConfigInput = z.input<typeof qaConfigSchema>
 export type QaConfig = z.output<typeof qaConfigSchema>

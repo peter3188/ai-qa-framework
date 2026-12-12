@@ -86,7 +86,7 @@
 
 ```mermaid
 flowchart LR
-  S["setup<br/>npm ci 캐시"] --> L["static<br/>lint·typecheck·depcruise"]
+  S["setup<br/>npm ci 캐시"] --> L["static<br/>lint·typecheck·req lint"]
   S --> I["impact<br/>qa impact → impact.json"]
   I --> U["unit<br/>영향 테스트 + coverage"]
   I --> E["e2e<br/>영향 REQ 태그, shard"]
@@ -103,6 +103,7 @@ flowchart LR
 - 모든 서드파티 Action은 커밋 SHA로 pin, Renovate가 갱신
 - 포크 PR: 비밀값 없는 경로만 실행(AI 생성·대시보드 배포는 내부 브랜치 한정), `pull_request_target` 사용 금지
 - 실패 artifact: Playwright HTML 리포트·trace, Stryker HTML, coverage lcov (보존 14일)
+- 선택 실행 모드: 기본 **shadow**(전부 실행 + 누락 측정), 저장소 변수 `IMPACT_MODE=enforce`면 선택분만 실행. 누락이 0이 아니면 Job Summary에 ❌로 표시된다.
 
 ### 6.3 브랜치 전략
 - `main` 보호: 직접 push 금지, PR 리뷰 1명, 필수 체크 `quality-gate`, 최신 상태 요구.

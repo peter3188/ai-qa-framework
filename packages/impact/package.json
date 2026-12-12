@@ -1,0 +1,17 @@
+{
+  "name": "@aqf/impact",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Git diff based change impact analysis",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@aqf/core": "0.0.0"
+  }
+}
