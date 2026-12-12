@@ -1,0 +1,49 @@
+# Generates package-lock.json on a feature branch when it is missing or stale
+# (e.g. when dependencies were edited in an environment without registry access).
+# Pushes made with GITHUB_TOKEN do not trigger other workflows, so this cannot loop.
+name: bootstrap-lockfile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/**', 'chore/**', 'fix/**']
+    paths:
+      - '**/package.json'
+      - '.github/workflows/bootstrap-lockfile.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install and refresh lockfile
+        run: npm install --no-audit --no-fund
+      - name: Normalize formatting
+        run: npx prettier --write .
+      - name: Commit lockfile / formatting if changed
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "lockfile and formatting up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(deps): update package-lock.json and normalize formatting"
+          git push
+      - name: Verify (lint · format · typecheck · unit)
+        run: |
+          npm run lint
+          npm run format
+          npm run typecheck
+          npm run test:unit
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
