@@ -35,7 +35,11 @@ export function lintIncidents(input: IncidentLintInput): IncidentLintResult {
     if (!incident) continue
     const owner = owners.get(incident.id)
     if (owner) {
-      issues.push({ file: file.path, severity: 'error', message: `duplicate id ${incident.id} (already defined in ${owner})` })
+      issues.push({
+        file: file.path,
+        severity: 'error',
+        message: `duplicate id ${incident.id} (already defined in ${owner})`,
+      })
       continue
     }
     owners.set(incident.id, file.path)

@@ -36,7 +36,9 @@ describe('readIssueForm', () => {
 describe('nextIncidentId', () => {
   it('numbers incidents per year', () => {
     expect(nextIncidentId([], 2026)).toBe('INC-2026-001')
-    expect(nextIncidentId(['INC-2026-001', 'INC-2026-007', 'INC-2025-099'], 2026)).toBe('INC-2026-008')
+    expect(nextIncidentId(['INC-2026-001', 'INC-2026-007', 'INC-2025-099'], 2026)).toBe(
+      'INC-2026-008',
+    )
     expect(nextIncidentId(['INC-2025-099'], 2027)).toBe('INC-2027-001')
   })
 })

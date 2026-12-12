@@ -163,7 +163,10 @@ describe('qa incident test', () => {
       },
     }
     // Every command "passes": a passing test cannot reproduce an open incident.
-    const runner: ProcessRunner = { run: async () => 0, capture: async () => ({ code: 0, output: '' }) }
+    const runner: ProcessRunner = {
+      run: async () => 0,
+      capture: async () => ({ code: 0, output: '' }),
+    }
     const result = await incidentTest({ ...base, cwd, id: 'INC-2026-002', llm, runner })
 
     expect(result.exitCode).toBe(1)

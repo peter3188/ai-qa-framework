@@ -21,7 +21,7 @@ describe('parseIncident', () => {
   })
 
   it('accepts English section names and a UTF-8 BOM', () => {
-    const doc = `﻿${incidentDoc({}, { 증상: '', 'Symptom': 'Broken total' })}`
+    const doc = `﻿${incidentDoc({}, { 증상: '', Symptom: 'Broken total' })}`
     expect(parseIncident(doc, FILE).issues).toEqual([])
   })
 
@@ -55,7 +55,10 @@ describe('parseIncident', () => {
   })
 
   it('requires symptom, steps and expected behaviour for every status', () => {
-    const doc = incidentDoc({ status: 'open' }, { 증상: '', '재현 절차': '', '근본 원인': '', '재발 방지': '' })
+    const doc = incidentDoc(
+      { status: 'open' },
+      { 증상: '', '재현 절차': '', '근본 원인': '', '재발 방지': '' },
+    )
     expect(parseIncident(doc, FILE).issues.map((i) => i.message)).toEqual([
       'missing "## 증상" section',
       'missing "## 재현 절차" section',
@@ -71,7 +74,10 @@ describe('parseIncident', () => {
   })
 
   it('does not require root cause while the incident is open', () => {
-    const doc = incidentDoc({ status: 'mitigated' }, { '근본 원인': '(분석 후 작성)', '재발 방지': '' })
+    const doc = incidentDoc(
+      { status: 'mitigated' },
+      { '근본 원인': '(분석 후 작성)', '재발 방지': '' },
+    )
     expect(parseIncident(doc, FILE).issues).toEqual([])
   })
 
@@ -79,7 +85,9 @@ describe('parseIncident', () => {
     for (const text of ['Totals stay integers.', '- (분석 후 작성)']) {
       const { incident, issues } = parseIncident(incidentDoc({}, { '기대 동작': text }), FILE)
       expect(incident?.expected).toEqual([])
-      expect(issues.map((i) => i.message)).toEqual(['"## 기대 동작" needs at least one list item (- ...)'])
+      expect(issues.map((i) => i.message)).toEqual([
+        '"## 기대 동작" needs at least one list item (- ...)',
+      ])
     }
   })
 })

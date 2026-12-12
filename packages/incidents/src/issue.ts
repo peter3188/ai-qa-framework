@@ -59,7 +59,10 @@ export function nextIncidentId(existing: readonly string[], year: number): strin
 }
 
 const asList = (text: string) => {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
   return lines.map((l) => (/^(?:[-*]|\d+[.)])\s+/.test(l) ? l : `- ${l}`)).join('\n')
 }
 
@@ -72,14 +75,22 @@ export function incidentFromIssue(
 ): { id: string; markdown: string } {
   const fields = readIssueForm(issue.body)
   const severity = /sev[1-4]/i.exec(field(fields, FIELDS.severity))?.[0]?.toLowerCase() ?? 'sev3'
-  const occurred = /\d{4}-\d{2}-\d{2}/.exec(field(fields, FIELDS.occurredAt))?.[0] ?? options.now.toISOString().slice(0, 10)
+  const occurred =
+    /\d{4}-\d{2}-\d{2}/.exec(field(fields, FIELDS.occurredAt))?.[0] ??
+    options.now.toISOString().slice(0, 10)
   const id = nextIncidentId(options.existingIds, Number(occurred.slice(0, 4)))
   const requirements = [...new Set(field(fields, FIELDS.requirements).match(/REQ-\d{3,}/g) ?? [])]
   const components = field(fields, FIELDS.components)
     .split(/[\n,]/)
-    .map((c) => c.replace(/^[-*]\s+/, '').replace(/`/g, '').trim())
+    .map((c) =>
+      c
+        .replace(/^[-*]\s+/, '')
+        .replace(/`/g, '')
+        .trim(),
+    )
     .filter(Boolean)
-  const title = issue.title.replace(/^\s*\[(?:장애|incident)\]\s*/i, '').trim() || `Issue #${issue.number}`
+  const title =
+    issue.title.replace(/^\s*\[(?:장애|incident)\]\s*/i, '').trim() || `Issue #${issue.number}`
   const list = (name: string, values: string[]) =>
     values.length === 0 ? `${name}: []` : `${name}:\n${values.map((v) => `  - ${v}`).join('\n')}`
 

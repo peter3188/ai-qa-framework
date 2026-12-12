@@ -72,7 +72,10 @@ export function readSections(body: string): Record<string, string> {
   return sections
 }
 
-export function section(sections: Record<string, string>, names: readonly string[]): string | undefined {
+export function section(
+  sections: Record<string, string>,
+  names: readonly string[],
+): string | undefined {
   for (const name of names) {
     const found = Object.keys(sections).find((k) => k.toLowerCase() === name.toLowerCase())
     if (found !== undefined) return sections[found]
@@ -89,7 +92,10 @@ export function listItems(text: string | undefined): string[] {
 }
 
 /** Parses one incident document; problems are returned, never thrown. */
-export function parseIncident(content: string, filePath: string): { incident?: Incident; issues: Issue[] } {
+export function parseIncident(
+  content: string,
+  filePath: string,
+): { incident?: Incident; issues: Issue[] } {
   const issues: Issue[] = []
   const error = (message: string) => issues.push({ file: filePath, severity: 'error', message })
 
@@ -107,10 +113,12 @@ export function parseIncident(content: string, filePath: string): { incident?: I
   }
   const front = incidentFrontmatterSchema.safeParse(data ?? {})
   if (!front.success) {
-    for (const issue of front.error.issues) error(`frontmatter.${issue.path.join('.') || '(root)'}: ${issue.message}`)
+    for (const issue of front.error.issues)
+      error(`frontmatter.${issue.path.join('.') || '(root)'}: ${issue.message}`)
     return { issues }
   }
-  if (basename(filePath) !== `${front.data.id}.md`) error(`file name must match the id (${front.data.id}.md)`)
+  if (basename(filePath) !== `${front.data.id}.md`)
+    error(`file name must match the id (${front.data.id}.md)`)
 
   const sections = readSections(parts.body)
   const required: (keyof typeof SECTIONS)[] = ['symptom', 'reproduce', 'expected']
@@ -118,10 +126,15 @@ export function parseIncident(content: string, filePath: string): { incident?: I
   for (const key of required) {
     const text = section(sections, SECTIONS[key])
     if (text === undefined) error(`missing "## ${SECTIONS[key][0]}" section`)
-    else if (PLACEHOLDER.test(text)) error(`"## ${SECTIONS[key][0]}" is empty${front.data.status === 'resolved' ? ' (required once resolved)' : ''}`)
+    else if (PLACEHOLDER.test(text))
+      error(
+        `"## ${SECTIONS[key][0]}" is empty${front.data.status === 'resolved' ? ' (required once resolved)' : ''}`,
+      )
   }
   // Placeholder bullets (`- (분석 후 작성)`) are not behaviour to test.
-  const expected = listItems(section(sections, SECTIONS.expected)).filter((item) => !PLACEHOLDER.test(item))
+  const expected = listItems(section(sections, SECTIONS.expected)).filter(
+    (item) => !PLACEHOLDER.test(item),
+  )
   if (section(sections, SECTIONS.expected) !== undefined && expected.length === 0) {
     error('"## 기대 동작" needs at least one list item (- ...)')
   }

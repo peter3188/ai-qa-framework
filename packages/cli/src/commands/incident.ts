@@ -43,7 +43,8 @@ export async function incidentLint(options: { cwd: string; dir: string }): Promi
   const lines = [
     ...(issues.length > 0 ? [formatIssues(issues)] : []),
     ...incidents.map(
-      (i) => `${i.id} [${i.status}] ${i.title} — regression tests: ${regressionTests.get(i.id)?.join(', ') || 'none'}`,
+      (i) =>
+        `${i.id} [${i.status}] ${i.title} — regression tests: ${regressionTests.get(i.id)?.join(', ') || 'none'}`,
     ),
     `${incidents.length} incident(s), ${errors} error(s), ${issues.length - errors} warning(s)`,
   ]
@@ -63,7 +64,10 @@ export async function incidentNew(options: {
   const existing = (await loadIncidentFiles(config.incidentsDir, cwd)).map(
     (f) => f.path.split('/').pop()?.replace(/\.md$/, '') ?? '',
   )
-  const { id, markdown } = incidentFromIssue(issue, { existingIds: existing, now: options.now ?? new Date() })
+  const { id, markdown } = incidentFromIssue(issue, {
+    existingIds: existing,
+    now: options.now ?? new Date(),
+  })
   const path = `${config.incidentsDir}/${id}.md`
   await mkdir(dirname(join(cwd, path)), { recursive: true })
   await writeFile(join(cwd, path), markdown)
@@ -89,10 +93,15 @@ export async function incidentTest(
   let components = incident.components
   if (components.length === 0) {
     const { requirements } = lintRequirements(await loadRequirementFiles(options.dir, options.cwd))
-    components = requirements.filter((r) => incident.requirements.includes(r.id)).flatMap((r) => r.components)
+    components = requirements
+      .filter((r) => incident.requirements.includes(r.id))
+      .flatMap((r) => r.components)
   }
   if (components.length === 0) {
-    return { exitCode: 1, stdout: `${incident.id} has no components (and no requirements with components)\n` }
+    return {
+      exitCode: 1,
+      stdout: `${incident.id} has no components (and no requirements with components)\n`,
+    }
   }
 
   return testgen({

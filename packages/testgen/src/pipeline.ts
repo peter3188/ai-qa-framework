@@ -427,7 +427,10 @@ async function reproduces(
   }
   const broken = outcome.failed.filter((f) => !/AssertionError|expected/i.test(f.message))
   if (outcome.failed.length === 0 || broken.length > 0) {
-    return { stage: 'test', output: `the tests are broken rather than failing on the bug:\n${test.output}` }
+    return {
+      stage: 'test',
+      output: `the tests are broken rather than failing on the bug:\n${test.output}`,
+    }
   }
   return undefined
 }

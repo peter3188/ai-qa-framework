@@ -17,7 +17,11 @@ const TEST = {
 
 describe('lintIncidents', () => {
   it('maps incidents to the tests that reference them', () => {
-    const result = lintIncidents({ files: [file('INC-2026-001')], requirementIds: REQS, tests: [TEST] })
+    const result = lintIncidents({
+      files: [file('INC-2026-001')],
+      requirementIds: REQS,
+      tests: [TEST],
+    })
 
     expect(result.issues).toEqual([])
     expect(result.incidents.map((i) => i.id)).toEqual(['INC-2026-001'])
@@ -25,12 +29,17 @@ describe('lintIncidents', () => {
   })
 
   it('fails a resolved incident without a regression test', () => {
-    const { issues } = lintIncidents({ files: [file('INC-2026-002')], requirementIds: REQS, tests: [TEST] })
+    const { issues } = lintIncidents({
+      files: [file('INC-2026-002')],
+      requirementIds: REQS,
+      tests: [TEST],
+    })
     expect(issues).toEqual([
       {
         file: 'incidents/INC-2026-002.md',
         severity: 'error',
-        message: 'resolved incident INC-2026-002 has no regression test (tag a test with @INC-2026-002)',
+        message:
+          'resolved incident INC-2026-002 has no regression test (tag a test with @INC-2026-002)',
       },
     ])
   })
@@ -84,7 +93,13 @@ describe('loadIncidentFiles', () => {
     const root = await mkdtemp(join(tmpdir(), 'aqf-incidents-'))
     try {
       await mkdir(join(root, 'incidents'))
-      for (const name of ['INC-2026-002.md', 'INC-2026-001.md', 'README.md', '_template.md', 'notes.txt']) {
+      for (const name of [
+        'INC-2026-002.md',
+        'INC-2026-001.md',
+        'README.md',
+        '_template.md',
+        'notes.txt',
+      ]) {
         await writeFile(join(root, 'incidents', name), name)
       }
       const files = await loadIncidentFiles('incidents', root)

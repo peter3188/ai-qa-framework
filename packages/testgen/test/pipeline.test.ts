@@ -88,7 +88,9 @@ function runner(
             ...outcome.failed.map((title) => ({
               title,
               status: 'failed',
-              failureMessages: [`${outcome.message ?? `AssertionError: ${title} failed`}\n    at x`],
+              failureMessages: [
+                `${outcome.message ?? `AssertionError: ${title} failed`}\n    at x`,
+              ],
             })),
           ]
           files.set(
@@ -432,13 +434,20 @@ it('@INC-2026-007 rejects 1.5', () => expect(validateQuantity(1.5).ok).toBe(fals
     const failing = { passed: [], failed: ['@INC-2026-007 rejects 1.5'] }
 
     it('accepts a reproduction that fails on the current code with an assertion', async () => {
-      const { input, files, calls, prompts } = setup([DESIGN, code(REPRO)], { test: [1], outcomes: [failing] }, {
-        requirement: INC,
-        subject: { kind: 'incident', expect: 'fail' },
-      })
+      const { input, files, calls, prompts } = setup(
+        [DESIGN, code(REPRO)],
+        { test: [1], outcomes: [failing] },
+        {
+          requirement: INC,
+          subject: { kind: 'incident', expect: 'fail' },
+        },
+      )
       const report = await generateTests(input)
 
-      expect(report).toMatchObject({ accepted: true, testFile: 'apps/web/test/regression/INC-2026-007.test.ts' })
+      expect(report).toMatchObject({
+        accepted: true,
+        testFile: 'apps/web/test/regression/INC-2026-007.test.ts',
+      })
       expect(files.get('apps/web/test/regression/INC-2026-007.test.ts')).toContain('@INC-2026-007')
       expect(calls.some((c) => c.includes('stryker'))).toBe(false)
       expect(prompts[0]?.prompt).toContain('## Production incident INC-2026-007')
@@ -447,23 +456,36 @@ it('@INC-2026-007 rejects 1.5', () => expect(validateQuantity(1.5).ok).toBe(fals
     })
 
     it('rejects a reproduction that passes, and one that is broken', async () => {
-      const broken = { ...failing, message: "TypeError: Cannot read properties of undefined (reading 'ok')" }
-      const { input } = setup([DESIGN, code(REPRO), code(REPRO), code(REPRO)], {
-        test: [0, 1, 1],
-        outcomes: [{ passed: ['@INC-2026-007 rejects 1.5'], failed: [] }, broken, broken],
-      }, { requirement: INC, subject: { kind: 'incident', expect: 'fail' } })
+      const broken = {
+        ...failing,
+        message: "TypeError: Cannot read properties of undefined (reading 'ok')",
+      }
+      const { input } = setup(
+        [DESIGN, code(REPRO), code(REPRO), code(REPRO)],
+        {
+          test: [0, 1, 1],
+          outcomes: [{ passed: ['@INC-2026-007 rejects 1.5'], failed: [] }, broken, broken],
+        },
+        { requirement: INC, subject: { kind: 'incident', expect: 'fail' } },
+      )
       const report = await generateTests(input)
 
       expect(report.accepted).toBe(false)
       expect(report.attempts[0]?.output).toContain('do not reproduce the incident')
-      expect(report.attempts[1]?.output).toContain('the tests are broken rather than failing on the bug')
+      expect(report.attempts[1]?.output).toContain(
+        'the tests are broken rather than failing on the bug',
+      )
     })
 
     it('requires @INC titles', async () => {
-      const { input } = setup([DESIGN, code(GOOD), code(REPRO)], { test: [1], outcomes: [failing] }, {
-        requirement: INC,
-        subject: { kind: 'incident', expect: 'fail' },
-      })
+      const { input } = setup(
+        [DESIGN, code(GOOD), code(REPRO)],
+        { test: [1], outcomes: [failing] },
+        {
+          requirement: INC,
+          subject: { kind: 'incident', expect: 'fail' },
+        },
+      )
       const report = await generateTests(input)
 
       expect(report.attempts[0]?.output).toContain('no test title references @INC-2026-007')
@@ -471,10 +493,14 @@ it('@INC-2026-007 rejects 1.5', () => expect(validateQuantity(1.5).ok).toBe(fals
     })
 
     it('verifies a fixed incident like a requirement (pass + mutation)', async () => {
-      const { input, calls } = setup([DESIGN, code(REPRO)], {}, {
-        requirement: INC,
-        subject: { kind: 'incident', expect: 'pass' },
-      })
+      const { input, calls } = setup(
+        [DESIGN, code(REPRO)],
+        {},
+        {
+          requirement: INC,
+          subject: { kind: 'incident', expect: 'pass' },
+        },
+      )
       const report = await generateTests(input)
 
       expect(report.accepted).toBe(true)
