@@ -25,7 +25,14 @@ jobs:
         with:
           node-version: 22
       - name: Install and refresh lockfile
-        run: npm install --no-audit --no-fund
+        run: |
+          if ! npm install --no-audit --no-fund; then
+            echo "::group::npm debug log (npm $(npm -v))"
+            tail -n 120 "$(ls -t ~/.npm/_logs/*-debug-0.log | head -1)"
+            echo "::endgroup::"
+            echo "Retrying with npm 11"
+            npx --yes npm@11 install --no-audit --no-fund
+          fi
       - name: Normalize formatting
         run: npx prettier --write .
       - name: Commit lockfile / formatting if changed
