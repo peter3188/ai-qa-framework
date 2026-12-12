@@ -136,17 +136,18 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 운영 모드(ADR-014): **shadow**(기본) — 테스트는 전부 돌리고 `qa impact verify`가 "선택했다면 놓쳤을 실패 테스트"(누락)를 매 PR 측정. **enforce** — 선택된 테스트만 실행. 저장소 변수 `IMPACT_MODE=enforce`로 전환, main push는 항상 전체.
 
 #### testgen (AI 테스트 생성)
-- `LlmProvider` 어댑터
-  - `claude-code` (기본, CI에서 `anthropics/claude-code-action@v1`, 로컬에서는 Claude Code CLI)
-  - `openai-compatible` (Ollama·vLLM 등 로컬/자체 호스팅 모델 → 비용 0 옵션)
-  - `none` (설계 템플릿만 출력, 사람이 작성)
+- `LlmProvider` 어댑터 (ADR-016, 사용법은 `docs/testgen.md`)
+  - `ollama` (기본): 로컬 Ollama 네이티브 API — 구조화 출력 + `num_ctx`
+  - `openai-compatible`: LM Studio, llama.cpp server, vLLM 등
+  - `--template`: 모델 없이 설계표 틀과 `it.todo` 골격만 출력
 - 생성 루프:
   1. 입력 수집: REQ 문서, 영향 소스, 기존 테스트 예시, `CLAUDE.md` 규칙
   2. **테스트 설계 표 생성** (기법·입력·기대값·근거 AC) → `test-design/REQ-012.md`
   3. 테스트 코드 생성
   4. 검증: `vue-tsc --noEmit` → `vitest run <file>` → `stryker run --mutate <변경 소스>`
   5. 실패 시 오류를 피드백해 최대 N회(기본 3) 재시도, 그래도 실패하면 초안 상태로 PR에 표시
-- 품질 기준: 생성 테스트가 통과 **+ 변경 소스의 mutant를 최소 1개 이상 죽여야** 채택(의미 없는 테스트 차단).
+- 품질 기준: 생성 테스트가 통과 **+ 생성 테스트만으로(다른 테스트 제외) 대상 소스의 mutant를 1개 이상 죽여야** 채택(의미 없는 테스트 차단). 격리는 임시 Vitest/Stryker 설정으로 한다.
+- 기대값을 구현에 맞춰 고치는 것을 금지하고, 구현이 요구사항과 다르면 `suspectedBug`로 보고하고 중단한다.
 
 #### runner
 - Vitest: `vitest run --reporter=junit --reporter=json` + `vitest-ctrf-json-reporter`(또는 자체 변환), 커버리지 `@vitest/coverage-v8`(lcov, json-summary).
@@ -197,6 +198,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ADR-013 | 의존 그래프는 자체 경량 스캐너(정규식 + 문자열 인식 주석 제거) | Nuxt 자동 import/컴포넌트는 `.nuxt/*.d.ts`를 읽어야 해 어느 도구든 보강이 필요. 같은 그래프로 E2E·REQ 매핑까지 설명 가능하고 의존성 0. 누락은 안전장치 + shadow 측정으로 보완 | dependency-cruiser: .vue는 되지만 자동 import 미지원. `vitest related`: 모듈 그래프는 정확하지만 E2E·REQ 선택과 리포트를 못 만듦 |
 | ADR-014 | 선택 실행은 shadow → enforce 순서로 도입 | 누락은 곧 회귀 놓침. 먼저 전체 실행과 비교해 누락 0을 확인한 뒤 전환 | 바로 enforce: 그래프 버그가 PR을 통과시킬 위험 |
 | ADR-015 | G7 Mutation은 **PR의 추가된 줄에 놓인 mutant**로 점수 계산 | PR은 바뀐 파일만 Stryker로 돌리고(`--mutate`), 그중 이 PR이 추가·수정한 줄의 mutant만 센다 → 기존 코드의 약점이 새 PR을 막지 않으면서 새 코드는 엄격히 본다. main push는 전체 실행으로 추세 기록 | 파일 단위 점수: 한 줄 고쳐도 파일 전체 부채를 떠안음. 매 PR 전체 실행: 약 7분 |
+| ADR-016 | AI 테스트 생성은 **로컬 LLM**(기본 Ollama 네이티브 API, OpenAI 호환 런타임 선택) | 별도 서버·유료 API 없이 개발자 PC나 CI 러너 안에서 실행. 네이티브 API를 쓰는 이유: 구조화 출력(`format`)과 함께 컨텍스트 길이(`num_ctx`)를 요청마다 지정 가능 — 소스가 프롬프트에 들어가 기본 컨텍스트를 넘기 쉬움 | 클라우드 API: 비용·코드 외부 전송. OpenAI 호환 API만: 컨텍스트 길이 지정 불가 |
 | ADR-010 | 의존성 업데이트 = Renovate(무료 GitHub App) | 그룹 업데이트, 버전 고정 정책 지원 | Dependabot: 가능하나 그룹·스케줄 제어가 약함(동등 대안) |
 
 ## 5. 비기능 요구사항

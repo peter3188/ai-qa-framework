@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import { gate } from './commands/gate.ts'
 import { impact, impactVerify } from './commands/impact.ts'
+import { testgen } from './commands/testgen.ts'
 import { reqLint, type CommandResult } from './commands/req-lint.ts'
 import { runTests } from './commands/run.ts'
 import { trace } from './commands/trace.ts'
@@ -19,6 +20,8 @@ Usage:
   qa gate --vitest <report.json>... --playwright <report.json>... --lcov <lcov.info>...
           [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
+  qa testgen --req <REQ-001> [--model <name>] [--base-url <url>] [--provider ollama|openai-compatible]
+          [--template] [--skip-mutation] [--out reports/testgen] [--summary <file>]
 
 Commands:
   req lint       Validate requirement files (frontmatter, acceptance criteria, ids)
@@ -27,6 +30,7 @@ Commands:
   impact verify  Compare a full test run with the selection (misses must stay at 0)
   run            Run tests from an impact report. shadow = everything, enforce = selection only
   gate           Evaluate the Quality Gate (docs/qa-strategy.md §5.1); exit 1 when it fails
+  testgen        Generate tests for a requirement with a local model (design → code → verify)
 `
 
 const usage = (message: string): CommandResult => ({ exitCode: 1, stdout: `${message}\n\n${HELP}` })
@@ -52,6 +56,12 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       'run-url': { type: 'string' },
       mutation: { type: 'string', multiple: true, default: [] },
       scope: { type: 'string', default: 'changed' },
+      req: { type: 'string' },
+      model: { type: 'string' },
+      'base-url': { type: 'string' },
+      provider: { type: 'string' },
+      template: { type: 'boolean', default: false },
+      'skip-mutation': { type: 'boolean', default: false },
       mode: { type: 'string', default: 'shadow' },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -123,6 +133,25 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       kind: sub,
       impact: values.impact ?? 'reports/impact/impact.json',
       mode: values.mode,
+    })
+  }
+
+  if (command === 'testgen') {
+    if (!values.req) return usage('testgen needs --req <REQ-001>')
+    if (values.provider && values.provider !== 'ollama' && values.provider !== 'openai-compatible') {
+      return usage(`--provider must be ollama or openai-compatible (got ${values.provider})`)
+    }
+    return testgen({
+      cwd,
+      dir: values.dir,
+      requirement: values.req,
+      template: values.template,
+      skipMutation: values['skip-mutation'],
+      out: values.out ?? 'reports/testgen',
+      ...(values.model ? { model: values.model } : {}),
+      ...(values['base-url'] ? { baseUrl: values['base-url'] } : {}),
+      ...(values.provider ? { provider: values.provider } : {}),
+      ...summary,
     })
   }
 

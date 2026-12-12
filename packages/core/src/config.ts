@@ -67,6 +67,23 @@ export const traceConfigSchema = z.object({
   testFiles: z.array(z.string()).default(['apps/**']),
 })
 
+/** AI test generation with a local model (docs/architecture.md §3.3 testgen, ADR-016). */
+export const testgenConfigSchema = z.object({
+  /** `ollama`: Ollama's native API. `openai-compatible`: LM Studio, llama.cpp server, vLLM … */
+  provider: z.enum(['ollama', 'openai-compatible']).default('ollama'),
+  baseUrl: z.string().url().default('http://localhost:11434'),
+  model: z.string().min(1).default('qwen2.5-coder:7b'),
+  /** Context window requested from Ollama. Source files are in the prompt, so keep it large. */
+  contextLength: z.number().int().positive().default(16384),
+  temperature: z.number().min(0).max(2).default(0.2),
+  /** Fix-and-retry rounds after the first attempt fails a check. */
+  maxAttempts: z.number().int().min(1).max(10).default(3),
+  /** Per LLM call. CPU-only machines can be slow. */
+  timeoutMs: z.number().int().positive().default(900_000),
+  /** Environment variable holding an API key, for runtimes that need one. */
+  apiKeyEnv: z.string().default('QA_LLM_API_KEY'),
+})
+
 export const qaConfigSchema = z.object({
   requirementsDir: z.string().min(1).default('requirements'),
   incidentsDir: z.string().min(1).default('incidents'),
@@ -74,7 +91,10 @@ export const qaConfigSchema = z.object({
   gate: gateThresholdsSchema.default(() => gateThresholdsSchema.parse({})),
   impact: impactConfigSchema.default(() => impactConfigSchema.parse({})),
   trace: traceConfigSchema.default(() => traceConfigSchema.parse({})),
+  testgen: testgenConfigSchema.default(() => testgenConfigSchema.parse({})),
 })
+
+export type TestgenConfig = z.output<typeof testgenConfigSchema>
 
 export type TraceConfig = z.output<typeof traceConfigSchema>
 

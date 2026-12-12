@@ -65,4 +65,10 @@ export type ImpactReport = z.output<typeof impactReportSchema>
 export interface ProcessRunner {
   /** Resolves with the exit code; never rejects for a non-zero exit. */
   run(command: string, args: readonly string[], options: { cwd: string }): Promise<number>
+  /** Like `run`, but collects stdout + stderr (truncated to the last 64 KiB) instead of streaming. */
+  capture(
+    command: string,
+    args: readonly string[],
+    options: { cwd: string },
+  ): Promise<{ code: number; output: string }>
 }

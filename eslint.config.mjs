@@ -62,6 +62,7 @@ export default tseslint.config(
       'packages/impact/**/*.ts',
       'packages/requirements/**/*.ts',
       'packages/runner/**/*.ts',
+      'packages/testgen/**/*.ts',
     ],
     rules: {
       'no-restricted-imports': [

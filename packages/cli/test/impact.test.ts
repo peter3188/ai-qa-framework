@@ -117,6 +117,7 @@ describe('qa run', () => {
         calls.push(`${options.cwd.slice(cwd.length) || '/'}: ${command} ${args.join(' ')}`)
         return codes.shift() ?? 0
       },
+      capture: async () => ({ code: 0, output: '' }),
     }
     return { calls, runner }
   }
