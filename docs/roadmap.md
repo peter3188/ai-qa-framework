@@ -106,6 +106,8 @@ DoD
 
 DoD: 샘플 장애 2건이 Issue → 회귀 테스트 → 수정 → 대시보드 표시까지 일관되게 흐름.
 
+결과(2026-12-12): `packages/incidents`(문서 파서·lint·Issue 변환), `qa incident new|lint|test`, Issue Form + `incident.yml`(생성 작업과 쓰기 작업 분리), testgen 장애 모드(open → 실패해야 채택, ADR-017), impact always-run, 샘플 장애 INC-2026-001·002와 unit/E2E 회귀 테스트. 수정 전 코드에서의 실패 확인은 open 장애의 생성 단계에서 수행(`git stash` 방식 대신). **후속**: 대시보드 표시는 Phase 8, `incident.yml`은 main merge 후 실제 Issue로 검증.
+
 ## Phase 8 — QA 대시보드
 - `apps/dashboard`(Nuxt 4, `nuxt generate`), `qa-data` 브랜치 JSON 읽기
 - 화면: 개요(추세), 추적성, 변경 영향 이력, Mutation, Flaky, 장애 회귀, PR Gate 기록

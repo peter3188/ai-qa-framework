@@ -37,6 +37,7 @@ jobs:
       - run: npm run format
       - run: npm run typecheck
       - run: npm run req:lint
+      - run: npm run incident:lint
 
   impact:
     name: impact (change analysis)

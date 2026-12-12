@@ -163,9 +163,11 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 - 규칙 목록과 임계값은 `docs/qa-strategy.md` §5.
 
 #### incidents
-- `incidents/INC-YYYY-NNN.md` (재현 절차, 근본 원인, 관련 REQ, 기대 동작, 수정 PR).
-- GitHub Issue 라벨 `incident` → 워크플로가 문서 초안 + 회귀 테스트 초안 PR 생성.
-- 보호: `@INC-*` 태그 테스트가 삭제·skip되면 Gate 실패.
+- `incidents/INC-YYYY-NNN.md`: YAML frontmatter(id, title, severity, status open|mitigated|resolved, occurredAt, requirements, components, issue) + 섹션(증상, 재현 절차, 기대 동작, 근본 원인, 재발 방지). 형식은 `incidents/README.md`.
+- `packages/incidents`: 문서 파서·lint(중복 id, 미존재 REQ, resolved인데 회귀 테스트 없음), Issue Form 본문 → 문서 초안 변환. core만 의존.
+- 회귀 테스트 생성은 testgen 엔진을 재사용(ADR-017): 대상이 장애이면 open/mitigated는 **실패해야 채택**(assertion 실패만 인정, mutation 생략), resolved는 요구사항과 같은 통과+mutation 검증. 파일은 `test/regression/<ID>.test.ts`.
+- impact: `INC-YYYY-NNN`을 참조하는 테스트 파일은 항상 선택(always-run).
+- 보호: `@INC-*` 태그 테스트가 삭제·skip·실패하면 Gate G3 실패.
 
 #### dashboard
 - Nuxt 4 + `nuxt generate`(정적) → GitHub Pages. 서버/DB 없음.
@@ -200,6 +202,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ADR-014 | 선택 실행은 shadow → enforce 순서로 도입 | 누락은 곧 회귀 놓침. 먼저 전체 실행과 비교해 누락 0을 확인한 뒤 전환 | 바로 enforce: 그래프 버그가 PR을 통과시킬 위험 |
 | ADR-015 | G7 Mutation은 **PR의 추가된 줄에 놓인 mutant**로 점수 계산 | PR은 바뀐 파일만 Stryker로 돌리고(`--mutate`), 그중 이 PR이 추가·수정한 줄의 mutant만 센다 → 기존 코드의 약점이 새 PR을 막지 않으면서 새 코드는 엄격히 본다. main push는 전체 실행으로 추세 기록 | 파일 단위 점수: 한 줄 고쳐도 파일 전체 부채를 떠안음. 매 PR 전체 실행: 약 7분 |
 | ADR-016 | AI 테스트 생성은 **로컬 LLM**(기본 Ollama 네이티브 API, OpenAI 호환 런타임 선택) | 별도 서버·유료 API 없이 개발자 PC나 CI 러너 안에서 실행. 네이티브 API를 쓰는 이유: 구조화 출력(`format`)과 함께 컨텍스트 길이(`num_ctx`)를 요청마다 지정 가능 — 소스가 프롬프트에 들어가 기본 컨텍스트를 넘기 쉬움 | 클라우드 API: 비용·코드 외부 전송. OpenAI 호환 API만: 컨텍스트 길이 지정 불가 |
+| ADR-017 | 장애 회귀 테스트는 testgen 엔진에 **기대 결과(pass/fail)** 를 넘겨 재사용. 미해결 장애는 "지금 실패하는 테스트"만 채택하고, 생성·실행은 쓰기 권한 없는 작업에서 한다 | 장애를 재현하지 못하는 테스트는 회귀를 막지 못함. assertion 실패만 인정해 import 오류 같은 가짜 실패를 거름. Issue 본문은 외부 입력이라 프롬프트 인젝션으로 만든 코드가 토큰을 읽지 못하게 분리 | 별도 생성기: 중복 코드. 수정 후에만 테스트 생성: 재현 여부 확인 불가 |
 | ADR-010 | 의존성 업데이트 = Renovate(무료 GitHub App) | 그룹 업데이트, 버전 고정 정책 지원 | Dependabot: 가능하나 그룹·스케줄 제어가 약함(동등 대안) |
 
 ## 5. 비기능 요구사항

@@ -33,6 +33,8 @@ export interface TestgenOptions {
   out: string
   summary?: string
   llm?: LlmProvider
+  /** Generate for something other than a requirement (an incident). `requirement` holds its id. */
+  target?: GenerationTarget
   runner?: ProcessRunner
 }
 
@@ -45,16 +47,35 @@ const io = (cwd: string) => ({
   remove: (path: string) => rm(join(cwd, path), { force: true }),
 })
 
+export interface GenerationTarget {
+  title: string
+  criteria: { id: string; text: string }[]
+  text: string
+  components: string[]
+  subject: { kind: 'requirement' | 'incident'; expect: 'pass' | 'fail' }
+}
+
 /** `qa testgen --req REQ-001` — generate tests for one requirement with a local model. */
 export async function testgen(options: TestgenOptions): Promise<CommandResult> {
   const { cwd } = options
   const config = await loadQaConfig(cwd)
   const files = io(cwd)
 
-  const { requirements } = lintRequirements(await loadRequirementFiles(options.dir, cwd))
-  const requirement = requirements.find((r) => r.id === options.requirement)
-  if (!requirement) return { exitCode: 1, stdout: `unknown requirement ${options.requirement}\n` }
-  const text = await files.read(requirement.filePath)
+  let target = options.target
+  if (!target) {
+    const { requirements } = lintRequirements(await loadRequirementFiles(options.dir, cwd))
+    const found = requirements.find((r) => r.id === options.requirement)
+    if (!found) return { exitCode: 1, stdout: `unknown requirement ${options.requirement}\n` }
+    target = {
+      title: found.title,
+      criteria: found.criteria,
+      text: await files.read(found.filePath),
+      components: found.components,
+      subject: { kind: 'requirement', expect: 'pass' },
+    }
+  }
+  const requirement = { id: options.requirement, ...target }
+  const text = target.text
 
   // Sources: files matching the requirement's `components`; tests go to their workspace.
   const projects = await discoverProjects(cwd)
@@ -76,14 +97,15 @@ export async function testgen(options: TestgenOptions): Promise<CommandResult> {
   const isNuxt = project.nuxt !== undefined
 
   if (options.template) {
-    const testFile = `${project.dir}/test/generated/${requirement.id}.test.ts`
+    const folder = target.subject.kind === 'incident' ? 'regression' : 'generated'
+    const testFile = `${project.dir}/test/${folder}/${requirement.id}.test.ts`
     await files.write(
       `test-design/${requirement.id}.md`,
       designTemplate(requirement.id, requirement.title, requirement.criteria),
     )
     await files.write(
       testFile,
-      testSkeleton(requirement.id, requirement.title, requirement.criteria),
+      testSkeleton(requirement.id, requirement.title, requirement.criteria, target.subject.kind),
     )
     return {
       exitCode: 0,
@@ -93,7 +115,7 @@ export async function testgen(options: TestgenOptions): Promise<CommandResult> {
 
   // Style example: an existing unit test of the same workspace (prefer one that imports a source).
   const tests = project.files.filter(
-    (f) => /\/test\/.*\.test\.ts$/.test(f) && !f.includes('/generated/'),
+    (f) => /\/test\/.*\.test\.ts$/.test(f) && !/\/(?:generated|regression)\//.test(f),
   )
   const names = sources.map(
     (s) =>
@@ -138,6 +160,7 @@ export async function testgen(options: TestgenOptions): Promise<CommandResult> {
     ...(example ? { example } : {}),
     workspaceDir: project.dir,
     isNuxt,
+    subject: target.subject,
     provider: llm,
     runner: options.runner ?? createProcessRunner(),
     io: files,

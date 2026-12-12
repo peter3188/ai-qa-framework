@@ -20,6 +20,7 @@
     "test:e2e": "npm run test:e2e --workspace @aqf/sample-app",
     "qa": "node --disable-warning=ExperimentalWarning packages/cli/src/main.ts",
     "req:lint": "npm run qa -- req lint",
+    "incident:lint": "npm run qa -- incident lint",
     "test:mutation": "npm run test:mutation --workspaces --if-present"
   },
   "devDependencies": {

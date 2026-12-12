@@ -1,0 +1,168 @@
+# Incident → document draft → regression test draft (docs/qa-strategy.md §7).
+# Runs when an issue gets the `incident` label (only people with triage access can add labels),
+# or by hand with an issue number. Nothing is merged: the result is a review branch.
+#
+# Security: the issue text is untrusted and so is a test a model writes from it. The `draft` job
+# runs that code with a read-only token and no stored git credentials; the `publish` job has write
+# access but only commits the files from the artifact and never executes them.
+name: incident
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+      generate:
+        description: Generate a regression test with the local model (Ollama)
+        type: boolean
+        default: true
+      model:
+        description: Ollama model
+        default: qwen2.5-coder:7b
+
+permissions:
+  contents: read
+
+concurrency:
+  group: incident-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+env:
+  ISSUE: ${{ github.event.issue.number || inputs.issue }}
+  MODEL: ${{ inputs.model || 'qwen2.5-coder:7b' }}
+  GENERATE: ${{ github.event_name == 'issues' || inputs.generate }}
+
+jobs:
+  draft:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'incident'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      id: ${{ steps.doc.outputs.id }}
+      test: ${{ steps.gen.outputs.result }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci
+      - name: Read the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json number,title,body,url > "$RUNNER_TEMP/issue.json"
+      - name: qa incident new
+        id: doc
+        run: |
+          npm run qa -- incident new --issue "$RUNNER_TEMP/issue.json" --id-file "$RUNNER_TEMP/id"
+          echo "id=$(cat "$RUNNER_TEMP/id")" >> "$GITHUB_OUTPUT"
+      - name: Cache Ollama models
+        if: env.GENERATE == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.ollama/models
+          key: ollama-${{ runner.os }}-${{ env.MODEL }}
+      - name: Install and start Ollama (inside this runner)
+        if: env.GENERATE == 'true'
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama 2> /dev/null || true
+          mkdir -p "$HOME/.ollama/models"
+          OLLAMA_MODELS="$HOME/.ollama/models" nohup ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:11434/api/tags > /dev/null && break; sleep 2; done
+          ollama pull "$MODEL"
+      - name: qa incident test (open incident → the test must fail now)
+        id: gen
+        env:
+          ID: ${{ steps.doc.outputs.id }}
+        run: |
+          result=template
+          if [ "$GENERATE" = "true" ]; then
+            if npm run qa -- incident test --id "$ID" --model "$MODEL" --summary "$GITHUB_STEP_SUMMARY"; then
+              result=generated
+            fi
+          fi
+          if [ "$result" = "template" ]; then
+            # No model, or nothing reproduced the incident: leave a skeleton for a person.
+            npm run qa -- incident test --id "$ID" --template || result=none
+          fi
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: incident-draft
+          path: |
+            incidents/
+            test-design/
+            apps/*/test/regression/
+            packages/*/test/regression/
+            reports/testgen/
+          retention-days: 14
+      - if: failure()
+        run: tail -n 50 /tmp/ollama.log 2>/dev/null || true
+
+  publish:
+    needs: draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    env:
+      ID: ${{ needs.draft.outputs.id }}
+      RESULT: ${{ needs.draft.outputs.test }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: incident-draft
+          path: ${{ runner.temp }}/draft
+      - name: Push review branch (files are copied, never executed)
+        run: |
+          case "$ID" in INC-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9]) ;; *) echo "bad id $ID"; exit 1 ;; esac
+          branch="incident/${ID}-${GITHUB_RUN_ID}"
+          draft="$RUNNER_TEMP/draft"
+          git checkout -b "$branch"
+          mkdir -p incidents
+          cp "$draft/incidents/${ID}.md" "incidents/${ID}.md"
+          for f in "$draft"/test-design/"${ID}".md "$draft"/apps/*/test/regression/"${ID}".test.ts "$draft"/packages/*/test/regression/"${ID}".test.ts; do
+            [ -f "$f" ] || continue
+            rel="${f#"$draft"/}"
+            mkdir -p "$(dirname "$rel")"
+            cp "$f" "$rel"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add incidents test-design apps packages
+          git commit -m "test(incident): ${ID} 장애 문서와 회귀 테스트 초안" -m "From issue #${ISSUE}; needs human review."
+          git push origin "$branch"
+          echo "BRANCH=$branch" >> "$GITHUB_ENV"
+      - name: Comment on the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title=$(node -e "console.log(encodeURIComponent('fix: ' + process.argv[1] + ' 장애 수정 + 회귀 테스트'))" "$ID")
+          url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${{ github.event.repository.default_branch }}...${BRANCH}?expand=1&labels=ai-generated&title=${title}"
+          case "$RESULT" in
+            generated) test="로컬 LLM이 **현재 실패하는(장애를 재현하는) 회귀 테스트**를 만들었습니다." ;;
+            template)  test="모델이 장애를 재현하지 못해 **테스트 골격(it.todo)** 만 남겼습니다. 직접 채워 주세요." ;;
+            *)         test="테스트 초안을 만들지 못했습니다. 문서의 '관련 파일'을 채운 뒤 \`qa incident test --id ${ID}\`를 실행하세요." ;;
+          esac
+          {
+            echo "### ${ID} 초안이 준비됐습니다"
+            echo ""
+            echo "- 장애 문서: \`incidents/${ID}.md\` (status: open)"
+            echo "- ${test}"
+            echo ""
+            echo "다음 단계: 브랜치 \`${BRANCH}\`에서 수정 코드를 추가해 테스트를 통과시키고, 근본 원인·재발 방지를 채운 뒤 \`status: resolved\`로 바꿔 PR을 여세요. → [PR 열기](${url})"
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"

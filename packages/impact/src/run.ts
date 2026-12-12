@@ -14,6 +14,9 @@ export interface ImpactOptions {
   now?: Date
 }
 
+/** Incident regression tests (`@INC-2026-001`) run on every change. */
+const INCIDENT_REF = /\bINC-\d{4}-\d{3,}\b/
+
 /** Runs the whole analysis against a working tree checked out at `head`. */
 export async function computeImpact(options: ImpactOptions): Promise<ImpactReport> {
   const read = options.read ?? fileReader(options.repoRoot)
@@ -24,11 +27,16 @@ export async function computeImpact(options: ImpactOptions): Promise<ImpactRepor
   const graph = await buildDependencyGraph({ repoRoot: options.repoRoot, projects, read })
 
   const e2eRefs = new Map<string, Set<string>>()
+  const alwaysRun = new Set<string>()
+  const testGlobs = [...options.config.unitTests, ...options.config.e2eTests]
   for (const project of projects) {
     for (const file of project.files) {
       const local = file.slice(project.dir.length + 1)
+      if (!testGlobs.some((glob) => matchesGlob(local, glob))) continue
+      const source = await read(file)
+      if (INCIDENT_REF.test(source)) alwaysRun.add(file)
       if (options.config.e2eTests.some((glob) => matchesGlob(local, glob))) {
-        e2eRefs.set(file, requirementIdsIn(await read(file)))
+        e2eRefs.set(file, requirementIdsIn(source))
       }
     }
   }
@@ -41,6 +49,7 @@ export async function computeImpact(options: ImpactOptions): Promise<ImpactRepor
     graph,
     requirements: options.requirements,
     e2eRefs,
+    alwaysRun,
     config: options.config,
     ...(options.now ? { now: options.now } : {}),
   })
