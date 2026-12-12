@@ -365,9 +365,16 @@ async function salvage(
   if (removed.length !== outcome.failed.length) return undefined // could not locate every failing test
 
   const dropped = outcome.failed.map((f) => ({ title: f.title, failure: f.message }))
-  input.log?.(`salvage: keeping ${outcome.passed.length} passing test(s), dropping ${removed.length}`)
+  input.log?.(
+    `salvage: keeping ${outcome.passed.length} passing test(s), dropping ${removed.length}`,
+  )
   await input.io.write(testFile, kept)
-  const failure = await verify(input, cwd, testFile.slice(input.workspaceDir.length + 1), onMutation)
+  const failure = await verify(
+    input,
+    cwd,
+    testFile.slice(input.workspaceDir.length + 1),
+    onMutation,
+  )
   const attempt = {
     attempt: (input.maxAttempts ?? 0) + 1,
     stage: failure ? failure.stage : ('salvage' as const),

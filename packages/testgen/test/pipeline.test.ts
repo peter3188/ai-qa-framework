@@ -91,7 +91,10 @@ function runner(
               failureMessages: [`AssertionError: ${title} failed\n    at x`],
             })),
           ]
-          files.set('apps/web/reports/testgen/vitest.json', JSON.stringify({ testResults: [{ assertionResults }] }))
+          files.set(
+            'apps/web/reports/testgen/vitest.json',
+            JSON.stringify({ testResults: [{ assertionResults }] }),
+          )
         }
         const code = take(script.test)
         return { code, output: code ? 'AssertionError: expected 1 to be 2' : 'ok' }
@@ -397,7 +400,10 @@ it('[REQ-001:AC2] rejects 0', () => {
 
     expect(report.accepted).toBe(true)
     expect(report.droppedTests).toEqual([
-      { title: '[REQ-001:AC2] rejects 0', failure: 'AssertionError: [REQ-001:AC2] rejects 0 failed' },
+      {
+        title: '[REQ-001:AC2] rejects 0',
+        failure: 'AssertionError: [REQ-001:AC2] rejects 0 failed',
+      },
     ])
     expect(report.attempts.map((a) => a.stage)).toEqual(['test', 'test', 'test', 'salvage'])
     const kept = files.get('apps/web/test/generated/REQ-001.test.ts') ?? ''

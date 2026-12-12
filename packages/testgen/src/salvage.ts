@@ -51,7 +51,10 @@ function readTitle(code: string, start: number): string | undefined {
 }
 
 /** Removes `it(...)` / `test(...)` calls whose title is in `titles`. */
-export function removeTests(code: string, titles: ReadonlySet<string>): { code: string; removed: string[] } {
+export function removeTests(
+  code: string,
+  titles: ReadonlySet<string>,
+): { code: string; removed: string[] } {
   const ranges: [number, number, string][] = []
   for (const match of code.matchAll(/\b(?:it|test)\s*\(\s*(['"`])/g)) {
     const open = code.indexOf('(', match.index)
@@ -74,15 +77,23 @@ export function removeTests(code: string, titles: ReadonlySet<string>): { code: 
 }
 
 /** Passing / failing test titles from a Vitest JSON report. */
-export function vitestOutcome(json: string): { passed: string[]; failed: { title: string; message: string }[] } {
+export function vitestOutcome(json: string): {
+  passed: string[]
+  failed: { title: string; message: string }[]
+} {
   const report = JSON.parse(json) as {
-    testResults?: { assertionResults?: { title: string; status: string; failureMessages?: string[] }[] }[]
+    testResults?: {
+      assertionResults?: { title: string; status: string; failureMessages?: string[] }[]
+    }[]
   }
   const results = (report.testResults ?? []).flatMap((file) => file.assertionResults ?? [])
   return {
     passed: results.filter((r) => r.status === 'passed').map((r) => r.title),
     failed: results
       .filter((r) => r.status === 'failed')
-      .map((r) => ({ title: r.title, message: (r.failureMessages?.[0] ?? '').split('\n')[0] ?? '' })),
+      .map((r) => ({
+        title: r.title,
+        message: (r.failureMessages?.[0] ?? '').split('\n')[0] ?? '',
+      })),
   }
 }

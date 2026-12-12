@@ -66,7 +66,10 @@ describe('vitestOutcome', () => {
         },
       ],
     })
-    expect(vitestOutcome(json)).toEqual({ passed: ['a'], failed: [{ title: 'b', message: 'AssertionError: x' }] })
+    expect(vitestOutcome(json)).toEqual({
+      passed: ['a'],
+      failed: [{ title: 'b', message: 'AssertionError: x' }],
+    })
     expect(vitestOutcome('{}')).toEqual({ passed: [], failed: [] })
   })
 })
