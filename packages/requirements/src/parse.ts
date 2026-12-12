@@ -114,7 +114,9 @@ export function parseRequirement(content: string, filePath: string): ParseResult
     seen.add(criterion.id)
     if (!numberingWarned && criterion.id !== `AC${index + 1}`) {
       numberingWarned = true
-      warn(`acceptance criteria should be numbered AC1, AC2, ... (found ${criterion.id} at #${index + 1})`)
+      warn(
+        `acceptance criteria should be numbered AC1, AC2, ... (found ${criterion.id} at #${index + 1})`,
+      )
     }
   })
 

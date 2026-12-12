@@ -43,7 +43,10 @@ export function renderTraceMarkdown(report: TraceReport): string {
       )
     }
     if (req.unscopedTests.length > 0) {
-      lines.push('', `AC를 지정하지 않은 테스트 ${req.unscopedTests.length}개 (AC 커버리지에 포함되지 않음)`)
+      lines.push(
+        '',
+        `AC를 지정하지 않은 테스트 ${req.unscopedTests.length}개 (AC 커버리지에 포함되지 않음)`,
+      )
     }
     lines.push('', '</details>')
   }
@@ -51,7 +54,9 @@ export function renderTraceMarkdown(report: TraceReport): string {
   if (report.unknownRefs.length > 0) {
     lines.push('', '### 알 수 없는 참조', '', '| 참조 | 이유 | 테스트 |', '|---|---|---|')
     for (const unknown of report.unknownRefs) {
-      lines.push(`| ${unknown.ref} | ${unknown.reason} | ${unknown.test.tool}: ${cell(unknown.test.name)} |`)
+      lines.push(
+        `| ${unknown.ref} | ${unknown.reason} | ${unknown.test.tool}: ${cell(unknown.test.name)} |`,
+      )
     }
   }
 

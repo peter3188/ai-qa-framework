@@ -1,6 +1,11 @@
 import { parseTestRunResult, type TestRunResult } from '@aqf/core'
 import { describe, expect, it } from 'vitest'
-import { buildTraceReport, coverageStatus, renderTraceMarkdown, type Requirement } from '../src/index.ts'
+import {
+  buildTraceReport,
+  coverageStatus,
+  renderTraceMarkdown,
+  type Requirement,
+} from '../src/index.ts'
 
 const requirements: Requirement[] = [
   {

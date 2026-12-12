@@ -48,7 +48,11 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['@aqf/*'], message: '@aqf/core must not depend on other packages.' }] },
+        {
+          patterns: [
+            { group: ['@aqf/*'], message: '@aqf/core must not depend on other packages.' },
+          ],
+        },
       ],
     },
   },
@@ -59,8 +63,14 @@ export default tseslint.config(
         'error',
         {
           patterns: [
-            { group: ['@aqf/*', '!@aqf/core'], message: 'Feature packages may only import @aqf/core.' },
-            { group: ['../../*/src/*', '../../../packages/*'], message: 'Import other packages by name.' },
+            {
+              group: ['@aqf/*', '!@aqf/core'],
+              message: 'Feature packages may only import @aqf/core.',
+            },
+            {
+              group: ['../../*/src/*', '../../../packages/*'],
+              message: 'Import other packages by name.',
+            },
           ],
         },
       ],

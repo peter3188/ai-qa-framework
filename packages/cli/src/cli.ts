@@ -37,7 +37,10 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
 
   if (command === 'trace') {
     if (values.vitest.length === 0 && values.playwright.length === 0) {
-      return { exitCode: 1, stdout: `trace needs at least one --vitest or --playwright report\n\n${HELP}` }
+      return {
+        exitCode: 1,
+        stdout: `trace needs at least one --vitest or --playwright report\n\n${HELP}`,
+      }
     }
     return trace({
       cwd,

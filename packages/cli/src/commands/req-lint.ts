@@ -6,7 +6,9 @@ export interface CommandResult {
 }
 
 export function formatIssues(issues: readonly Issue[]): string {
-  return issues.map((i) => `${i.severity === 'error' ? '✖' : '⚠'} ${i.file}: ${i.message}`).join('\n')
+  return issues
+    .map((i) => `${i.severity === 'error' ? '✖' : '⚠'} ${i.file}: ${i.message}`)
+    .join('\n')
 }
 
 /** `qa req lint` — validates requirement files. Fails on errors, not on warnings. */

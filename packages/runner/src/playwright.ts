@@ -55,7 +55,8 @@ export function fromPlaywrightJson(input: unknown, options: AdapterOptions): Tes
 
   const visit = (suite: Suite, path: string[]) => {
     // The top-level suite of each file is named after the file; keep only describe titles.
-    const titles = suite.file !== undefined && suite.title === suite.file ? path : [...path, suite.title]
+    const titles =
+      suite.file !== undefined && suite.title === suite.file ? path : [...path, suite.title]
     for (const rawSpec of suite.specs ?? []) {
       const spec = specSchema.parse(rawSpec)
       const filePath = rootDir ? relative(options.cwd, join(rootDir, spec.file)) : spec.file

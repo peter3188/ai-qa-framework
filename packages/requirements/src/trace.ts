@@ -111,7 +111,8 @@ export function buildTraceReport(
       requirements: traces.length,
       criteria: allCriteria.length,
       coveredCriteria: covered,
-      criteriaCoverage: allCriteria.length === 0 ? 100 : round1((covered / allCriteria.length) * 100),
+      criteriaCoverage:
+        allCriteria.length === 0 ? 100 : round1((covered / allCriteria.length) * 100),
       failingCriteria: allCriteria.filter((c) => c.status === 'failed').length,
       uncoveredHighPriorityCriteria: allCriteria.filter(
         (c) => c.priority === 'high' && c.status === 'uncovered',

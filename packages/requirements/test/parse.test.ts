@@ -13,7 +13,9 @@ import {
 const doc = (front: string, body = '## 수용 기준\n\n- AC1: 첫 번째\n- AC2: 두 번째\n') =>
   `---\n${front}\n---\n\n${body}`
 
-const VALID = doc('id: REQ-001\ntitle: 수량 검증\npriority: high\ncomponents:\n  - app/utils/cart.ts')
+const VALID = doc(
+  'id: REQ-001\ntitle: 수량 검증\npriority: high\ncomponents:\n  - app/utils/cart.ts',
+)
 
 const messages = (content: string, path = 'requirements/REQ-001.md') =>
   parseRequirement(content, path).issues.map((i) => `${i.severity}: ${i.message}`)
@@ -46,7 +48,9 @@ describe('parseRequirement', () => {
   })
 
   it('stops reading criteria at the next section', () => {
-    const { criteria } = parseCriteria('## 수용 기준\n- AC1: a\n\n## 참고\n- AC2: not a criterion\n')
+    const { criteria } = parseCriteria(
+      '## 수용 기준\n- AC1: a\n\n## 참고\n- AC2: not a criterion\n',
+    )
     expect(criteria).toEqual([{ id: 'AC1', text: 'a' }])
   })
 
