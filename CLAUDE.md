@@ -1,0 +1,97 @@
+# CLAUDE.md — AI-QA Framework
+
+이 파일은 Claude(및 다른 AI 코딩 에이전트)가 이 저장소에서 작업할 때 따라야 할 규칙이다.
+사람 기여자에게도 동일하게 적용된다.
+
+## 1. 프로젝트 한 줄 요약
+
+요구사항 → 테스트 설계 → AI 테스트 생성 → 변경 영향 기반 실행 → Mutation Testing → Quality Gate →
+운영 장애 회귀 테스트 → QA 대시보드를 하나의 파이프라인으로 묶는 **재사용 가능한 QA 자동화 프레임워크**.
+
+상세 문서:
+
+- 아키텍처: `docs/architecture.md`
+- 로드맵: `docs/roadmap.md`
+- QA 전략 / CI·CD / Quality Gate: `docs/qa-strategy.md`
+
+## 2. 저장소 상태
+
+- Phase 0(설계 문서)만 있는 그린필드 저장소다. 실행 코드는 Phase 1부터 추가한다.
+- 기존 Unity 게임 저장소(`Apartment_survival`)와는 분리되어 있다(`docs/architecture.md` §1.3 결정 A).
+  그 저장소의 파일은 이 프레임워크 작업에서 수정하지 않는다.
+
+## 3. 기술 스택 (기준선)
+
+| 영역 | 선택 | 비고 |
+|---|---|---|
+| Runtime | Node.js 22 LTS (`>=22.21`) | 2027-04-30 EOL → Phase 9 전에 24 LTS로 전환. CI는 22/24 매트릭스 |
+| 패키지 매니저 | npm (workspaces) | `npm ci`만 CI에서 사용. lockfile 필수 커밋 |
+| Framework | Nuxt 4.x + Vue 3 | Nuxt 3은 2026-07-31 EOL. 근거는 `docs/architecture.md` ADR-001 |
+| Language | TypeScript (strict) | `any` 금지(불가피하면 주석으로 사유) |
+| Unit/Component | Vitest 4.x + @nuxt/test-utils 4.x | Vitest 5는 생태계 호환 확인 후 전환 |
+| E2E | Playwright `@playwright/test` 1.65.x | |
+| Mutation | StrykerJS 10.x + vitest-runner | incremental 모드 |
+| CI | GitHub Actions | |
+
+버전은 **고정 범위(`~`)** 로 관리하고, 업그레이드는 Renovate PR로만 한다.
+
+## 4. 디렉터리 규칙 (Phase 1 이후)
+
+```
+apps/sample-app   # 프레임워크 검증용 Nuxt 앱(SUT). 실제 서비스 기능 X
+apps/dashboard    # QA 대시보드 (Nuxt, 정적 생성)
+packages/*        # core, requirements, impact, testgen, runner, gate, incidents, cli
+requirements/     # REQ-xxx.md
+incidents/        # INC-YYYY-NNN.md
+.github/workflows # CI 정의
+docs/             # 설계 문서, ADR
+```
+
+## 5. 작업 규칙
+
+### Git
+
+- `main`에 직접 push/merge 금지. 항상 `feature/*`, `fix/*`, `docs/*`, `chore/*` 브랜치 → PR.
+- 커밋 메시지: Conventional Commits (`feat(impact): ...`, `test(gate): ...`, `docs: ...`).
+- 한 PR = 한 목적. 리팩터링과 기능 변경을 섞지 않는다.
+
+### 코드
+
+- 새 의존성 추가 전 확인: (1) 오픈소스/무료인가 (2) 최근 6개월 내 릴리스가 있는가 (3) Node 22와 호환되는가.
+  결과를 PR 본문에 적는다. 유료 SaaS 의존성은 금지(선택적 어댑터로만 허용).
+- 패키지 간 의존 방향: `cli → (gate, runner, impact, testgen, incidents, requirements) → core`. 역방향 import 금지.
+- 외부 도구(git, vitest, playwright, stryker, LLM)는 반드시 `core`의 인터페이스 뒤에 숨긴다 → 교체·모킹 가능해야 함.
+- 모든 리포트는 `packages/core`의 스키마(zod)로 검증한 뒤 저장한다.
+
+### 테스트
+
+- 모든 `packages/*` 변경은 단위 테스트를 동반한다. 버그 수정은 실패하는 테스트를 먼저 쓴다.
+- 요구사항을 구현한 테스트는 제목에 ID를 붙인다: Vitest `it('[REQ-012] ...')`, Playwright `{ tag: '@REQ-012' }`.
+- 장애 회귀 테스트는 `@INC-2026-001` 태그를 달고, **삭제·skip 금지**(Quality Gate가 검사).
+- `test.only`, `.skip` 커밋 금지(사유 주석 + 이슈 링크가 있는 `skip`만 허용).
+- 테스트는 시간·랜덤·네트워크에 의존하지 않는다(`vi.useFakeTimers`, 시드 고정, MSW/route mock).
+
+### AI가 테스트를 생성할 때
+
+1. 요구사항 문서와 대상 소스를 읽고 **테스트 설계(동등분할·경계값·결정표·상태전이)를 먼저 표로 출력**한다.
+2. 그 다음 테스트 코드를 생성한다. 구현을 보고 기대값을 역산하지 않는다 — 기대값은 요구사항에서 가져온다.
+3. 생성 테스트는 `typecheck → 실행 → (변경 파일) mutation` 을 통과해야 PR에 포함된다.
+4. 생성물은 항상 사람 리뷰 대상이다. 자동 merge 하지 않는다. PR에 `ai-generated` 라벨.
+
+## 6. 자주 쓰는 명령 (Phase 1에서 구현 예정)
+
+```bash
+npm ci
+npm run lint && npm run typecheck
+npm run test:unit            # vitest run
+npm run test:e2e             # playwright test
+npm run test:mutation        # stryker run --incremental
+npx qa impact --base origin/main   # 변경 영향 분석
+npx qa gate                         # Quality Gate 평가
+```
+
+## 7. 하지 말 것
+
+- 비밀값(API 키, 토큰)을 코드·로그·리포트·테스트 픽스처에 남기지 않는다. GitHub Secrets만 사용.
+- Quality Gate 임계값을 PR 안에서 몰래 낮추지 않는다. 변경 시 `docs/qa-strategy.md`와 함께 별도 PR.
+- 커버리지를 맞추기 위한 assertion 없는 테스트를 만들지 않는다(Mutation Testing이 잡아낸다).

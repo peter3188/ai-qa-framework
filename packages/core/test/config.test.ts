@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { defineQaConfig } from '../src'
+
+describe('defineQaConfig', () => {
+  it('fills defaults that match docs/qa-strategy.md §5.1', () => {
+    const config = defineQaConfig()
+
+    expect(config).toEqual({
+      requirementsDir: 'requirements',
+      incidentsDir: 'incidents',
+      baseBranch: 'main',
+      gate: {
+        diffCoverage: 80,
+        maxCoverageDropPercentPoints: 1,
+        mutationScoreBreak: 60,
+        mutationScoreTarget: 75,
+      },
+    })
+  })
+
+  it('keeps explicit values and fills the rest of the gate block', () => {
+    const config = defineQaConfig({ baseBranch: 'develop', gate: { diffCoverage: 90 } })
+
+    expect(config.baseBranch).toBe('develop')
+    expect(config.gate.diffCoverage).toBe(90)
+    expect(config.gate.mutationScoreBreak).toBe(60)
+  })
+
+  it.each([
+    [-1, 'below 0'],
+    [101, 'above 100'],
+  ])('rejects diffCoverage %s (%s)', (value) => {
+    expect(() => defineQaConfig({ gate: { diffCoverage: value } })).toThrow()
+  })
+
+  it('accepts the 0 and 100 boundaries', () => {
+    expect(defineQaConfig({ gate: { diffCoverage: 0 } }).gate.diffCoverage).toBe(0)
+    expect(defineQaConfig({ gate: { diffCoverage: 100 } }).gate.diffCoverage).toBe(100)
+  })
+
+  it('rejects an empty base branch', () => {
+    expect(() => defineQaConfig({ baseBranch: '' })).toThrow()
+  })
+
+  it('rejects a break threshold above the target', () => {
+    expect(() =>
+      defineQaConfig({ gate: { mutationScoreBreak: 80, mutationScoreTarget: 70 } }),
+    ).toThrow('mutationScoreBreak must not exceed gate.mutationScoreTarget')
+  })
+
+  it('accepts a break threshold equal to the target', () => {
+    const config = defineQaConfig({ gate: { mutationScoreBreak: 70, mutationScoreTarget: 70 } })
+    expect(config.gate.mutationScoreBreak).toBe(70)
+  })
+})

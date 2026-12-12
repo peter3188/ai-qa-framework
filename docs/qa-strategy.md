@@ -1,0 +1,141 @@
+# QA 전략 · CI/CD · Quality Gate
+
+> 상태: 초안 v0.1 (2026-12-12)
+
+## 1. 목표
+
+1. 결함을 **가능한 한 왼쪽(PR 단계)** 에서 찾는다.
+2. 테스트가 "통과한다"가 아니라 **"결함을 잡을 수 있다"** 를 측정한다(Mutation Score).
+3. 요구사항·코드·테스트·장애를 ID로 연결해 **무엇이 검증됐는지 설명 가능**하게 한다.
+4. 같은 장애는 두 번 나지 않는다(장애 → 영구 회귀 테스트).
+
+## 2. 테스트 피라미드와 책임
+
+| 레벨 | 도구 | 대상 | 환경 | 실행 시점 |
+|---|---|---|---|---|
+| Static | ESLint, vue-tsc, dependency-cruiser | 문법·타입·아키텍처 규칙 | Node | 모든 PR |
+| Unit | Vitest | 순수 함수, composable, `packages/*` | node | PR(영향분), main(전체) |
+| Component / Nuxt | Vitest + @nuxt/test-utils + @vue/test-utils | 컴포넌트, Nuxt 런타임 의존 코드 | `nuxt`(happy-dom) | PR(영향분) |
+| E2E | Playwright | 사용자 시나리오(REQ 단위) | 빌드된 앱, chromium | PR(영향 REQ 태그), nightly 3브라우저 |
+| Mutation | StrykerJS | Unit/Component 테스트 효과성 | node/happy-dom | PR(변경 파일), nightly(전체) |
+| Regression | Vitest/Playwright `@INC-*` | 과거 장애 | — | 모든 PR(항상 실행) |
+
+비율 가이드: Unit·Component 70% / E2E 20% 이하 / 나머지 Static. E2E는 "핵심 사용자 흐름 + 장애 재현"에 한정한다.
+
+## 3. 요구사항 기반 테스트 설계
+
+1. 모든 기능은 `requirements/REQ-xxx.md`에 수용 기준(AC)으로 정의한다.
+2. 각 AC에 대해 아래 기법 중 적합한 것을 선택해 **테스트 설계 표**를 만든다(사람 또는 AI).
+
+| 기법 | 언제 | 예 |
+|---|---|---|
+| 동등 분할 | 입력 범위가 있을 때 | 수량: 유효(1~99) / 무효(≤0, ≥100, 소수, 문자) |
+| 경계값 분석 | 범위 경계 | 0, 1, 99, 100 |
+| 결정 테이블 | 조건 조합 | 회원등급 × 쿠폰 × 배송지 |
+| 상태 전이 | 상태가 있는 UI·흐름 | 장바구니: 비어있음 → 담김 → 주문중 → 완료 |
+| 오류 추측 | 경험·장애 이력 | INC 문서의 근본 원인 패턴 |
+
+3. 우선순위는 위험 기반: `priority`(high/medium/low) × 변경 빈도. high REQ는 E2E 1개 이상 필수.
+4. 추적성 매트릭스로 "AC가 테스트로 덮였는가"를 매 PR 확인한다.
+
+## 4. AI 테스트 생성 운영 원칙
+
+- AI는 **설계 → 코드** 순서로 생성하고, 기대값은 요구사항에서 도출한다(구현 역산 금지).
+- 채택 조건: typecheck 통과 · 실행 통과 · 대상 소스의 mutant 1개 이상 kill · 중복 테스트 아님.
+- 생성 PR에는 `ai-generated` 라벨, 사람 리뷰 1명 필수, 자동 merge 금지.
+- 비밀값·개인정보는 프롬프트에 포함하지 않는다(입력 파일 allowlist).
+- LLM이 없거나 실패해도 CI 본 파이프라인은 영향받지 않는다(별도 워크플로).
+
+## 5. Quality Gate
+
+### 5.1 규칙 (초기값)
+
+| # | 규칙 | 임계값 | 수준 | 근거 |
+|---|---|---|---|---|
+| G1 | Lint / Typecheck | 오류 0 | error | 기본 위생 |
+| G2 | 선택 실행된 테스트 통과율 | 100% | error | 실패 테스트 merge 금지 |
+| G3 | 장애 회귀(`@INC-*`) | 전부 실행·통과, 삭제/skip 0 | error | 재발 방지 |
+| G4 | `.only` / 사유 없는 `.skip` | 0 | error | 실수 방지 |
+| G5 | Diff coverage(변경 라인) | ≥ 80% | error | 전체 커버리지보다 신규 코드에 집중 |
+| G6 | 전체 라인 커버리지 | 기준선 대비 −1%p 이상 하락 금지 | warn → Phase 5 이후 error | 점진 개선 |
+| G7 | 변경 파일 Mutation Score | ≥ 60% (break), 목표 75% | Phase 5부터 error | 테스트 효과성 |
+| G8 | 영향 REQ 의 high-priority AC 커버 | 100% | warn → Phase 6 이후 error | 추적성 |
+| G9 | 새 Flaky 테스트 | 0 | warn | Phase 9에서 error |
+| G10 | 아키텍처 규칙(dependency-cruiser) | 위반 0 | error | 패키지 경계 |
+
+- 임계값은 `qa.config.ts`에서 관리, 변경은 이 문서와 함께 별도 PR.
+- Diff coverage를 기본으로 한 이유: 레거시가 있는 저장소에도 즉시 도입할 수 있고, "새 코드부터 좋게"가 현실적이다.
+- Mutation 임계값 60%는 Stryker 기본 `break` 관행에 맞춘 출발점이며, 데이터가 쌓이면 상향한다.
+
+### 5.2 결과 표시
+- GitHub Job Summary(표), PR 스티키 코멘트(규칙별 ✅/⚠️/❌ + 생존 mutant 상위 5개 + 영향 REQ 목록), 체크 이름 `quality-gate`.
+
+## 6. CI/CD 설계 (GitHub Actions)
+
+### 6.1 워크플로 목록
+
+| 파일 | 트리거 | 내용 |
+|---|---|---|
+| `ci.yml` | `pull_request`, `push: main` | 정적검사 → 영향 분석 → unit/e2e/mutation 병렬 → gate |
+| `nightly.yml` | `schedule` (매일 03:00 KST) | 전체 unit, E2E 3브라우저, 전체 mutation, flaky 감지(`--repeat-each`), 영향 분석 누락률 계산 |
+| `ai-testgen.yml` | PR 라벨 `ai:generate-tests`, `workflow_dispatch` | testgen → 검증 → 대상 브랜치로 별도 PR |
+| `incident.yml` | Issue 라벨 `incident` | INC 문서 + 회귀 테스트 초안 PR |
+| `dashboard.yml` | `workflow_run`(ci on main, nightly) | 결과를 `qa-data`에 기록 → 대시보드 빌드 → Pages 배포 |
+
+### 6.2 `ci.yml` 작업 그래프
+
+```mermaid
+flowchart LR
+  S["setup<br/>npm ci 캐시"] --> L["static<br/>lint·typecheck·depcruise"]
+  S --> I["impact<br/>qa impact → impact.json"]
+  I --> U["unit<br/>영향 테스트 + coverage"]
+  I --> E["e2e<br/>영향 REQ 태그, shard"]
+  I --> M["mutation<br/>변경 파일, incremental"]
+  L & U & E & M --> G["quality-gate<br/>필수 체크"]
+```
+
+핵심 설정
+- `actions/checkout` `fetch-depth: 0`(diff 계산용) — 대형 저장소면 `git fetch --depth=<n> origin main`으로 제한
+- `actions/setup-node` `node-version: 22` + `cache: npm`, 매트릭스 `[22, 24]`는 unit에만
+- Playwright 브라우저: `~/.cache/ms-playwright`를 Playwright 버전 키로 캐시
+- `concurrency: ${{ github.workflow }}-${{ github.ref }}`, `cancel-in-progress: true`
+- `permissions: contents: read` 기본, gate 잡만 `pull-requests: write`
+- 모든 서드파티 Action은 커밋 SHA로 pin, Renovate가 갱신
+- 포크 PR: 비밀값 없는 경로만 실행(AI 생성·대시보드 배포는 내부 브랜치 한정), `pull_request_target` 사용 금지
+- 실패 artifact: Playwright HTML 리포트·trace, Stryker HTML, coverage lcov (보존 14일)
+
+### 6.3 브랜치 전략
+- `main` 보호: 직접 push 금지, PR 리뷰 1명, 필수 체크 `quality-gate`, 최신 상태 요구.
+- 브랜치 이름: `feature/*`, `fix/*`, `docs/*`, `chore/*`, AI 생성은 `ai/testgen/<원본브랜치>`.
+- merge 방식: Squash merge, 제목은 Conventional Commits.
+
+### 6.4 배포(CD)
+- 이 프레임워크의 CD 대상은 **대시보드(GitHub Pages)** 와 **패키지 릴리스(Phase 9, Changesets 기반 버전·변경 로그)** 이다.
+- sample-app은 검증용이므로 배포하지 않는다(E2E는 CI 내 `nuxt build && nuxt preview`).
+
+## 7. 운영 장애 기반 회귀 테스트 프로세스
+
+1. 장애 발생 → Issue Form으로 등록(증상, 재현 절차, 영향 범위, 관련 REQ) → 라벨 `incident`
+2. 워크플로가 `incidents/INC-YYYY-NNN.md` 초안과 **실패하는 재현 테스트** 초안 PR 생성
+3. 개발자가 수정 → 재현 테스트가 통과로 바뀜 → 근본 원인·재발 방지책을 문서에 기록
+4. 테스트는 `@INC-YYYY-NNN` 태그로 모든 PR에서 항상 실행(G3)
+5. 분기별 회고: 근본 원인 패턴을 "오류 추측" 체크리스트와 AI 프롬프트에 반영
+
+## 8. 품질 지표 (대시보드)
+
+| 지표 | 정의 | 목표 |
+|---|---|---|
+| PR 피드백 시간 | PR 이벤트 → gate 완료 p50 | ≤ 10분 |
+| Mutation Score | 전체 / 변경 파일 | 75% / 60% 이상 |
+| Diff coverage | 변경 라인 커버 비율 | ≥ 80% |
+| 추적성 | 테스트로 덮인 AC 비율 | high 100%, 전체 90% |
+| 영향 분석 누락률 | nightly 실패 중 PR 선택에서 빠졌던 비율 | 0% |
+| Flaky 비율 | 재시도 후 통과한 테스트 / 전체 | < 1% |
+| AI 채택률 | 채택된 생성 테스트 / 생성 시도 | 추적(목표는 데이터 확보 후) |
+| 장애 재발 | 같은 근본 원인 장애 재발 수 | 0 |
+
+## 9. 비용 원칙
+
+- 모든 도구는 OSS, CI는 GitHub Actions 무료 한도 내(public 저장소 무료, private은 분당 과금 → 영향 기반 실행과 캐시로 절감).
+- 유일한 과금 가능 요소는 LLM API이며 수동/라벨 트리거 + 상한 + 로컬 모델 대안으로 통제한다.
+- SonarCloud, Allure TestOps, BrowserStack 등 유료 SaaS는 사용하지 않는다(필요 시 선택 어댑터).

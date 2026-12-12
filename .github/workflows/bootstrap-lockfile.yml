@@ -1,0 +1,70 @@
+# Generates package-lock.json on a feature branch when it is missing or stale
+# (e.g. when dependencies were edited in an environment without registry access).
+# Pushes made with GITHUB_TOKEN do not trigger other workflows, so this cannot loop.
+name: bootstrap-lockfile
+
+on:
+  workflow_dispatch:
+    inputs:
+      fresh:
+        description: Delete package-lock.json and resolve from scratch
+        type: boolean
+        default: true
+  push:
+    branches: ['feature/**', 'chore/**', 'fix/**']
+    paths:
+      - '**/package.json'
+      - '.github/workflows/bootstrap-lockfile.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - name: Install and refresh lockfile
+        env:
+          FRESH: ${{ github.event_name != 'workflow_dispatch' || inputs.fresh }}
+        run: |
+          # Resolve from scratch so a stale tree cannot leak into the new lockfile.
+          if [ "$FRESH" = "true" ]; then rm -f package-lock.json; fi
+          if ! npm install --no-audit --no-fund; then
+            echo "::group::diagnostics"
+            npm ls nuxt @nuxt/cli --all || true
+            ls node_modules/.bin apps/sample-app/node_modules/.bin 2>/dev/null | grep -i nux || true
+            echo "::endgroup::"
+            echo "::group::npm debug log (npm $(npm -v))"
+            tail -n 120 "$(ls -t ~/.npm/_logs/*-debug-0.log | head -1)"
+            echo "::endgroup::"
+            exit 1
+          fi
+      - name: Normalize formatting
+        run: npx prettier --write .
+      - name: Commit lockfile / formatting if changed
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "lockfile and formatting up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(deps): update package-lock.json and normalize formatting"
+          git push
+      - name: Verify (lint · format · typecheck · unit)
+        run: |
+          npm run lint
+          npm run format
+          npm run typecheck
+          npm run test:unit
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

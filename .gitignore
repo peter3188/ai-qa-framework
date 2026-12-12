@@ -1,0 +1,14 @@
+node_modules/
+.nuxt/
+.output/
+dist/
+coverage/
+reports/
+.stryker-tmp/
+test-results/
+playwright-report/
+.qa/
+.env
+.env.*
+!.env.example
+.DS_Store
