@@ -12,21 +12,17 @@ on:
       model:
         description: Ollama model (CPU runner — small models finish faster)
         default: qwen2.5-coder:7b
-  # TEMP (remove before merge): verification runs on this branch (REQ-001, default model). Run 6.
-  push:
-    branches: [feature/phase6-testgen]
-    paths: ['.github/workflows/ai-testgen.yml']
 
 permissions:
   contents: write
 
 concurrency:
-  group: ai-testgen-${{ inputs.requirement || 'push' }}
+  group: ai-testgen-${{ inputs.requirement }}
   cancel-in-progress: false
 
 env:
-  REQ: ${{ inputs.requirement || 'REQ-001' }}
-  MODEL: ${{ inputs.model || 'qwen2.5-coder:7b' }}
+  REQ: ${{ inputs.requirement }}
+  MODEL: ${{ inputs.model }}
 
 jobs:
   generate:
@@ -82,7 +78,7 @@ jobs:
             packages/*/test/generated/
           retention-days: 14
       - name: Push review branch
-        if: steps.gen.outputs.exit == '0' && github.event_name == 'workflow_dispatch'
+        if: steps.gen.outputs.exit == '0'
         run: |
           branch="ai/testgen/${REQ}-${GITHUB_RUN_ID}"
           git config user.name "github-actions[bot]"

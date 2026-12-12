@@ -96,6 +96,8 @@ DoD
 - sample-app REQ 5개에 대해 생성 테스트 채택률·mutation kill 수를 측정해 리포트
 - LLM 없이(`none`) 실행해도 파이프라인이 깨지지 않음
 
+결과(2026-12-12): 로컬 LLM(Ollama) 기반 `qa testgen`, `ai-testgen` 워크플로(러너 안 Ollama). Actions CPU + qwen2.5-coder:7b로 REQ-001 실측 6회 → 마지막 실행 채택(테스트 3개, 생성 테스트 mutation 6.2%, 제외 3개는 테스트 오류). 실측으로 찾은 문제 4건을 고침(docs/testgen.md §6). **후속**: 채택 최소 mutation 점수 설정, 설계 단계에서 케이스별 대상 파일 지정, 큰 모델 비교.
+
 ## Phase 7 — 운영 장애 기반 회귀 테스트
 - `incidents/INC-YYYY-NNN.md` 템플릿, Issue Form(`.github/ISSUE_TEMPLATE/incident.yml`)
 - 라벨 `incident` → 문서 초안 + 재현 테스트 초안 PR(Phase 6 엔진 재사용)

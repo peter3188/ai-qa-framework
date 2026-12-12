@@ -147,7 +147,8 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
   4. 검증: `vue-tsc --noEmit` → `vitest run <file>` → `stryker run --mutate <변경 소스>`
   5. 실패 시 오류를 피드백해 최대 N회(기본 3) 재시도, 그래도 실패하면 초안 상태로 PR에 표시
 - 품질 기준: 생성 테스트가 통과 **+ 생성 테스트만으로(다른 테스트 제외) 대상 소스의 mutant를 1개 이상 죽여야** 채택(의미 없는 테스트 차단). 격리는 임시 Vitest/Stryker 설정으로 한다.
-- 기대값을 구현에 맞춰 고치는 것을 금지하고, 구현이 요구사항과 다르면 `suspectedBug`로 보고하고 중단한다.
+- 기대값을 구현에 맞춰 고치는 것을 금지하고, 구현이 요구사항과 다르면 `SUSPECTED_BUG:`로 보고하고 중단한다(파일을 바꾸지 않은 경우만 인정).
+- 실측으로 정한 구현 세부(Phase 6): 설계는 JSON(구조화 출력), **코드는 ```ts 블록**(JSON 문자열 안 코드는 소형 모델이 따옴표를 놓쳐 잘림), 모델 호출은 **`node:http` 스트리밍**(fetch의 5분 헤더 제한 회피), 잘못된 import 경로는 결정적으로 보정, 일부 실패 시 **salvage**(실패 테스트 제거 + 검토 목록).
 
 #### runner
 - Vitest: `vitest run --reporter=junit --reporter=json` + `vitest-ctrf-json-reporter`(또는 자체 변환), 커버리지 `@vitest/coverage-v8`(lcov, json-summary).
