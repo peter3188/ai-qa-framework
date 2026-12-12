@@ -8,12 +8,10 @@ import {
   type TestgenReport,
 } from '@aqf/core'
 import {
-  codeAnswerSchema,
-  codeJsonSchema,
   designJsonSchema,
+  parseCodeAnswer,
   parseDesign,
   renderDesignMarkdown,
-  unfence,
   type Criterion,
 } from './design.ts'
 import {
@@ -233,18 +231,8 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
     log(`code: attempt ${n}/${input.maxAttempts}${failure ? ` (fixing ${failure.stage})` : ''}`)
     let code: string
     try {
-      const answer = codeAnswerSchema.parse(
-        JSON.parse(
-          unfence(
-            await input.provider.complete({
-              system: SYSTEM_PROMPT,
-              prompt,
-              schema: codeJsonSchema,
-            }),
-          ),
-        ),
-      )
-      code = `${unfence(answer.code)}\n`
+      const answer = parseCodeAnswer(await input.provider.complete({ system: SYSTEM_PROMPT, prompt }))
+      code = `${answer.code}\n`
       // Only a bug report when the model kept the failing file unchanged, as the prompt asks;
       // small models also use the field for their own mistakes.
       if (answer.suspectedBug.trim() !== '' && failure?.stage === 'test' && code === previous) {

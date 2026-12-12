@@ -1,6 +1,6 @@
 import type { LlmProvider, LlmRequest, ProcessRunner } from '@aqf/core'
 import { describe, expect, it } from 'vitest'
-import { generateTests, type GenerateInput } from '../src/index.ts'
+import { generateTests, parseCodeAnswer, type GenerateInput } from '../src/index.ts'
 
 const REQ = {
   id: 'REQ-001',
@@ -36,7 +36,8 @@ import { validateQuantity } from '../../app/utils/cart'
 it('[REQ-001:AC1] accepts 1', () => expect(validateQuantity(1).ok).toBe(true))
 it('[REQ-001:AC2] rejects 0', () => expect(validateQuantity(0).ok).toBe(false))`
 
-const code = (text: string, suspectedBug = '') => JSON.stringify({ code: text, suspectedBug })
+const code = (text: string, suspectedBug = '') =>
+  `Here is the file:\n\n\`\`\`ts\n${text}\n\`\`\`\n${suspectedBug ? `SUSPECTED_BUG: ${suspectedBug}\n` : ''}`
 
 /** Provider answering from a queue and recording prompts. */
 function provider(answers: string[]) {
@@ -128,6 +129,23 @@ function setup(
   }
   return { input, files, writes, prompts, calls }
 }
+
+describe('parseCodeAnswer', () => {
+  it('takes the code block and keeps quotes and backticks intact', () => {
+    const file = `it('[REQ-001:AC1] x', () => expect(w.get('[data-testid="qty"]').text()).toBe(\`a\`))`
+    expect(parseCodeAnswer(`text\n\`\`\`typescript\n${file}\n\`\`\`\n`)).toEqual({ code: file, suspectedBug: '' })
+  })
+
+  it('reads SUSPECTED_BUG outside the code block only', () => {
+    const answer = '```ts\n// SUSPECTED_BUG: not this\nit("[REQ-001:AC1]", () => {})\n```\nSUSPECTED_BUG: AC2 is violated'
+    expect(parseCodeAnswer(answer).suspectedBug).toBe('AC2 is violated')
+    expect(parseCodeAnswer('```ts\nit("x", () => {})\n```').suspectedBug).toBe('')
+  })
+
+  it('rejects answers without test code', () => {
+    expect(() => parseCodeAnswer('Sorry, I cannot help.')).toThrow('the answer contains no test code')
+  })
+})
 
 describe('generateTests', () => {
   it('designs, writes, verifies and accepts a test that kills mutants', async () => {
@@ -284,7 +302,9 @@ describe('generateTests', () => {
   })
 
   it('reports typecheck failures and invalid code answers', async () => {
-    const { input } = setup([DESIGN, '{"code":""}', code(GOOD), code(GOOD)], { typecheck: [2, 0] })
+    const { input } = setup([DESIGN, 'Sorry, I cannot help.', code(GOOD), code(GOOD)], {
+      typecheck: [2, 0],
+    })
     const report = await generateTests(input)
 
     expect(report.attempts.map((a) => a.stage)).toEqual(['code', 'typecheck', 'done'])
@@ -299,8 +319,8 @@ describe('generateTests', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('accepts ```-fenced answers', async () => {
-    const { input } = setup(['```json\n' + DESIGN + '\n```', code('```ts\n' + GOOD + '\n```')])
+  it('accepts a fenced design and an unfenced code answer', async () => {
+    const { input } = setup(['```json\n' + DESIGN + '\n```', GOOD])
     const report = await generateTests(input)
     expect(report.accepted).toBe(true)
   })

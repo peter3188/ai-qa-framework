@@ -30,10 +30,13 @@ const DESIGN = JSON.stringify({
     },
   ],
 })
-const CODE = JSON.stringify({
-  code: "import { expect, it } from 'vitest'\nimport { add } from '../../src/math'\nit('[REQ-001:AC1] adds', () => expect(add(1, 2)).toBe(3))",
-  suspectedBug: '',
-})
+const CODE = [
+  "```ts",
+  "import { expect, it } from 'vitest'",
+  "import { add } from '../../src/math'",
+  "it('[REQ-001:AC1] adds', () => expect(add(1, 2)).toBe(3))",
+  "```",
+].join('\n')
 
 let cwd: string
 beforeEach(async () => {

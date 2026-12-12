@@ -25,7 +25,7 @@ Rules you must follow:
 - Every test title starts with the criterion it verifies, e.g. "[REQ-001:AC2] rejects 0".
 - Never use .only, .skip, .todo or snapshots. Every test has at least one meaningful assertion.
 - Use Vitest 4 APIs imported from 'vitest' (describe, it, expect, vi, beforeEach).
-- Answer with JSON that matches the requested schema and nothing else.`
+- When a JSON schema is requested, answer with JSON only; when code is requested, answer with one ts code block.`
 
 function sourcesBlock(ctx: PromptContext): string {
   return ctx.sources
@@ -94,8 +94,7 @@ ${JSON.stringify(design.cases, null, 2)}
 ${environmentNotes(ctx)}
 
 ## Task
-Write the complete test file. Return JSON: {"code":"<the whole file>","suspectedBug":""}.
-Leave suspectedBug empty.`
+Write the complete test file. Answer with the whole file inside ONE \`\`\`ts code block and nothing else.`
 }
 
 export function fixPrompt(
@@ -120,5 +119,6 @@ Fix the test file and return the complete corrected file.
 Only fix problems of the test itself (imports, syntax, types, setup, API usage, weak assertions).
 Do not change an expected value just to match what the implementation returns: an expected value may only
 change if the requirement text supports the new value. If the failure shows that the implementation
-violates the requirement, return the file unchanged and explain the violation in "suspectedBug".`
+violates the requirement, return the file unchanged and add one line after the code block:
+SUSPECTED_BUG: <which criterion is violated and how>`
 }

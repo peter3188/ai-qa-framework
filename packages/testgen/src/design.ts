@@ -4,9 +4,19 @@ import { testDesignSchema, type TestDesign } from '@aqf/core'
 /** JSON schema for structured output (Ollama `format`, OpenAI `response_format`). */
 export const designJsonSchema = z.toJSONSchema(testDesignSchema) as Record<string, unknown>
 
-/** The model's answer for the code step. `suspectedBug` is '' unless the implementation looks wrong. */
-export const codeAnswerSchema = z.object({ code: z.string().min(1), suspectedBug: z.string() })
-export const codeJsonSchema = z.toJSONSchema(codeAnswerSchema) as Record<string, unknown>
+/**
+ * The code step is answered as plain text with the file in one ```ts block, not as JSON:
+ * code inside a JSON string needs every quote escaped, and small models get that wrong
+ * (with constrained decoding an unescaped `"` silently ends the file).
+ * An optional `SUSPECTED_BUG: …` line outside the block reports an implementation bug.
+ */
+export function parseCodeAnswer(raw: string): { code: string; suspectedBug: string } {
+  const bug = /^\s*SUSPECTED_BUG:\s*(.+)$/m.exec(raw.replace(/```[\s\S]*?```/g, ''))?.[1]?.trim() ?? ''
+  const blocks = [...raw.matchAll(/```(?:ts|typescript|js|javascript|vue)?[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
+  const code = (blocks.sort((a, b) => b.length - a.length)[0] ?? raw.replace(/^\s*SUSPECTED_BUG:.*$/m, '')).trim()
+  if (!/\b(?:import|describe|it|test)\b/.test(code)) throw new Error('the answer contains no test code')
+  return { code, suspectedBug: bug }
+}
 
 export interface Criterion {
   id: string
