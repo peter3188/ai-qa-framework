@@ -192,7 +192,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ID | 결정 | 근거 | 대안 / 기각 사유 |
 |---|---|---|---|
 | ADR-001 | **Nuxt 4.x 채택 (승인 2026-12-12), Nuxt 3 코드 호환 유지** | Nuxt 3는 2026-07-31 EOL로 보안 패치가 없음. 4.x는 Vue 3 기반이며 3→4 이전이 비교적 순탄 | Nuxt 3 고정: 신규 프로젝트에 EOL 버전은 부적절. Nuxt 5: 안정판 미확정 → Phase 9에서 재검토 |
-| ADR-002 | Node 22 LTS 기준 + CI 22/24 매트릭스 | 요구 스택 준수. 단 22는 2027-04-30 EOL이므로 24 동시 검증 | 24 단독: 요구 스택과 불일치 |
+| ADR-002 | Node 22 LTS 기준 + CI 22/24 매트릭스 (**ADR-020으로 대체**: 기준 24) | 요구 스택 준수. 단 22는 2027-04-30 EOL이므로 24 동시 검증 | 24 단독: 요구 스택과 불일치 |
 | ADR-003 | Vitest **4.x** 고정 | `@nuxt/test-utils` v4가 Vitest 4를 요구, Stryker는 9.4부터 Vitest 4 지원 | Vitest 5(2026-09 출시): nuxt test-utils·Stryker 호환 미확인 → 확인 후 전환 |
 | ADR-004 | 테스트 결과 표준 = CTRF JSON (+JUnit XML) | 도구 중립 JSON 스키마, Vitest/Playwright 리포터 존재 | Allure: 강력하지만 Java 기반 CLI 필요. 대시보드에 선택적 export로만 지원 |
 | ADR-005 | Mutation = StrykerJS incremental, PR에서는 변경 파일만 | 전체 실행은 느림. incremental은 이전 결과를 재사용 | 전 파일 매 PR: CI 시간 과다 |
@@ -209,6 +209,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ADR-017 | 장애 회귀 테스트는 testgen 엔진에 **기대 결과(pass/fail)** 를 넘겨 재사용. 미해결 장애는 "지금 실패하는 테스트"만 채택하고, 생성·실행은 쓰기 권한 없는 작업에서 한다 | 장애를 재현하지 못하는 테스트는 회귀를 막지 못함. assertion 실패만 인정해 import 오류 같은 가짜 실패를 거름. Issue 본문은 외부 입력이라 프롬프트 인젝션으로 만든 코드가 토큰을 읽지 못하게 분리 | 별도 생성기: 중복 코드. 수정 후에만 테스트 생성: 재현 여부 확인 불가 |
 | ADR-018 | 대시보드는 **SPA + 실행 시 데이터 로드**, 차트는 **직접 그린 SVG**. 스냅샷은 신뢰하지 않는 데이터로 취급 | 필요한 차트가 꺾은선 4개뿐이라 ECharts(약 1MB) 대신 수십 줄 SVG로 충분하고 접근성(값 표·aria)을 직접 통제. 데이터와 빌드를 분리해 CI마다 앱을 바꿀 필요가 없음. PR 실행의 스냅샷은 PR 코드가 만든 것이므로 같은 저장소 실행만 기록, 실행 정보는 workflow_run 이벤트 값으로 덮어쓰고, 스키마 검증·https 링크만 허용 | ECharts/vue-echarts: 번들 크기·의존성 대비 이득 적음(이전 설계에서 변경). SSR 사전 렌더링: 데이터가 바뀔 때마다 재빌드 필요 |
 | ADR-019 | 재사용은 **번들된 CLI 하나(`@<owner>/aqf`, GitHub Packages) + Reusable Workflow(`qa.yml`)** | 저장소 안에서는 TS 소스를 Node 타입 스트리핑으로 바로 실행(ADR-011)하지만, Node는 node_modules 안의 `.ts`를 실행하지 않으므로 배포본은 JS여야 함. 내부 패키지 8개를 각각 배포하면 스코프 변경·버전 동기화 부담이 커서 Vite(이미 설치됨)로 zod·yaml까지 한 파일로 묶어 의존성 0개로 배포. 워크플로는 `cli-version: local` 자체 테스트(`qa-selftest.yml`)로 PR마다 검증 | 패키지별 배포: 이름 변경·버전 관리 비용. npm 공개 레지스트리: 계정·토큰 관리 필요(사용자 결정으로 GitHub Packages). 워크플로가 프레임워크 저장소를 직접 체크아웃: 버전 고정·캐시가 어려움 |
+| ADR-020 | 런타임 기준선을 **Node 24 LTS**(≥24.15)로 승격, 22는 EOL까지 병행. Vitest 5는 별도 PR, Nuxt 5는 출시 후 재검토 | Node 22는 2027-04-30 EOL, 24는 2028-04 말까지 지원. Nuxt 최신 릴리스가 24.15+를 요구. Vitest 5는 생태계(test-utils 4.5, Stryker)가 준비됐지만 파괴적 변경(설정 탐색, 리포트 경로, `toThrow('')`)이 있어 "한 PR = 한 목적"에 따라 분리. Nuxt 5는 2026-12 기준 미출시(npm latest 4.7.1) | 22 즉시 제거: Node 22 사용자의 도입을 막음. Vitest 5 동시 적용: 원인 분리가 어려움 |
 | ADR-010 | 의존성 업데이트 = Renovate(무료 GitHub App) | 그룹 업데이트, 버전 고정 정책 지원 | Dependabot: 가능하나 그룹·스케줄 제어가 약함(동등 대안) |
 
 ## 5. 비기능 요구사항
@@ -229,11 +230,11 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 
 | 패키지 | 권장 범위 | 확인 내용 | 상태 |
 |---|---|---|---|
-| Node.js | 22.21+ (24 LTS 병행) | 22는 Maintenance LTS, 2027-04-30 EOL. Nuxt 4.6은 22.21+/24.11+/26+ 요구 | 확인 |
+| Node.js | **24.15+ 기준**, 22.21+ 병행 | 24 LTS는 2028-04 말까지 지원(2026-12 기준 24.24.0). 22는 2027-04-30 EOL. Nuxt 최신 4.x·5는 24에서 24.15+ 요구 (ADR-020) | 확인 (2026-12-13) |
 | nuxt | `~4.7` | Nuxt 3은 2026-07-31 EOL. 4.6.x는 Vite 8.4(rolldown 1.3)에서 `unctx` INVALID_EXTERNAL_ID 빌드 오류(nuxt/nuxt#37335) → 4.7로 상향(Phase 1에서 확인) | 확인 |
 | vue | Nuxt가 요구하는 3.5.x 계열 | Nuxt peer에 맞춤 | Phase 1 재확인 |
 | typescript | 5.x (Nuxt/vue-tsc 지원 범위) | vue-tsc 지원 범위에 맞춤 | Phase 1 재확인 |
-| vitest | `~4.1` | Vitest 5.0이 2026-09-03 출시됐지만 Node 22.12+/Vite 6.4+ 요구, 생태계 따라잡는 중 | 확인 |
+| vitest | `~4.1` | Vitest 5.0(2026-09-03) 이후 `@nuxt/test-utils` 4.5.0이 `^5` 지원, Stryker vitest-runner는 `>=2`. 설정 탐색·리포트 경로 등 파괴적 변경이 있어 **별도 업그레이드 PR**로 진행 (ADR-020) | 재검토 (2026-12-13) |
 | @nuxt/test-utils | `~4.0` | v4.0.0(2026-02)부터 Vitest 4 필수, 4.0.3까지 패치 | 확인 |
 | @vitest/coverage-v8 | vitest와 동일 버전 | vitest와 함께 올려야 함 | 확인 |
 | @vue/test-utils, happy-dom | 최신 안정판 | @nuxt/test-utils peer 범위 내 | Phase 1 재확인 |
@@ -262,4 +263,4 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 
 1. **Vitest 4 ↔ 5 분기**: nuxt test-utils·Stryker가 Vitest 5를 공식 지원하면 Renovate 그룹 PR로 함께 올린다.
 2. **Nuxt 5 출시**: 출시 시 Nuxt 4는 6개월 후 EOL → sample-app/dashboard만 영향, 프레임워크 패키지는 Nuxt에 의존하지 않게 설계(core/impact/gate는 순수 Node).
-3. **Node 22 EOL(2027-04)**: Phase 9 전에 기준선을 24로 승격.
+3. **Node 22 EOL(2027-04)**: 2026-12-13 기준선을 24로 승격(ADR-020). 22는 EOL까지 unit 매트릭스로만 검증하고, EOL 후 지원을 제거한다.
