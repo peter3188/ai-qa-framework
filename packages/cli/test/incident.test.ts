@@ -99,7 +99,10 @@ describe('qa incident lint', () => {
 
   it('works in a project without a requirements folder', async () => {
     await rm(join(cwd, 'requirements'), { recursive: true })
-    await write('incidents/INC-2026-001.md', incident('INC-2026-001', 'resolved').replace('requirements: [REQ-001]', 'requirements: []'))
+    await write(
+      'incidents/INC-2026-001.md',
+      incident('INC-2026-001', 'resolved').replace('requirements: [REQ-001]', 'requirements: []'),
+    )
     const result = await run(['incident', 'lint'], cwd)
 
     expect(result.stdout).toContain('1 incident(s), 0 error(s), 0 warning(s)')
