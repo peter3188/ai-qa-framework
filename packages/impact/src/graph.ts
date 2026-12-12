@@ -170,14 +170,20 @@ export async function buildDependencyGraph(input: GraphInput): Promise<Dependenc
   const resolveAbsolute = (absolute: string) =>
     candidates(toRepoPath(repoRoot, absolute)).find((c) => known.has(c))
 
+  /** Nuxt writes auto-import paths without extensions (`../app/utils/cart`): resolve them. */
+  const resolveMap = (map: ReadonlyMap<string, string> | undefined) => {
+    const resolved = new Map<string, string>()
+    for (const [name, absolute] of map ?? []) {
+      const file = resolveAbsolute(absolute)
+      if (file) resolved.set(name, file)
+    }
+    return resolved
+  }
+
   for (const project of projects) {
     const nuxt = project.nuxt ?? undefined
-    const autoImports = new Map(
-      [...(nuxt?.autoImports ?? [])].map(([name, abs]) => [name, toRepoPath(repoRoot, abs)]),
-    )
-    const components = new Map(
-      [...(nuxt?.components ?? [])].map(([name, abs]) => [name, toRepoPath(repoRoot, abs)]),
-    )
+    const autoImports = resolveMap(nuxt?.autoImports)
+    const components = resolveMap(nuxt?.components)
 
     for (const file of project.files) {
       const source = await input.read(file)
