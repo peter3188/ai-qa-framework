@@ -12,7 +12,7 @@ on:
       model:
         description: Ollama model (CPU runner — small models finish faster)
         default: qwen2.5-coder:7b
-  # TEMP (remove before merge): verification runs on this branch (REQ-001, default model). Run 5.
+  # TEMP (remove before merge): verification runs on this branch (REQ-001, default model). Run 6.
   push:
     branches: [feature/phase6-testgen]
     paths: ['.github/workflows/ai-testgen.yml']

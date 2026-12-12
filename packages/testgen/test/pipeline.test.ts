@@ -62,7 +62,13 @@ const strykerReport = (statuses: string[]) =>
 /** Runner whose results are scripted per command; Stryker writes its report into `files`. */
 function runner(
   files: Map<string, string>,
-  script: { typecheck?: number[]; test?: number[]; kills?: string[][] } = {},
+  script: {
+    typecheck?: number[]
+    test?: number[]
+    kills?: string[][]
+    /** Vitest JSON results per run: titles that passed / failed. */
+    outcomes?: { passed: string[]; failed: string[] }[]
+  } = {},
 ) {
   const calls: string[] = []
   const take = (list: number[] | undefined) => list?.shift() ?? 0
@@ -75,6 +81,18 @@ function runner(
         return { code, output: code ? 'error TS2307: Cannot find module' : '' }
       }
       if (args[0] === 'vitest') {
+        const outcome = script.outcomes?.shift()
+        if (outcome) {
+          const assertionResults = [
+            ...outcome.passed.map((title) => ({ title, status: 'passed' })),
+            ...outcome.failed.map((title) => ({
+              title,
+              status: 'failed',
+              failureMessages: [`AssertionError: ${title} failed\n    at x`],
+            })),
+          ]
+          files.set('apps/web/reports/testgen/vitest.json', JSON.stringify({ testResults: [{ assertionResults }] }))
+        }
         const code = take(script.test)
         return { code, output: code ? 'AssertionError: expected 1 to be 2' : 'ok' }
       }
@@ -219,7 +237,7 @@ describe('generateTests', () => {
     )
     expect(calls).toEqual([
       'npm run typecheck',
-      'npx vitest run test/generated/REQ-001.test.ts',
+      'npx vitest run test/generated/REQ-001.test.ts --reporter=default --reporter=json --outputFile.json=reports/testgen/vitest.json',
       'npx stryker run stryker.testgen.json',
     ])
     // Temporary configs are removed again; the Stryker config isolates the generated test.
@@ -361,6 +379,43 @@ describe('generateTests', () => {
     expect(files.get('apps/web/test/generated/REQ-001.test.ts')).toContain(
       "from '../../app/utils/cart'",
     )
+  })
+
+  it('salvages the passing tests and reports the failing ones for review', async () => {
+    const mixed = `import { expect, it } from 'vitest'
+import { validateQuantity } from '../../app/utils/cart'
+it('[REQ-001:AC1] accepts 1', () => expect(validateQuantity(1).ok).toBe(true))
+it('[REQ-001:AC2] rejects 0', () => {
+  expect(validateQuantity(0).ok).toBe(true)
+})`
+    const outcome = { passed: ['[REQ-001:AC1] accepts 1'], failed: ['[REQ-001:AC2] rejects 0'] }
+    const { input, files } = setup([DESIGN, code(mixed), code(mixed), code(mixed)], {
+      test: [1, 1, 1, 0],
+      outcomes: [outcome, outcome, outcome, { passed: outcome.passed, failed: [] }],
+    })
+    const report = await generateTests(input)
+
+    expect(report.accepted).toBe(true)
+    expect(report.droppedTests).toEqual([
+      { title: '[REQ-001:AC2] rejects 0', failure: 'AssertionError: [REQ-001:AC2] rejects 0 failed' },
+    ])
+    expect(report.attempts.map((a) => a.stage)).toEqual(['test', 'test', 'test', 'salvage'])
+    const kept = files.get('apps/web/test/generated/REQ-001.test.ts') ?? ''
+    expect(kept).toContain('[REQ-001:AC1] accepts 1')
+    expect(kept).not.toContain('[REQ-001:AC2]')
+  })
+
+  it('does not salvage when every test failed', async () => {
+    const outcome = { passed: [], failed: ['[REQ-001:AC1] accepts 1', '[REQ-001:AC2] rejects 0'] }
+    const { input } = setup([DESIGN, code(GOOD), code(GOOD), code(GOOD)], {
+      test: [1, 1, 1],
+      outcomes: [outcome, outcome, outcome],
+    })
+    const report = await generateTests(input)
+
+    expect(report.accepted).toBe(false)
+    expect(report.attempts.map((a) => a.stage)).toEqual(['test', 'test', 'test'])
+    expect(report.droppedTests).toEqual([])
   })
 
   it('reports typecheck failures and invalid code answers', async () => {

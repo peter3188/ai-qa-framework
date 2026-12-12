@@ -1,7 +1,36 @@
+import { request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
+import { Readable } from 'node:stream'
 import type { LlmProvider, LlmRequest } from '@aqf/core'
 
 /** `fetch` is injected so tests (and proxies) can replace it. */
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
+
+/**
+ * fetch-like POST over `node:http(s)`. Node's built-in fetch aborts when response headers take
+ * longer than 5 minutes; a local model on a CPU can spend that long just reading a long prompt
+ * before it sends anything. `node:http` has no such limit; the request timeout still applies.
+ */
+export const nodeFetch: Fetch = (url, init) =>
+  new Promise((resolve, reject) => {
+    const target = new URL(url)
+    const send = target.protocol === 'https:' ? httpsRequest : httpRequest
+    const request = send(
+      target,
+      {
+        method: init.method ?? 'GET',
+        headers: (init.headers ?? {}) as Record<string, string>,
+        ...(init.signal ? { signal: init.signal } : {}),
+      },
+      (response) => {
+        const body = Readable.toWeb(response) as unknown as ReadableStream<Uint8Array>
+        resolve(new Response(body, { status: response.statusCode ?? 502 }))
+      },
+    )
+    request.on('error', reject)
+    if (typeof init.body === 'string') request.write(init.body)
+    request.end()
+  })
 
 export interface ProviderOptions {
   baseUrl: string
@@ -26,7 +55,7 @@ async function open(options: ProviderOptions, path: string, body: unknown): Prom
   if (options.apiKey) headers.authorization = `Bearer ${options.apiKey}`
   let response: Response
   try {
-    response = await (options.fetch ?? fetch)(url, {
+    response = await (options.fetch ?? nodeFetch)(url, {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
@@ -46,7 +75,7 @@ async function open(options: ProviderOptions, path: string, body: unknown): Prom
 }
 
 const reason = (cause: unknown, options: ProviderOptions) =>
-  (cause as Error).name === 'TimeoutError'
+  ['TimeoutError', 'AbortError'].includes((cause as Error).name)
     ? `timed out after ${options.timeoutMs} ms`
     : (cause as Error).message
 

@@ -49,7 +49,7 @@ export const testgenReportSchema = z.object({
     z.object({
       attempt: z.number().int().positive(),
       /** Last stage reached: design, code, typecheck, test, mutation, done. */
-      stage: z.enum(['design', 'code', 'typecheck', 'test', 'mutation', 'done']),
+      stage: z.enum(['design', 'code', 'typecheck', 'test', 'mutation', 'salvage', 'done']),
       passed: z.boolean(),
       output: z.string().optional(),
       /** The test file the model produced in this attempt (for review and debugging). */
@@ -59,6 +59,11 @@ export const testgenReportSchema = z.object({
   mutation: z
     .object({ killed: z.number().int(), total: z.number().int(), score: z.number().nullable() })
     .nullable(),
+  /**
+   * Tests removed by the salvage step because they failed while others passed. Each one is either
+   * a wrong test or a real bug — a person must look at them.
+   */
+  droppedTests: z.array(z.object({ title: z.string(), failure: z.string() })).default([]),
   durationMs: z.number().nonnegative(),
 })
 

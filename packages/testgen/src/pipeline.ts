@@ -21,6 +21,7 @@ import {
   SYSTEM_PROMPT,
   type PromptContext,
 } from './prompts.ts'
+import { removeTests, vitestOutcome } from './salvage.ts'
 
 /** File access relative to the repository root, injected for tests. */
 export interface RepoIO {
@@ -200,6 +201,7 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
     design: TestDesign | null,
     uncovered: string[],
     mutation: TestgenReport['mutation'],
+    dropped: { title: string; failure: string }[] = [],
   ) =>
     testgenReportSchema.parse({
       generatedAt: new Date(started).toISOString(),
@@ -212,6 +214,7 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
       uncoveredCriteria: uncovered,
       attempts,
       mutation,
+      droppedTests: dropped,
       durationMs: Math.max(0, clock() - started),
     })
 
@@ -317,8 +320,64 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
     })
   }
 
+  // ---- 3. Salvage: keep the passing tests of the last file, report the failing ones.
+  if (previous && failure?.stage === 'test') {
+    const salvaged = await salvage(input, cwd, testFile, previous, (m) => {
+      mutation = m
+    })
+    if (salvaged) {
+      attempts.push(salvaged.attempt)
+      if (salvaged.accepted) {
+        log(`accepted after salvage: dropped ${salvaged.dropped.length} failing test(s)`)
+        return finish(true, design, uncovered, mutation, salvaged.dropped)
+      }
+    }
+  }
+
   await input.io.remove(testFile)
   return finish(false, design, uncovered, mutation)
+}
+
+const VITEST_REPORT = 'reports/testgen/vitest.json'
+
+async function salvage(
+  input: GenerateInput,
+  cwd: string,
+  testFile: string,
+  code: string,
+  onMutation: (m: NonNullable<TestgenReport['mutation']>) => void,
+): Promise<
+  | {
+      accepted: boolean
+      dropped: { title: string; failure: string }[]
+      attempt: TestgenReport['attempts'][number]
+    }
+  | undefined
+> {
+  let outcome: ReturnType<typeof vitestOutcome>
+  try {
+    outcome = vitestOutcome(await input.io.read(`${input.workspaceDir}/${VITEST_REPORT}`))
+  } catch {
+    return undefined
+  }
+  if (outcome.passed.length === 0 || outcome.failed.length === 0) return undefined
+  const { code: kept, removed } = removeTests(code, new Set(outcome.failed.map((f) => f.title)))
+  if (removed.length !== outcome.failed.length) return undefined // could not locate every failing test
+
+  const dropped = outcome.failed.map((f) => ({ title: f.title, failure: f.message }))
+  input.log?.(`salvage: keeping ${outcome.passed.length} passing test(s), dropping ${removed.length}`)
+  await input.io.write(testFile, kept)
+  const failure = await verify(input, cwd, testFile.slice(input.workspaceDir.length + 1), onMutation)
+  const attempt = {
+    attempt: (input.maxAttempts ?? 0) + 1,
+    stage: failure ? failure.stage : ('salvage' as const),
+    passed: !failure,
+    output: failure
+      ? failure.output.slice(-4000)
+      : `dropped ${removed.length} failing test(s): ${removed.join('; ')}`,
+    code: kept,
+  }
+  return { accepted: !failure, dropped, attempt }
 }
 
 /** Runs typecheck → test → mutation for the generated file. Returns the first failure. */
@@ -331,7 +390,19 @@ async function verify(
   const typecheck = await input.runner.capture('npm', ['run', 'typecheck'], { cwd })
   if (typecheck.code !== 0) return { stage: 'typecheck', output: typecheck.output }
 
-  const test = await input.runner.capture('npx', ['vitest', 'run', testFileInWorkspace], { cwd })
+  // The JSON report tells the salvage step which tests passed.
+  const test = await input.runner.capture(
+    'npx',
+    [
+      'vitest',
+      'run',
+      testFileInWorkspace,
+      '--reporter=default',
+      '--reporter=json',
+      `--outputFile.json=${VITEST_REPORT}`,
+    ],
+    { cwd },
+  )
   if (test.code !== 0) return { stage: 'test', output: test.output }
 
   if (input.skipMutation) return undefined

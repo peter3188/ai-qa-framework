@@ -113,7 +113,7 @@ ${previous}
 \`\`\`
 Output (tail):
 \`\`\`
-${failure.output.slice(-6000)}
+${failure.output.slice(-3000)}
 \`\`\`
 
 ## Task

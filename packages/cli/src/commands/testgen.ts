@@ -196,7 +196,18 @@ export function renderTestgenMarkdown(report: TestgenReport): string {
         `| ${a.attempt} | ${a.stage} | ${a.passed ? '✅' : `❌ ${keyLine(a.output)}`.slice(0, 160).replace(/\|/g, '\\|')} |`,
     ),
   ]
-  if (report.accepted)
+  if (report.droppedTests.length > 0) {
+    lines.push(
+      '',
+      `### 검토 필요: 실패해서 제외한 테스트 ${report.droppedTests.length}개`,
+      '',
+      '테스트가 틀렸거나 **구현이 요구사항과 다를 수 있습니다**. 하나씩 확인하세요.',
+      '',
+      ...report.droppedTests.map((t) => `- ${t.title} — ${t.failure.slice(0, 200)}`),
+    )
+  }
+  if (report.accepted) {
     lines.push('', '> 생성 테스트는 사람이 리뷰한 뒤 merge하세요 (CLAUDE.md: `ai-generated` 라벨).')
+  }
   return `${lines.join('\n')}\n`
 }
