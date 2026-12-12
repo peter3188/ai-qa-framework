@@ -62,6 +62,8 @@ DoD
 - 픽스처 저장소(가짜 git 이력)로 시나리오 10개 이상 테스트: composable 변경, 컴포넌트 auto-import, 페이지 변경, 설정 변경(폴백) 등
 - **누락률 측정**: nightly 전체 실행에서 실패했는데 PR 선택 실행에 포함되지 않았던 테스트 수 = 0 목표
 
+결과(2026-12-12): `packages/impact`(git diff, 의존 그래프, Nuxt 자동 import·컴포넌트, 분석, 검증), `qa impact` / `qa impact verify` / `qa run unit|e2e`, CI `impact` 잡. 시나리오 테스트 19개(실제 git 저장소 테스트 포함). nightly 대신 **매 PR shadow 측정**으로 누락률을 잰다(ADR-014). enforce 전환 기준: shadow 모드에서 PR 20건 연속 누락 0.
+
 ## Phase 4 — 결과 정규화 + Quality Gate v1
 - `packages/runner`: Vitest/Playwright 결과 → CTRF, 커버리지 lcov 수집
 - diff coverage 계산(lcov × git diff 라인)

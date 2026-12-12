@@ -1,5 +1,7 @@
 import { parseArgs } from 'node:util'
+import { impact, impactVerify } from './commands/impact.ts'
 import { reqLint, type CommandResult } from './commands/req-lint.ts'
+import { runTests } from './commands/run.ts'
 import { trace } from './commands/trace.ts'
 
 export const HELP = `qa — AI-QA Framework CLI
@@ -8,13 +10,22 @@ Usage:
   qa req lint [--dir requirements]
   qa trace --vitest <report.json>... --playwright <report.json>...
            [--dir requirements] [--out reports/trace] [--summary <file>] [--strict]
+  qa impact [--base origin/main] [--head HEAD] [--out reports/impact] [--summary <file>]
+  qa impact verify --impact <impact.json> --vitest <report.json>... --playwright <report.json>...
+           [--out reports/impact] [--summary <file>] [--strict]
+  qa run unit|e2e --impact <impact.json> [--mode shadow|enforce]
 
 Commands:
-  req lint   Validate requirement files (frontmatter, acceptance criteria, ids)
-  trace      Map test results to requirements and write trace.json / trace.md
+  req lint       Validate requirement files (frontmatter, acceptance criteria, ids)
+  trace          Map test results to requirements and write trace.json / trace.md
+  impact         Select the unit tests and E2E specs a change needs (git diff + dependency graph)
+  impact verify  Compare a full test run with the selection (misses must stay at 0)
+  run            Run tests from an impact report. shadow = everything, enforce = selection only
 `
 
-/** Parses argv and runs a command. Kept free of process.* so it can be unit tested. */
+const usage = (message: string): CommandResult => ({ exitCode: 1, stdout: `${message}\n\n${HELP}` })
+
+/** Parses argv and runs a command. */
 export async function run(argv: readonly string[], cwd: string): Promise<CommandResult> {
   const { values, positionals } = parseArgs({
     args: [...argv],
@@ -23,35 +34,67 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       dir: { type: 'string', default: 'requirements' },
       vitest: { type: 'string', multiple: true, default: [] },
       playwright: { type: 'string', multiple: true, default: [] },
-      out: { type: 'string', default: 'reports/trace' },
+      out: { type: 'string' },
       summary: { type: 'string' },
       strict: { type: 'boolean', default: false },
+      base: { type: 'string', default: 'origin/main' },
+      head: { type: 'string', default: 'HEAD' },
+      impact: { type: 'string', default: 'reports/impact/impact.json' },
+      mode: { type: 'string', default: 'shadow' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
 
   const [command, sub] = positionals
   if (values.help || !command) return { exitCode: values.help ? 0 : 1, stdout: HELP }
+  const summary = values.summary ? { summary: values.summary } : {}
 
   if (command === 'req' && sub === 'lint') return reqLint({ cwd, dir: values.dir })
 
   if (command === 'trace') {
     if (values.vitest.length === 0 && values.playwright.length === 0) {
-      return {
-        exitCode: 1,
-        stdout: `trace needs at least one --vitest or --playwright report\n\n${HELP}`,
-      }
+      return usage('trace needs at least one --vitest or --playwright report')
     }
     return trace({
       cwd,
       dir: values.dir,
       vitest: values.vitest,
       playwright: values.playwright,
-      out: values.out,
+      out: values.out ?? 'reports/trace',
       strict: values.strict,
-      ...(values.summary ? { summary: values.summary } : {}),
+      ...summary,
     })
   }
 
-  return { exitCode: 1, stdout: `unknown command: ${positionals.join(' ')}\n\n${HELP}` }
+  if (command === 'impact' && sub === 'verify') {
+    return impactVerify({
+      cwd,
+      impact: values.impact,
+      vitest: values.vitest,
+      playwright: values.playwright,
+      out: values.out ?? 'reports/impact',
+      strict: values.strict,
+      ...summary,
+    })
+  }
+
+  if (command === 'impact' && sub === undefined) {
+    return impact({
+      cwd,
+      dir: values.dir,
+      base: values.base,
+      head: values.head,
+      out: values.out ?? 'reports/impact',
+      ...summary,
+    })
+  }
+
+  if (command === 'run' && (sub === 'unit' || sub === 'e2e')) {
+    if (values.mode !== 'shadow' && values.mode !== 'enforce') {
+      return usage(`--mode must be shadow or enforce (got ${values.mode})`)
+    }
+    return runTests({ cwd, kind: sub, impact: values.impact, mode: values.mode })
+  }
+
+  return usage(`unknown command: ${positionals.join(' ')}`)
 }

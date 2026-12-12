@@ -121,7 +121,7 @@ ai-qa-framework/
 | 단계 | 방법 | 도구 |
 |---|---|---|
 | L1 | 변경 파일 목록 | `git diff --name-status <base>...HEAD` (`simple-git`) |
-| L2 | 모듈 의존 그래프 역추적 → 영향 테스트 파일 | Vitest `vitest related` / `--changed`, Playwright `--only-changed`, 보조로 `dependency-cruiser`(.vue 지원) |
+| L2 | 모듈 의존 그래프 역추적 → 영향 테스트 파일 | 자체 스캐너(`packages/impact`): import·re-export·dynamic import·`vi.mock`, tsconfig 별칭(`~`), 워크스페이스 패키지 이름, Nuxt 자동 import·컴포넌트 (ADR-013) |
 | L3 | 요구사항 매핑 | REQ frontmatter `components` glob ↔ 변경 파일 → 영향 REQ → 해당 태그의 E2E 선택 |
 
 Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없어 그래프가 끊긴다.
@@ -129,7 +129,11 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 
 안전장치(fail-safe): 다음 경우 **전체 실행**으로 폴백한다 — `package*.json`, `nuxt.config.*`, `qa.config.*`, `vitest/playwright` 설정, `app.vue`, 레이아웃/미들웨어/플러그인 변경, 그래프 해석 실패.
 
-출력(`impact.json`): 변경 파일, 영향 unit 테스트, 영향 E2E 태그, 영향 REQ, 폴백 여부와 사유.
+추가 안전장치(Phase 3 구현): 소스 파일 삭제·이름 변경, 워크스페이스 밖 파일, Nuxt 타입 미생성 → 전체 실행. 워크스페이스 안의 비소스 파일(픽스처·에셋) → 그 워크스페이스 전체. 영향 받은 앱 소스가 어떤 REQ에도 연결되지 않으면 → 그 앱의 E2E 전체.
+
+출력(`impact.json`): 변경 파일, 워크스페이스별 unit 테스트·E2E 스펙 선택(`all`/`selected`/`none`), 영향 REQ, 전체 실행 사유, 영향 파일 목록.
+
+운영 모드(ADR-014): **shadow**(기본) — 테스트는 전부 돌리고 `qa impact verify`가 "선택했다면 놓쳤을 실패 테스트"(누락)를 매 PR 측정. **enforce** — 선택된 테스트만 실행. 저장소 변수 `IMPACT_MODE=enforce`로 전환, main push는 항상 전체.
 
 #### testgen (AI 테스트 생성)
 - `LlmProvider` 어댑터
@@ -189,6 +193,8 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ADR-009 | npm workspaces (turbo/nx 미사용), **npm 11** | 요구 스택이 npm. 패키지 수가 적어 빌드 오케스트레이터 불필요. Node 22 기본 npm 10.9는 이 의존성 조합에서 arborist `#loadPeerSet` 오류(`edgesOut` null)로 설치 실패 → CI에서 npm 11로 고정(2026-12-12 Phase 1에서 확인) | pnpm/turbo: 요구사항과 불일치, 필요 시 재검토 |
 | ADR-011 | CLI는 빌드 없이 Node 내장 TypeScript 실행(type stripping)으로 실행 | Node 22.18+에서 기본 활성화. 빌드 단계·tsx 의존성 제거. 대신 `.ts` 확장자 import와 `erasableSyntaxOnly`(enum·namespace 금지) 필요 | tsc 빌드 / tsx: 배포(Phase 9) 시 필요하면 재검토 |
 | ADR-012 | 패키지 경계 검사는 ESLint `no-restricted-imports`로 시작 | 규칙이 "core는 다른 패키지 import 금지, 기능 패키지는 core만" 정도로 단순 → 새 의존성 불필요 | dependency-cruiser: Phase 3 영향 분석 그래프에 쓰게 되면 규칙도 이관 |
+| ADR-013 | 의존 그래프는 자체 경량 스캐너(정규식 + 문자열 인식 주석 제거) | Nuxt 자동 import/컴포넌트는 `.nuxt/*.d.ts`를 읽어야 해 어느 도구든 보강이 필요. 같은 그래프로 E2E·REQ 매핑까지 설명 가능하고 의존성 0. 누락은 안전장치 + shadow 측정으로 보완 | dependency-cruiser: .vue는 되지만 자동 import 미지원. `vitest related`: 모듈 그래프는 정확하지만 E2E·REQ 선택과 리포트를 못 만듦 |
+| ADR-014 | 선택 실행은 shadow → enforce 순서로 도입 | 누락은 곧 회귀 놓침. 먼저 전체 실행과 비교해 누락 0을 확인한 뒤 전환 | 바로 enforce: 그래프 버그가 PR을 통과시킬 위험 |
 | ADR-010 | 의존성 업데이트 = Renovate(무료 GitHub App) | 그룹 업데이트, 버전 고정 정책 지원 | Dependabot: 가능하나 그룹·스케줄 제어가 약함(동등 대안) |
 
 ## 5. 비기능 요구사항

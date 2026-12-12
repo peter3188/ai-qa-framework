@@ -15,7 +15,27 @@ describe('defineQaConfig', () => {
         mutationScoreBreak: 60,
         mutationScoreTarget: 75,
       },
+      impact: expect.objectContaining({
+        unitTests: ['test/**/*.test.ts'],
+        e2eTests: ['e2e/**/*.spec.ts'],
+      }),
     })
+  })
+
+  it('makes dependency and build configuration changes force a full run by default', () => {
+    const { fullRun, ignore } = defineQaConfig().impact
+
+    expect(fullRun).toEqual(
+      expect.arrayContaining(['package-lock.json', '*/*/nuxt.config.*', '.github/workflows/**']),
+    )
+    expect(ignore).toEqual(expect.arrayContaining(['**/*.md', 'docs/**']))
+  })
+
+  it('lets a project override impact globs', () => {
+    const config = defineQaConfig({ impact: { e2eTests: ['tests/e2e/**/*.ts'] } })
+
+    expect(config.impact.e2eTests).toEqual(['tests/e2e/**/*.ts'])
+    expect(config.impact.unitTests).toEqual(['test/**/*.test.ts'])
   })
 
   it('keeps explicit values and fills the rest of the gate block', () => {
