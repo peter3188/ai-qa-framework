@@ -32,6 +32,7 @@ jobs:
       - run: npm run lint
       - run: npm run format
       - run: npm run typecheck
+      - run: npm run req:lint
 
   unit:
     name: unit (node ${{ matrix.node }})
@@ -51,9 +52,6 @@ jobs:
         run: npm install -g npm@11
       - run: npm ci
       - run: npm run test:unit
-      - name: TEMP print vitest json sample
-        if: always() && matrix.node == 22
-        run: head -c 3000 apps/sample-app/reports/vitest.json; echo; head -c 1500 packages/core/reports/vitest.json
       - if: always() && matrix.node == 22
         uses: actions/upload-artifact@v4
         with:
@@ -85,9 +83,6 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - name: TEMP print playwright json sample
-        if: always()
-        run: node -e "const r=require('./apps/sample-app/reports/e2e.json'); delete r.config; console.log(JSON.stringify(r,null,1).slice(0,5000))"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -103,11 +98,48 @@ jobs:
             apps/sample-app/test-results/
           retention-days: 14
 
+  trace:
+    name: trace (requirements)
+    # Still report traceability when tests fail; skip only if a test job never ran.
+    if: always() && needs.unit.result != 'skipped' && needs.e2e.result != 'skipped'
+    needs: [unit, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: unit-reports
+          path: .
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-reports
+          path: apps/sample-app/reports
+      - name: qa trace
+        run: |
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
+          [ -f apps/sample-app/reports/e2e.json ] && args+=(--playwright apps/sample-app/reports/e2e.json)
+          npm run qa -- trace "${args[@]}" --strict --summary "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trace
+          path: reports/trace/
+          retention-days: 14
+
   # Placeholder for Phase 4. Register this job as the required status check.
   quality-gate:
     name: quality-gate
     if: always()
-    needs: [static, unit, e2e]
+    needs: [static, unit, e2e, trace]
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate

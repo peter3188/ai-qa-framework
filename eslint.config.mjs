@@ -42,4 +42,28 @@ export default tseslint.config(
       ],
     },
   },
+  // Package boundaries (docs/architecture.md §3.2): cli → feature packages → core.
+  {
+    files: ['packages/core/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['@aqf/*'], message: '@aqf/core must not depend on other packages.' }] },
+      ],
+    },
+  },
+  {
+    files: ['packages/requirements/**/*.ts', 'packages/runner/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['@aqf/*', '!@aqf/core'], message: 'Feature packages may only import @aqf/core.' },
+            { group: ['../../*/src/*', '../../../packages/*'], message: 'Import other packages by name.' },
+          ],
+        },
+      ],
+    },
+  },
 )

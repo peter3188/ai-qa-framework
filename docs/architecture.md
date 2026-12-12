@@ -111,8 +111,8 @@ ai-qa-framework/
   - AC1: 수량은 1~99 사이 정수만 허용한다
   - AC2: 0 입력 시 항목을 삭제할지 확인 모달을 띄운다
   ```
-- 파서: `unified` + `remark-parse` + `remark-frontmatter` (OSS, AST 기반).
-- 테스트 매핑: Vitest 테스트 제목 `[REQ-012]`, Playwright `tag: '@REQ-012'` 를 CTRF 결과에서 추출.
+- 파서: frontmatter는 `yaml`, 수용 기준은 `- ACn: ...` 줄 단위 파싱(Phase 2 구현). 형식이 단순해 remark AST가 필요 없어 의존성을 줄였다. 본문 구조 분석이 필요해지면 `unified`/`remark`로 교체.
+- 테스트 매핑: Vitest 제목 `[REQ-012:AC1]`, Playwright `tag: '@REQ-012:AC1'`을 정규화 결과에서 추출. Playwright JSON 리포트는 태그의 `@`를 떼므로 `REQ-012:AC1`도 허용. AC는 명시적으로 참조될 때만 커버로 센다.
 - 출력: 추적성 매트릭스(REQ × AC × 테스트 × 최근 결과), 미커버 AC 목록.
 
 #### impact (Git Diff 기반 변경 영향 분석)
@@ -187,6 +187,8 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ADR-007 | 대시보드 = 정적 Nuxt + git 브랜치 저장 | 서버·DB·비용 0, 이력이 git에 남음 | DB+API 서버: 초기 규모에 과함. 데이터 커지면 SQLite/DuckDB WASM 검토 |
 | ADR-008 | LLM은 어댑터, 기본 Claude Code, 로컬 모델 옵션 | AI 생성은 핵심 기능이지만 비용·벤더 종속 최소화 | 특정 SaaS 테스트 생성 서비스: 유료·폐쇄형 |
 | ADR-009 | npm workspaces (turbo/nx 미사용), **npm 11** | 요구 스택이 npm. 패키지 수가 적어 빌드 오케스트레이터 불필요. Node 22 기본 npm 10.9는 이 의존성 조합에서 arborist `#loadPeerSet` 오류(`edgesOut` null)로 설치 실패 → CI에서 npm 11로 고정(2026-12-12 Phase 1에서 확인) | pnpm/turbo: 요구사항과 불일치, 필요 시 재검토 |
+| ADR-011 | CLI는 빌드 없이 Node 내장 TypeScript 실행(type stripping)으로 실행 | Node 22.18+에서 기본 활성화. 빌드 단계·tsx 의존성 제거. 대신 `.ts` 확장자 import와 `erasableSyntaxOnly`(enum·namespace 금지) 필요 | tsc 빌드 / tsx: 배포(Phase 9) 시 필요하면 재검토 |
+| ADR-012 | 패키지 경계 검사는 ESLint `no-restricted-imports`로 시작 | 규칙이 "core는 다른 패키지 import 금지, 기능 패키지는 core만" 정도로 단순 → 새 의존성 불필요 | dependency-cruiser: Phase 3 영향 분석 그래프에 쓰게 되면 규칙도 이관 |
 | ADR-010 | 의존성 업데이트 = Renovate(무료 GitHub App) | 그룹 업데이트, 버전 고정 정책 지원 | Dependabot: 가능하나 그룹·스케줄 제어가 약함(동등 대안) |
 
 ## 5. 비기능 요구사항

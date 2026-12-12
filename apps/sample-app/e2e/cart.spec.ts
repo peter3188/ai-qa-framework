@@ -9,7 +9,7 @@ test.describe('cart', () => {
 
   test(
     'updates the total when a valid quantity is entered',
-    { tag: ['@REQ-001', '@REQ-002'] },
+    { tag: ['@REQ-001:AC1', '@REQ-002:AC2', '@REQ-005:AC2'] },
     async ({ page }) => {
       const qty = page.getByTestId('qty-apple')
       await qty.fill('3')
@@ -23,7 +23,7 @@ test.describe('cart', () => {
 
   test(
     'shows an error and keeps the total for an out-of-range quantity',
-    { tag: '@REQ-001' },
+    { tag: ['@REQ-001:AC3', '@REQ-005:AC1'] },
     async ({ page }) => {
       const qty = page.getByTestId('qty-apple')
       await qty.fill('100')

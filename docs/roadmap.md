@@ -49,6 +49,8 @@
 
 DoD: 미커버 수용 기준(AC)이 리포트에 정확히 표시됨(픽스처 기반 단위 테스트로 검증).
 
+결과(2026-12-12): `packages/requirements`(파서·lint·매트릭스), `packages/runner`(Vitest/Playwright JSON 어댑터), `packages/cli`(`qa req lint`, `qa trace`), CI `trace` 잡(Job Summary 출력, 알 수 없는 참조 시 실패). sample-app REQ 5개 · AC 15개 모두 커버.
+
 ## Phase 3 — Git Diff 기반 변경 영향 분석
 - L1: `simple-git` 변경 파일 목록, rename 처리
 - L2: `vitest related`, Playwright `--only-changed`, Nuxt auto-import 맵(`.nuxt/*.d.ts`)

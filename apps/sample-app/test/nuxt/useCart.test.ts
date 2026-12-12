@@ -12,7 +12,7 @@ describe('useCart', () => {
     clearNuxtState(['cart-items', 'cart-error'])
   })
 
-  it('[REQ-002] starts from the seed items', () => {
+  it('[REQ-004:AC1] [REQ-002:AC2] starts from the seed items', () => {
     const { items, total, error } = useCart()
 
     expect(items.value.map((item) => item.id)).toEqual(['apple', 'pear'])
@@ -20,7 +20,7 @@ describe('useCart', () => {
     expect(error.value).toBeNull()
   })
 
-  it('[REQ-001] [REQ-002] accepts a valid quantity and updates the total', () => {
+  it('[REQ-001:AC1] [REQ-002:AC2] accepts a valid quantity and updates the total', () => {
     const { setQuantity, total, error } = useCart()
 
     expect(setQuantity('apple', 3)).toBe(true)
@@ -28,7 +28,7 @@ describe('useCart', () => {
     expect(error.value).toBeNull()
   })
 
-  it('[REQ-001] rejects 0 and keeps the previous quantity', () => {
+  it('[REQ-001:AC2] rejects 0 and keeps the previous quantity', () => {
     const { setQuantity, items, error } = useCart()
 
     expect(setQuantity('apple', 0)).toBe(false)
@@ -36,7 +36,7 @@ describe('useCart', () => {
     expect(error.value).toBe('수량은 1 이상이어야 합니다')
   })
 
-  it('[REQ-001] clears the error after a valid change', () => {
+  it('[REQ-001:AC3] [REQ-001:AC5] clears the error after a valid change', () => {
     const { setQuantity, error, total } = useCart()
 
     setQuantity('apple', 100)
@@ -47,7 +47,7 @@ describe('useCart', () => {
     expect(total.value).toBe(8000)
   })
 
-  it('[REQ-001] only changes the targeted item', () => {
+  it('[REQ-004:AC2] only changes the targeted item', () => {
     const { setQuantity, items } = useCart()
 
     setQuantity('pear', 4)

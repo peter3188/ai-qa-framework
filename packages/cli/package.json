@@ -1,0 +1,22 @@
+{
+  "name": "@aqf/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "`qa` command line",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@aqf/core": "0.0.0",
+    "@aqf/requirements": "0.0.0",
+    "@aqf/runner": "0.0.0"
+  },
+  "bin": {
+    "qa": "./src/main.ts"
+  }
+}
