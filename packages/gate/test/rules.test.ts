@@ -195,7 +195,7 @@ describe('G4: .only and skip without a reason', () => {
     expect(result).toMatchObject({ status: 'failed', details: [`${TEST}:10 ${message}`] })
   })
 
-  it.each([
+  it.each<Record<number, string>>([
     { 10: "it.skip('x', () => {}) // #42" },
     { 9: '// blocked by https://github.com/o/r/issues/7', 10: "it.skip('x', () => {})" },
   ])('accepts a skip with an issue link on the same or previous line', (lines) => {
