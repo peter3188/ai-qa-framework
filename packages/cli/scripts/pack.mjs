@@ -32,7 +32,8 @@ export declare function defineQaConfig(config?: QaConfigInput): Record<string, u
 const pkg = {
   name: `@${owner}/aqf`,
   version,
-  description: 'AI-QA Framework: impact-based test runs, mutation testing, Quality Gate, traceability, incidents',
+  description:
+    'AI-QA Framework: impact-based test runs, mutation testing, Quality Gate, traceability, incidents',
   type: 'module',
   bin: { qa: './qa.mjs' },
   exports: { '.': { types: './index.d.ts', default: './index.mjs' } },

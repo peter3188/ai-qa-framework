@@ -15,7 +15,11 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       input: { qa: 'src/main.ts', index: 'src/public.ts' },
-      output: { format: 'es', entryFileNames: '[name].mjs', chunkFileNames: 'chunks/[name]-[hash].mjs' },
+      output: {
+        format: 'es',
+        entryFileNames: '[name].mjs',
+        chunkFileNames: 'chunks/[name]-[hash].mjs',
+      },
     },
   },
   // Bundle every dependency; only Node built-ins stay external.
