@@ -42,26 +42,49 @@ describe('runInfoSchema', () => {
     for (const status of ['open', 'mitigated', 'resolved'] as const) {
       for (const severity of ['sev1', 'sev2', 'sev3', 'sev4'] as const) {
         const incident = { id: 'I', title: 't', severity, status, occurredAt: 'd', tests: [] }
-        expect(
-          runSnapshotSchema.shape.incidents.element.safeParse(incident).success,
-        ).toBe(true)
+        expect(runSnapshotSchema.shape.incidents.element.safeParse(incident).success).toBe(true)
       }
     }
     for (const mode of ['all', 'selected', 'none'] as const) {
-      const impact = { changedFiles: 0, fullRun: false, unitMode: mode, e2eMode: mode, selectedSpecs: 0, totalSpecs: null, requirements: [] }
+      const impact = {
+        changedFiles: 0,
+        fullRun: false,
+        unitMode: mode,
+        e2eMode: mode,
+        selectedSpecs: 0,
+        totalSpecs: null,
+        requirements: [],
+      }
       expect(runSnapshotSchema.shape.impact.safeParse(impact).success).toBe(true)
     }
     for (const priority of ['high', 'medium', 'low'] as const) {
-      const req = { id: 'R', title: 't', priority, status: 'passed', criteria: [{ id: 'AC1', text: 'x', status: 'uncovered', tests: 0 }] }
+      const req = {
+        id: 'R',
+        title: 't',
+        priority,
+        status: 'passed',
+        criteria: [{ id: 'AC1', text: 'x', status: 'uncovered', tests: 0 }],
+      }
       expect(runSnapshotSchema.shape.requirements.element.safeParse(req).success).toBe(true)
     }
   })
 
   it('rejects unknown enum values', () => {
-    const incident = { id: 'I', title: 't', severity: 'sev5', status: 'open', occurredAt: 'd', tests: [] }
+    const incident = {
+      id: 'I',
+      title: 't',
+      severity: 'sev5',
+      status: 'open',
+      occurredAt: 'd',
+      tests: [],
+    }
     expect(runSnapshotSchema.shape.incidents.element.safeParse(incident).success).toBe(false)
     expect(
-      runSnapshotSchema.shape.incidents.element.safeParse({ ...incident, severity: 'sev1', status: 'closed' }).success,
+      runSnapshotSchema.shape.incidents.element.safeParse({
+        ...incident,
+        severity: 'sev1',
+        status: 'closed',
+      }).success,
     ).toBe(false)
   })
 
