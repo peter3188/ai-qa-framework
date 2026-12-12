@@ -33,7 +33,12 @@ function fakeFetch(status: number, parts: string[]) {
   return { fetch, calls }
 }
 
-const options = { baseUrl: 'http://localhost:11434/', model: 'm', temperature: 0.2, timeoutMs: 1000 }
+const options = {
+  baseUrl: 'http://localhost:11434/',
+  model: 'm',
+  temperature: 0.2,
+  timeoutMs: 1000,
+}
 const ndjson = (...contents: string[]) =>
   contents.map((content) => `${JSON.stringify({ message: { content }, done: false })}\n`)
 
@@ -41,10 +46,17 @@ describe('createOllamaProvider', () => {
   it('streams /api/chat with format, temperature and num_ctx and joins the chunks', async () => {
     const parts = ndjson('{"ok"', ':true}')
     // Split one NDJSON line across two network chunks.
-    const { fetch, calls } = fakeFetch(200, [parts[0]!.slice(0, 10), parts[0]!.slice(10), parts[1]!, '{"done":true}'])
+    const { fetch, calls } = fakeFetch(200, [
+      parts[0]!.slice(0, 10),
+      parts[0]!.slice(10),
+      parts[1]!,
+      '{"done":true}',
+    ])
     const llm = createOllamaProvider({ ...options, contextLength: 16384, fetch })
 
-    expect(await llm.complete({ system: 's', prompt: 'p', schema: { type: 'object' } })).toBe('{"ok":true}')
+    expect(await llm.complete({ system: 's', prompt: 'p', schema: { type: 'object' } })).toBe(
+      '{"ok":true}',
+    )
     expect(llm.name).toBe('ollama:m')
     expect(calls[0]?.url).toBe('http://localhost:11434/api/chat')
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
@@ -71,26 +83,33 @@ describe('createOllamaProvider', () => {
           },
         }),
       )
-    expect(await createOllamaProvider({ ...options, fetch }).complete({ system: '', prompt: '' })).toBe('한글')
+    expect(
+      await createOllamaProvider({ ...options, fetch }).complete({ system: '', prompt: '' }),
+    ).toBe('한글')
   })
 
   it('explains HTTP errors, stream errors and unreachable runtimes', async () => {
     await expect(
-      createOllamaProvider({ ...options, fetch: fakeFetch(404, ['model "m" not found']).fetch }).complete({
+      createOllamaProvider({
+        ...options,
+        fetch: fakeFetch(404, ['model "m" not found']).fetch,
+      }).complete({
         system: '',
         prompt: '',
       }),
     ).rejects.toThrow('http://localhost:11434/api/chat answered 404: model "m" not found')
 
     const failing = fakeFetch(200, ['{"error":"model requires more system memory"}\n']).fetch
-    await expect(createOllamaProvider({ ...options, fetch: failing }).complete({ system: '', prompt: '' })).rejects.toThrow(
-      'Ollama: model requires more system memory',
-    )
+    await expect(
+      createOllamaProvider({ ...options, fetch: failing }).complete({ system: '', prompt: '' }),
+    ).rejects.toThrow('Ollama: model requires more system memory')
 
     const offline: Fetch = async () => {
       throw new TypeError('fetch failed')
     }
-    await expect(createOllamaProvider({ ...options, fetch: offline }).complete({ system: '', prompt: '' })).rejects.toThrow(
+    await expect(
+      createOllamaProvider({ ...options, fetch: offline }).complete({ system: '', prompt: '' }),
+    ).rejects.toThrow(
       'cannot reach the local model at http://localhost:11434/api/chat: fetch failed. Is it running?',
     )
   })
@@ -103,14 +122,21 @@ describe('createOllamaProvider', () => {
 
 describe('createOpenAICompatibleProvider', () => {
   const sse = (...contents: string[]) => [
-    ...contents.map((content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`),
+    ...contents.map(
+      (content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
+    ),
     ': keep-alive\n',
     'data: [DONE]\n\n',
   ]
 
   it('streams chat completions with response_format and an optional key', async () => {
     const { fetch, calls } = fakeFetch(200, sse('h', 'i'))
-    const llm = createOpenAICompatibleProvider({ ...options, baseUrl: 'http://localhost:1234', apiKey: 'k', fetch })
+    const llm = createOpenAICompatibleProvider({
+      ...options,
+      baseUrl: 'http://localhost:1234',
+      apiKey: 'k',
+      fetch,
+    })
 
     expect(await llm.complete({ system: 's', prompt: 'p', schema: { type: 'object' } })).toBe('hi')
     expect(calls[0]?.url).toBe('http://localhost:1234/v1/chat/completions')
@@ -125,9 +151,12 @@ describe('createOpenAICompatibleProvider', () => {
 
   it('surfaces errors and rejects an empty answer', async () => {
     const error = fakeFetch(200, ['data: {"error":{"message":"context too long"}}\n']).fetch
-    await expect(createOpenAICompatibleProvider({ ...options, fetch: error }).complete({ system: '', prompt: '' })).rejects.toThrow(
-      'model error: context too long',
-    )
+    await expect(
+      createOpenAICompatibleProvider({ ...options, fetch: error }).complete({
+        system: '',
+        prompt: '',
+      }),
+    ).rejects.toThrow('model error: context too long')
     const empty = createOpenAICompatibleProvider({ ...options, fetch: fakeFetch(200, sse()).fetch })
     await expect(empty.complete({ system: '', prompt: '' })).rejects.toThrow('no message content')
   })
