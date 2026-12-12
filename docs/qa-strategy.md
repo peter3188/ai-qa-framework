@@ -90,7 +90,7 @@
 | `nightly.yml` | `schedule` (매일 03:00 KST) | 전체 unit, E2E 3브라우저, 전체 mutation, flaky 감지(`--repeat-each`), 영향 분석 누락률 계산 |
 | `ai-testgen.yml` | PR 라벨 `ai:generate-tests`, `workflow_dispatch` | testgen → 검증 → 대상 브랜치로 별도 PR |
 | `incident.yml` | Issue 라벨 `incident`, `workflow_dispatch`(issue 번호) | INC 문서 + 재현 테스트 초안 → 리뷰 브랜치 + Issue 코멘트 |
-| `dashboard.yml` | `workflow_run`(ci on main, nightly) | 결과를 `qa-data`에 기록 → 대시보드 빌드 → Pages 배포 |
+| `dashboard.yml` | `workflow_run`(ci 완료, 같은 저장소만), `workflow_dispatch` | 스냅샷을 `qa-data`에 기록 → 대시보드 빌드 → Pages 배포 |
 
 ### 6.2 `ci.yml` 작업 그래프
 
@@ -141,6 +141,8 @@ flowchart LR
 5. 분기별 회고: 근본 원인 패턴을 "오류 추측" 체크리스트와 AI 프롬프트에 반영
 
 ## 8. 품질 지표 (대시보드)
+
+대시보드(`apps/dashboard`, ADR-018)는 실행마다 아래 값을 보여 주고, 추세 차트는 main 실행만 사용한다. 목표를 못 미치는 카드는 "미달"로 표시한다(색만으로 구분하지 않음).
 
 | 지표 | 정의 | 목표 |
 |---|---|---|

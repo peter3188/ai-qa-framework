@@ -116,6 +116,10 @@ DoD: 샘플 장애 2건이 Issue → 회귀 테스트 → 수정 → 대시보�
 
 DoD: 모바일 화면에서 핵심 지표 확인 가능, Lighthouse 접근성 ≥ 90.
 
+결과(2026-12-13): `apps/dashboard`(SPA, 직접 그린 SVG 차트 — ADR-018), `qa dashboard collect|publish`, core 스냅샷 스키마, `dashboard.yml`(qa-data 기록 + Pages 배포).
+접근성은 Lighthouse 대신 같은 엔진(axe)으로 E2E에서 WCAG 2.1 A/AA 위반 0건을 검사(데스크톱 + 390px 다크 모드). 가로 넘침 없음도 검사.
+**후속**: G6 기준선(main 라인 커버리지)을 `qa-data`에서 읽기, nightly 실행 기록, Flaky 이력 누적.
+
 ## Phase 9 — 재사용·안정화
 - Reusable Workflow(`workflow_call`)로 다른 저장소에서 1줄 도입
 - 패키지 npm 배포(또는 GitHub Packages), 템플릿 저장소 공개

@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util'
+import { dashboardCollect, dashboardPublish } from './commands/dashboard.ts'
 import { gate } from './commands/gate.ts'
 import { impact, impactVerify } from './commands/impact.ts'
 import { incidentLint, incidentNew, incidentTest } from './commands/incident.ts'
@@ -26,6 +27,11 @@ Usage:
   qa incident new --issue <issue.json> [--id-file <file>]
   qa incident lint [--dir requirements]
   qa incident test --id <INC-2026-001> [same options as testgen]
+  qa dashboard collect --gate <gate.json> [--vitest ...] [--playwright ...] [--mutation ...]
+          [--trace <trace.json>] [--impact <impact.json>] [--run-id <id>] [--run-url <url>]
+          [--sha <sha>] [--ref <branch>] [--event <name>] [--pr <n>] [--out reports/dashboard]
+  qa dashboard publish --snapshot <snapshot.json> --data <qa-data dir> [--keep 200]
+          [--run-id/--run-url/--sha/--ref/--event/--pr: trusted values that override the snapshot]
 
 Commands:
   req lint       Validate requirement files (frontmatter, acceptance criteria, ids)
@@ -38,6 +44,7 @@ Commands:
   incident new   Draft incidents/INC-YYYY-NNN.md from a GitHub issue (gh issue view --json)
   incident lint  Validate incidents; resolved incidents must keep a regression test
   incident test  Generate a regression test (open: must fail now, resolved: must pass)
+  dashboard      collect: CI reports → snapshot.json; publish: add it to the qa-data history
 `
 
 const usage = (message: string): CommandResult => ({ exitCode: 1, stdout: `${message}\n\n${HELP}` })
@@ -67,6 +74,15 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       id: { type: 'string' },
       issue: { type: 'string' },
       'id-file': { type: 'string' },
+      gate: { type: 'string' },
+      snapshot: { type: 'string' },
+      data: { type: 'string' },
+      keep: { type: 'string', default: '200' },
+      'run-id': { type: 'string' },
+      sha: { type: 'string' },
+      ref: { type: 'string' },
+      event: { type: 'string' },
+      pr: { type: 'string' },
       model: { type: 'string' },
       'base-url': { type: 'string' },
       provider: { type: 'string' },
@@ -143,6 +159,60 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       kind: sub,
       impact: values.impact ?? 'reports/impact/impact.json',
       mode: values.mode,
+    })
+  }
+
+  if (command === 'dashboard' && sub === 'collect') {
+    const env = process.env
+    const id =
+      values['run-id'] ??
+      (env.GITHUB_RUN_ID ? `${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT ?? '1'}` : 'local')
+    const pr = values.pr ? Number(values.pr) : undefined
+    if (pr !== undefined && !(Number.isInteger(pr) && pr > 0)) {
+      return usage(`--pr must be a positive number (got ${values.pr})`)
+    }
+    return dashboardCollect({
+      cwd,
+      vitest: values.vitest,
+      playwright: values.playwright,
+      mutation: values.mutation,
+      run: {
+        id,
+        sha: values.sha ?? env.GITHUB_SHA ?? '0000000',
+        ref: values.ref ?? env.GITHUB_HEAD_REF ?? env.GITHUB_REF_NAME ?? 'local',
+        event: values.event ?? env.GITHUB_EVENT_NAME ?? 'local',
+        createdAt: new Date().toISOString(),
+        ...(values['run-url'] ? { url: values['run-url'] } : {}),
+        ...(pr !== undefined ? { pr } : {}),
+      },
+      out: values.out ?? 'reports/dashboard',
+      ...(values.gate ? { gate: values.gate } : {}),
+      ...(values.trace ? { trace: values.trace } : {}),
+      ...(values.impact ? { impact: values.impact } : {}),
+    })
+  }
+
+  if (command === 'dashboard' && sub === 'publish') {
+    if (!values.snapshot || !values.data) {
+      return usage('dashboard publish needs --snapshot <snapshot.json> and --data <dir>')
+    }
+    const keep = Number(values.keep)
+    if (!Number.isInteger(keep) || keep < 1) return usage(`--keep must be ≥ 1 (got ${values.keep})`)
+    const pr = values.pr ? Number(values.pr) : undefined
+    const trusted = {
+      ...(values['run-id'] ? { id: values['run-id'] } : {}),
+      ...(values['run-url'] ? { url: values['run-url'] } : {}),
+      ...(values.sha ? { sha: values.sha } : {}),
+      ...(values.ref ? { ref: values.ref } : {}),
+      ...(values.event ? { event: values.event } : {}),
+      ...(pr !== undefined && Number.isInteger(pr) && pr > 0 ? { pr } : {}),
+    }
+    return dashboardPublish({
+      cwd,
+      snapshot: values.snapshot,
+      data: values.data,
+      keep,
+      ...(Object.keys(trusted).length > 0 ? { run: trusted } : {}),
     })
   }
 

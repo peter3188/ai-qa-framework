@@ -97,6 +97,8 @@ npm run qa -- testgen --req REQ-001          # 로컬 LLM(Ollama)으로 테스�
 npm run incident:lint                        # 장애 문서 검사 (resolved인데 회귀 테스트 없으면 실패)
 npm run qa -- incident new --issue issue.json   # gh issue view --json number,title,body,url 결과 → INC 초안
 npm run qa -- incident test --id INC-2026-001   # 장애 회귀 테스트 생성 (open: 실패해야 채택)
+npm run dev --workspace @aqf/dashboard        # QA 대시보드 (데이터: apps/dashboard/README.md)
+npm run qa -- dashboard collect --gate reports/gate/gate.json   # 실행 스냅샷 → reports/dashboard/snapshot.json
 npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --base origin/main   # Quality Gate
 ```
 

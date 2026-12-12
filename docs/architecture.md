@@ -170,10 +170,14 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 - 보호: `@INC-*` 태그 테스트가 삭제·skip·실패하면 Gate G3 실패.
 
 #### dashboard
-- Nuxt 4 + `nuxt generate`(정적) → GitHub Pages. 서버/DB 없음.
-- 데이터: CI가 `qa-data` 브랜치에 실행별 JSON을 append(최근 N개 + 일별 집계).
-- 화면: 품질 추세(통과율·커버리지·뮤테이션 점수), 추적성 매트릭스, Flaky 테스트 목록, 장애 회귀 현황, PR별 Gate 결과.
-- 차트: Apache ECharts(`vue-echarts`) — Apache-2.0.
+- Nuxt 4 SPA(`ssr: false`) + `nuxt generate` → GitHub Pages. 서버/DB 없음. 데이터는 실행 시 `<baseURL>data/`에서 읽는다(ADR-018).
+- 데이터 흐름: `ci.yml` quality-gate가 `qa dashboard collect`로 실행 스냅샷(`snapshot.json`)을 artifact로 남김 →
+  `dashboard.yml`(workflow_run)이 `qa dashboard publish`로 `qa-data` 브랜치에 `runs/<id>.json` + `index.json`(최근 200회 요약) 기록 → 빌드·Pages 배포.
+- 스키마: `packages/core/src/dashboard.ts`(`runSnapshotSchema`, `dashboardIndexSchema`). 수집기·대시보드 모두 이 스키마로 검증.
+- 화면(한 페이지, 모바일 우선): 실행 선택(`?run=` 링크 가능), 요약 지표(이전 실행 대비 증감), Quality Gate 규칙, main 추세(통과율·라인 커버리지·Mutation·AC 추적성),
+  요구사항 추적성, 변경 영향, Mutation 낮은 파일, 장애 회귀·Flaky.
+- 차트: 직접 그린 SVG(라이브러리 없음, ADR-018). 각 차트에 `aria-label` 요약과 값 표를 함께 둔다.
+- 테스트: Vitest(유틸·컴포넌트·페이지, `registerEndpoint`), Playwright(route mock) + axe(WCAG 2.1 AA, 모바일·다크 모드).
 
 ### 3.4 데이터 흐름 (PR 1회)
 
@@ -181,7 +185,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 2. `qa impact --base origin/main` → `impact.json`
 3. 영향 unit + 영향 E2E(태그) + 변경 파일 mutation(incremental) 병렬 실행
 4. 결과 정규화 → `qa gate` → 체크 상태 + PR 코멘트
-5. main merge 후 → 전체 결과를 `qa-data`에 기록 → 대시보드 재배포
+5. CI 종료 → `dashboard.yml`이 스냅샷을 `qa-data`에 기록 → 대시보드 재배포(PR 실행도 기록, 추세는 main만)
 
 ## 4. 아키텍처 결정 기록 (ADR 요약)
 
@@ -203,6 +207,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ADR-015 | G7 Mutation은 **PR의 추가된 줄에 놓인 mutant**로 점수 계산 | PR은 바뀐 파일만 Stryker로 돌리고(`--mutate`), 그중 이 PR이 추가·수정한 줄의 mutant만 센다 → 기존 코드의 약점이 새 PR을 막지 않으면서 새 코드는 엄격히 본다. main push는 전체 실행으로 추세 기록 | 파일 단위 점수: 한 줄 고쳐도 파일 전체 부채를 떠안음. 매 PR 전체 실행: 약 7분 |
 | ADR-016 | AI 테스트 생성은 **로컬 LLM**(기본 Ollama 네이티브 API, OpenAI 호환 런타임 선택) | 별도 서버·유료 API 없이 개발자 PC나 CI 러너 안에서 실행. 네이티브 API를 쓰는 이유: 구조화 출력(`format`)과 함께 컨텍스트 길이(`num_ctx`)를 요청마다 지정 가능 — 소스가 프롬프트에 들어가 기본 컨텍스트를 넘기 쉬움 | 클라우드 API: 비용·코드 외부 전송. OpenAI 호환 API만: 컨텍스트 길이 지정 불가 |
 | ADR-017 | 장애 회귀 테스트는 testgen 엔진에 **기대 결과(pass/fail)** 를 넘겨 재사용. 미해결 장애는 "지금 실패하는 테스트"만 채택하고, 생성·실행은 쓰기 권한 없는 작업에서 한다 | 장애를 재현하지 못하는 테스트는 회귀를 막지 못함. assertion 실패만 인정해 import 오류 같은 가짜 실패를 거름. Issue 본문은 외부 입력이라 프롬프트 인젝션으로 만든 코드가 토큰을 읽지 못하게 분리 | 별도 생성기: 중복 코드. 수정 후에만 테스트 생성: 재현 여부 확인 불가 |
+| ADR-018 | 대시보드는 **SPA + 실행 시 데이터 로드**, 차트는 **직접 그린 SVG**. 스냅샷은 신뢰하지 않는 데이터로 취급 | 필요한 차트가 꺾은선 4개뿐이라 ECharts(약 1MB) 대신 수십 줄 SVG로 충분하고 접근성(값 표·aria)을 직접 통제. 데이터와 빌드를 분리해 CI마다 앱을 바꿀 필요가 없음. PR 실행의 스냅샷은 PR 코드가 만든 것이므로 같은 저장소 실행만 기록, 실행 정보는 workflow_run 이벤트 값으로 덮어쓰고, 스키마 검증·https 링크만 허용 | ECharts/vue-echarts: 번들 크기·의존성 대비 이득 적음(이전 설계에서 변경). SSR 사전 렌더링: 데이터가 바뀔 때마다 재빌드 필요 |
 | ADR-010 | 의존성 업데이트 = Renovate(무료 GitHub App) | 그룹 업데이트, 버전 고정 정책 지원 | Dependabot: 가능하나 그룹·스케줄 제어가 약함(동등 대안) |
 
 ## 5. 비기능 요구사항
