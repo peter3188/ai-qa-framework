@@ -123,6 +123,7 @@ describe('G0–G2: jobs and test results', () => {
   it('G1 fails when the static job failed and blocks the gate', () => {
     const ctx = context({ jobs: { static: 'failure' } })
     expect(rule(ctx, 'G1')).toMatchObject({ status: 'failed', summary: 'static 잡: failure' })
+    expect(rule(ctx, 'G10')).toMatchObject({ status: 'skipped', summary: 'static 잡이 성공하지 않아 판정 불가 (G1 참고)' })
     expect(evaluateGate(ctx).passed).toBe(false)
   })
 

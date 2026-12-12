@@ -406,13 +406,11 @@ export const flakyTests: Rule = ({ runs }) => {
 
 /** G10: package boundaries — enforced by ESLint inside the static job (G1). */
 export const architecture: Rule = ({ jobs }) =>
-  result(
-    'G10',
-    '아키텍처 규칙',
-    'error',
-    jobs.static === undefined ? 'skipped' : jobs.static === 'success' ? 'passed' : 'failed',
-    'ESLint 패키지 경계 규칙 (static 잡에서 검사, ADR-012)',
-  )
+  jobs.static === 'success'
+    ? result('G10', '아키텍처 규칙', 'error', 'passed', 'ESLint 패키지 경계 규칙 통과 (ADR-012)')
+    : // The static job runs lint, format and typecheck together, so a failure there does not
+      // tell whether the boundaries broke. G1 already blocks; do not report a guess here.
+      result('G10', '아키텍처 규칙', 'error', 'skipped', 'static 잡이 성공하지 않아 판정 불가 (G1 참고)')
 
 export const RULES: readonly Rule[] = [
   pipelineJobs,
