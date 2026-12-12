@@ -16,7 +16,11 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'ko' },
       title: 'AQF QA 대시보드',
       meta: [
-        { name: 'description', content: 'AI-QA Framework 품질 지표: Quality Gate, 추적성, 변경 영향, Mutation, 장애 회귀' },
+        {
+          name: 'description',
+          content:
+            'AI-QA Framework 품질 지표: Quality Gate, 추적성, 변경 영향, Mutation, 장애 회귀',
+        },
         { name: 'color-scheme', content: 'light dark' },
       ],
     },

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { compareMetric, formatDateTime, formatPercent, runLabel, shortSha } from '../../app/utils/format'
+import {
+  compareMetric,
+  formatDateTime,
+  formatPercent,
+  runLabel,
+  shortSha,
+} from '../../app/utils/format'
 
 describe('formatPercent', () => {
   it.each([

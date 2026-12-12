@@ -30,7 +30,11 @@ const arrow = { up: '▲', down: '▼', flat: '' } as const
   <div class="card metric" :data-ok="ok === null ? undefined : String(ok)">
     <dt>{{ label }}</dt>
     <dd class="value">{{ value }}</dd>
-    <dd v-if="delta" class="delta" :data-good="delta.good === null ? undefined : String(delta.good)">
+    <dd
+      v-if="delta"
+      class="delta"
+      :data-good="delta.good === null ? undefined : String(delta.good)"
+    >
       <span aria-hidden="true">{{ arrow[delta.trend] }}</span>
       <span class="sr-only">이전 실행 대비</span>
       {{ delta.text }}

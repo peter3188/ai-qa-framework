@@ -70,11 +70,15 @@ function onSelect(event: Event) {
         <section id="summary" aria-labelledby="summary-h">
           <h2 id="summary-h" class="sr-only">요약</h2>
           <p class="run-meta">
-            <StatusBadge :status="snapshot.gate ? (snapshot.gate.passed ? 'passed' : 'failed') : 'skipped'" />
+            <StatusBadge
+              :status="snapshot.gate ? (snapshot.gate.passed ? 'passed' : 'failed') : 'skipped'"
+            />
             <span>{{ runLabel(snapshot.run) }}</span>
             <code>{{ shortSha(snapshot.run.sha) }}</code>
             <span>{{ formatDateTime(snapshot.run.createdAt) }}</span>
-            <a v-if="snapshot.run.url" :href="snapshot.run.url" rel="noopener noreferrer">CI 실행 보기</a>
+            <a v-if="snapshot.run.url" :href="snapshot.run.url" rel="noopener noreferrer"
+              >CI 실행 보기</a
+            >
           </p>
           <dl class="metrics">
             <MetricCard
@@ -145,8 +149,13 @@ function onSelect(event: Event) {
             <ul class="rows" data-testid="gate-rules">
               <li v-for="rule in snapshot.gate.rules" :key="rule.id">
                 <StatusBadge :status="rule.status" />
-                <span class="row-main"><strong>{{ rule.id }}</strong> {{ rule.title }}</span>
-                <span class="row-sub">{{ rule.summary }}<template v-if="rule.level === 'warn'"> · 경고 수준</template></span>
+                <span class="row-main"
+                  ><strong>{{ rule.id }}</strong> {{ rule.title }}</span
+                >
+                <span class="row-sub"
+                  >{{ rule.summary
+                  }}<template v-if="rule.level === 'warn'"> · 경고 수준</template></span
+                >
               </li>
             </ul>
           </template>
@@ -156,10 +165,25 @@ function onSelect(event: Event) {
           <h2 id="trend-h">추세 (main)</h2>
           <p v-if="trend.length < 2">추세는 main 실행이 2회 이상 쌓이면 표시됩니다.</p>
           <div v-else class="charts">
-            <TrendChart title="테스트 통과율" :labels="trendLabels" :values="passRateTrend" :threshold="100" />
+            <TrendChart
+              title="테스트 통과율"
+              :labels="trendLabels"
+              :values="passRateTrend"
+              :threshold="100"
+            />
             <TrendChart title="라인 커버리지" :labels="trendLabels" :values="coverageTrend" />
-            <TrendChart title="Mutation score" :labels="trendLabels" :values="mutationTrend" :threshold="60" />
-            <TrendChart title="AC 추적성" :labels="trendLabels" :values="traceTrend" :threshold="90" />
+            <TrendChart
+              title="Mutation score"
+              :labels="trendLabels"
+              :values="mutationTrend"
+              :threshold="60"
+            />
+            <TrendChart
+              title="AC 추적성"
+              :labels="trendLabels"
+              :values="traceTrend"
+              :threshold="90"
+            />
           </div>
         </section>
 
@@ -175,7 +199,9 @@ function onSelect(event: Event) {
             <ul class="rows">
               <li v-for="c in req.criteria" :key="c.id">
                 <StatusBadge :status="c.status" />
-                <span class="row-main"><strong>{{ c.id }}</strong> {{ c.text }}</span>
+                <span class="row-main"
+                  ><strong>{{ c.id }}</strong> {{ c.text }}</span
+                >
                 <span class="row-sub">테스트 {{ c.tests }}개</span>
               </li>
             </ul>
@@ -186,13 +212,24 @@ function onSelect(event: Event) {
           <h2 id="impact-h">변경 영향</h2>
           <p v-if="!snapshot.impact">이 실행에는 영향 분석 결과가 없습니다.</p>
           <dl v-else class="facts">
-            <div><dt>변경 파일</dt><dd>{{ snapshot.impact.changedFiles }}개</dd></div>
-            <div><dt>전체 실행(fail-safe)</dt><dd>{{ snapshot.impact.fullRun ? '예' : '아니요' }}</dd></div>
-            <div><dt>unit 선택</dt><dd>{{ selection }} ({{ snapshot.impact.unitMode }})</dd></div>
+            <div>
+              <dt>변경 파일</dt>
+              <dd>{{ snapshot.impact.changedFiles }}개</dd>
+            </div>
+            <div>
+              <dt>전체 실행(fail-safe)</dt>
+              <dd>{{ snapshot.impact.fullRun ? '예' : '아니요' }}</dd>
+            </div>
+            <div>
+              <dt>unit 선택</dt>
+              <dd>{{ selection }} ({{ snapshot.impact.unitMode }})</dd>
+            </div>
             <div>
               <dt>E2E 선택</dt>
               <dd>
-                {{ snapshot.impact.selectedSpecs }} / {{ snapshot.impact.totalSpecs ?? '—' }} ({{ snapshot.impact.e2eMode }})
+                {{ snapshot.impact.selectedSpecs }} / {{ snapshot.impact.totalSpecs ?? '—' }} ({{
+                  snapshot.impact.e2eMode
+                }})
               </dd>
             </div>
             <div>
@@ -207,8 +244,13 @@ function onSelect(event: Event) {
           <p v-if="snapshot.mutation.length === 0">이 실행에서 측정한 mutation이 없습니다.</p>
           <ul v-else class="rows" data-testid="mutation-files">
             <li v-for="f in snapshot.mutation.slice(0, 15)" :key="f.path">
-              <span class="row-main"><code>{{ f.path }}</code></span>
-              <span class="row-sub">{{ formatPercent(f.score) }} · 탐지 {{ f.detected }} / 생존 {{ f.undetected }}</span>
+              <span class="row-main"
+                ><code>{{ f.path }}</code></span
+              >
+              <span class="row-sub"
+                >{{ formatPercent(f.score) }} · 탐지 {{ f.detected }} / 생존
+                {{ f.undetected }}</span
+              >
             </li>
           </ul>
         </section>
@@ -219,12 +261,17 @@ function onSelect(event: Event) {
           <ul v-else class="rows" data-testid="incidents">
             <li v-for="inc in snapshot.incidents" :key="inc.id">
               <StatusBadge :status="inc.status" />
-              <span class="row-main"><strong>{{ inc.id }}</strong> {{ inc.title }}</span>
+              <span class="row-main"
+                ><strong>{{ inc.id }}</strong> {{ inc.title }}</span
+              >
               <span class="row-sub">
                 {{ inc.severity }} · {{ inc.occurredAt }} ·
                 <template v-if="inc.tests.length === 0">회귀 테스트 없음</template>
                 <template v-else>
-                  회귀 테스트 {{ inc.tests.filter((t) => t.status === 'passed').length }}/{{ inc.tests.length }} 통과
+                  회귀 테스트 {{ inc.tests.filter((t) => t.status === 'passed').length }}/{{
+                    inc.tests.length
+                  }}
+                  통과
                 </template>
               </span>
             </li>
@@ -234,7 +281,9 @@ function onSelect(event: Event) {
             <ul class="rows" data-testid="flaky">
               <li v-for="t in snapshot.flaky" :key="`${t.filePath}:${t.name}`">
                 <span class="row-main">{{ t.name }}</span>
-                <span class="row-sub"><code>{{ t.filePath ?? '' }}</code></span>
+                <span class="row-sub"
+                  ><code>{{ t.filePath ?? '' }}</code></span
+                >
               </li>
             </ul>
           </template>

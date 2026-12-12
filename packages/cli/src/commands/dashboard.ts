@@ -142,9 +142,13 @@ export function appendRun(
   snapshot: RunSnapshot,
   options: { keep: number; now: Date },
 ): { index: DashboardIndex; removed: string[] } {
-  const summary = { ...snapshot.run, passed: snapshot.gate?.passed ?? null, metrics: snapshot.metrics }
-  const runs = [summary, ...(index?.runs ?? []).filter((r) => r.id !== summary.id)].sort(
-    (a, b) => b.createdAt.localeCompare(a.createdAt),
+  const summary = {
+    ...snapshot.run,
+    passed: snapshot.gate?.passed ?? null,
+    metrics: snapshot.metrics,
+  }
+  const runs = [summary, ...(index?.runs ?? []).filter((r) => r.id !== summary.id)].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
   )
   const kept = runs.slice(0, Math.max(1, options.keep))
   return {

@@ -26,7 +26,11 @@ const RUN: RunInfo = {
   createdAt: '2026-12-12T10:00:00.000Z',
 }
 
-const test = (name: string, status: TestCase['status'], extra: Partial<TestCase> = {}): TestCase => ({
+const test = (
+  name: string,
+  status: TestCase['status'],
+  extra: Partial<TestCase> = {},
+): TestCase => ({
   name,
   status,
   duration: 1,
@@ -57,7 +61,14 @@ const GATE: GateReport = {
   generatedAt: RUN.createdAt,
   passed: false,
   rules: [
-    { id: 'G2', title: '테스트 통과', level: 'error', status: 'failed', summary: '1건 실패', details: ['x'] },
+    {
+      id: 'G2',
+      title: '테스트 통과',
+      level: 'error',
+      status: 'failed',
+      summary: '1건 실패',
+      details: ['x'],
+    },
   ],
   metrics: {
     diffCoverage: 91.5,
@@ -92,7 +103,10 @@ const TRACE: TraceReport = {
           id: 'AC1',
           text: 'integers only',
           status: 'passed',
-          tests: [{ name: 'a', tool: 'vitest', status: 'passed' }, { name: 'b', tool: 'vitest', status: 'passed' }],
+          tests: [
+            { name: 'a', tool: 'vitest', status: 'passed' },
+            { name: 'b', tool: 'vitest', status: 'passed' },
+          ],
         },
         { id: 'AC2', text: 'max 99', status: 'uncovered', tests: [] },
       ],
@@ -115,7 +129,11 @@ const IMPACT: ImpactReport = {
       { dir: 'packages/lib', mode: 'none', tests: [] },
     ],
   },
-  e2e: { mode: 'selected', projects: [{ dir: 'apps/web', mode: 'selected', specs: ['e2e/a.spec.ts'] }], reasons: [] },
+  e2e: {
+    mode: 'selected',
+    projects: [{ dir: 'apps/web', mode: 'selected', specs: ['e2e/a.spec.ts'] }],
+    reasons: [],
+  },
   requirements: [{ id: 'REQ-001', files: ['apps/web/src/a.ts'] }],
   affectedFiles: ['apps/web/src/a.ts'],
 }
@@ -142,7 +160,16 @@ describe('buildSnapshot', () => {
         test('adds', 'failed'),
         test('later', 'skipped'),
       ]),
-      testRun([test('cart', 'passed', { tags: ['INC-2026-001'], flaky: true, filePath: 'apps/web/e2e/a.spec.ts' })], 'playwright'),
+      testRun(
+        [
+          test('cart', 'passed', {
+            tags: ['INC-2026-001'],
+            flaky: true,
+            filePath: 'apps/web/e2e/a.spec.ts',
+          }),
+        ],
+        'playwright',
+      ),
     ],
     gate: GATE,
     trace: TRACE,
@@ -151,9 +178,18 @@ describe('buildSnapshot', () => {
       {
         tool: 'stryker',
         files: [
-          { path: 'apps/web/src/a.ts', mutants: [{ line: 1, status: 'Killed', mutator: 'm' }, { line: 2, status: 'Survived', mutator: 'm' }] },
+          {
+            path: 'apps/web/src/a.ts',
+            mutants: [
+              { line: 1, status: 'Killed', mutator: 'm' },
+              { line: 2, status: 'Survived', mutator: 'm' },
+            ],
+          },
           { path: 'apps/web/src/b.ts', mutants: [{ line: 1, status: 'Killed', mutator: 'm' }] },
-          { path: 'apps/web/src/c.ts', mutants: [{ line: 1, status: 'CompileError', mutator: 'm' }] },
+          {
+            path: 'apps/web/src/c.ts',
+            mutants: [{ line: 1, status: 'CompileError', mutator: 'm' }],
+          },
         ],
       },
     ],
@@ -179,7 +215,9 @@ describe('buildSnapshot', () => {
   it('keeps gate rules without details', () => {
     expect(snapshot.gate).toEqual({
       passed: false,
-      rules: [{ id: 'G2', title: '테스트 통과', level: 'error', status: 'failed', summary: '1건 실패' }],
+      rules: [
+        { id: 'G2', title: '테스트 통과', level: 'error', status: 'failed', summary: '1건 실패' },
+      ],
     })
   })
 
@@ -213,7 +251,11 @@ describe('buildSnapshot', () => {
         status: 'resolved',
         occurredAt: '2026-03-02',
         tests: [
-          { name: '@INC-2026-001 rejects decimals', status: 'passed', filePath: 'apps/web/test/r.test.ts' },
+          {
+            name: '@INC-2026-001 rejects decimals',
+            status: 'passed',
+            filePath: 'apps/web/test/r.test.ts',
+          },
           { name: 'cart', status: 'passed', filePath: 'apps/web/e2e/a.spec.ts' },
         ],
       },
@@ -238,18 +280,32 @@ describe('buildSnapshot', () => {
 
   it('rejects run links that are not https', () => {
     expect(() =>
-      buildSnapshot({ run: { ...RUN, url: 'javascript:alert(1)' }, runs: [], mutation: [], incidents: [] }),
+      buildSnapshot({
+        run: { ...RUN, url: 'javascript:alert(1)' },
+        runs: [],
+        mutation: [],
+        incidents: [],
+      }),
     ).toThrow()
   })
 })
 
 describe('appendRun', () => {
   const snap = (id: string, createdAt: string): RunSnapshot =>
-    buildSnapshot({ run: { ...RUN, id, createdAt }, runs: [], mutation: [], incidents: [], gate: GATE })
+    buildSnapshot({
+      run: { ...RUN, id, createdAt },
+      runs: [],
+      mutation: [],
+      incidents: [],
+      gate: GATE,
+    })
   const now = new Date('2026-12-13T00:00:00Z')
 
   it('starts a history and summarises the run', () => {
-    const { index, removed } = appendRun(undefined, snap('1-1', '2026-12-01T00:00:00Z'), { keep: 5, now })
+    const { index, removed } = appendRun(undefined, snap('1-1', '2026-12-01T00:00:00Z'), {
+      keep: 5,
+      now,
+    })
     expect(removed).toEqual([])
     expect(index.updatedAt).toBe('2026-12-13T00:00:00.000Z')
     expect(index.runs).toEqual([expect.objectContaining({ id: '1-1', passed: false, ref: 'main' })])
@@ -291,9 +347,22 @@ describe('qa dashboard collect / publish', () => {
   it('collects a snapshot and publishes it to the data directory', async () => {
     const collected = await run(
       [
-        'dashboard', 'collect', '--gate', 'reports/gate/gate.json', '--trace', 'missing.json',
-        '--run-id', '7-1', '--sha', 'abcdef1', '--ref', 'main', '--event', 'push',
-        '--run-url', 'https://github.com/o/r/actions/runs/7',
+        'dashboard',
+        'collect',
+        '--gate',
+        'reports/gate/gate.json',
+        '--trace',
+        'missing.json',
+        '--run-id',
+        '7-1',
+        '--sha',
+        'abcdef1',
+        '--ref',
+        'main',
+        '--event',
+        'push',
+        '--run-url',
+        'https://github.com/o/r/actions/runs/7',
       ],
       cwd,
     )
@@ -307,7 +376,14 @@ describe('qa dashboard collect / publish', () => {
 
     await write('qa-data/runs/stale.json', '{}')
     const published = await run(
-      ['dashboard', 'publish', '--snapshot', 'reports/dashboard/snapshot.json', '--data', 'qa-data'],
+      [
+        'dashboard',
+        'publish',
+        '--snapshot',
+        'reports/dashboard/snapshot.json',
+        '--data',
+        'qa-data',
+      ],
       cwd,
     )
     expect(published).toEqual({ exitCode: 0, stdout: 'published 7-1 (1 runs kept)\n' })
@@ -328,8 +404,20 @@ describe('qa dashboard collect / publish', () => {
     await write('forged.json', JSON.stringify(forged))
     const result = await run(
       [
-        'dashboard', 'publish', '--snapshot', 'forged.json', '--data', 'qa-data',
-        '--ref', 'feature/x', '--event', 'pull_request', '--pr', '5', '--sha', '1234567',
+        'dashboard',
+        'publish',
+        '--snapshot',
+        'forged.json',
+        '--data',
+        'qa-data',
+        '--ref',
+        'feature/x',
+        '--event',
+        'pull_request',
+        '--pr',
+        '5',
+        '--sha',
+        '1234567',
       ],
       cwd,
     )
@@ -337,12 +425,21 @@ describe('qa dashboard collect / publish', () => {
     const index = dashboardIndexSchema.parse(
       JSON.parse(await readFile(join(cwd, 'qa-data/index.json'), 'utf8')),
     )
-    expect(index.runs[0]).toMatchObject({ id: '9-1', ref: 'feature/x', event: 'pull_request', pr: 5, sha: '1234567' })
+    expect(index.runs[0]).toMatchObject({
+      id: '9-1',
+      ref: 'feature/x',
+      event: 'pull_request',
+      pr: 5,
+      sha: '1234567',
+    })
   })
 
   it('refuses an invalid snapshot without writing anything', async () => {
     await write('bad.json', JSON.stringify({ schemaVersion: 1, run: { id: '../../etc' } }))
-    const result = await run(['dashboard', 'publish', '--snapshot', 'bad.json', '--data', 'qa-data'], cwd)
+    const result = await run(
+      ['dashboard', 'publish', '--snapshot', 'bad.json', '--data', 'qa-data'],
+      cwd,
+    )
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toMatch(/^invalid snapshot/)
     await expect(readdir(join(cwd, 'qa-data'))).rejects.toThrow()
@@ -353,7 +450,8 @@ describe('qa dashboard collect / publish', () => {
       'dashboard publish needs --snapshot',
     )
     expect(
-      (await run(['dashboard', 'publish', '--snapshot', 'a', '--data', 'b', '--keep', '0'], cwd)).stdout,
+      (await run(['dashboard', 'publish', '--snapshot', 'a', '--data', 'b', '--keep', '0'], cwd))
+        .stdout,
     ).toContain('--keep must be ≥ 1 (got 0)')
     expect((await run(['dashboard', 'collect', '--pr', 'x'], cwd)).stdout).toContain(
       '--pr must be a positive number (got x)',

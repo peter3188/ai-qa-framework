@@ -48,7 +48,10 @@ const summary = computed(
       <summary>값 보기</summary>
       <table>
         <thead>
-          <tr><th scope="col">실행</th><th scope="col">{{ title }}</th></tr>
+          <tr>
+            <th scope="col">실행</th>
+            <th scope="col">{{ title }}</th>
+          </tr>
         </thead>
         <tbody>
           <tr v-for="(value, i) in values" :key="i">

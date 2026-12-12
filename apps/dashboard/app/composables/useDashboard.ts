@@ -1,5 +1,13 @@
 import type { DashboardIndex, RunSnapshot, RunSummary } from '@aqf/core'
-import { DataError, loadIndex, loadRun, previousRun, selectRun, trendRuns, type Fetcher } from '../utils/data'
+import {
+  DataError,
+  loadIndex,
+  loadRun,
+  previousRun,
+  selectRun,
+  trendRuns,
+  type Fetcher,
+} from '../utils/data'
 
 export type LoadState = 'loading' | 'ready' | 'empty' | 'error'
 

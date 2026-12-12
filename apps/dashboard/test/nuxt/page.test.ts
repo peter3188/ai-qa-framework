@@ -15,7 +15,10 @@ async function mountPage(route = '/') {
   const page = await mountSuspended(App, { route })
   // Data loads after mount; wait until the page left the loading state.
   await vi.waitFor(() => {
-    if (page.find('main [role="status"]').exists() && !page.find('[data-testid="empty"]').exists()) {
+    if (
+      page.find('main [role="status"]').exists() &&
+      !page.find('[data-testid="empty"]').exists()
+    ) {
       throw new Error('still loading')
     }
     if (!page.find('main').text()) throw new Error('not rendered')

@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DataError, loadIndex, loadRun, previousRun, selectRun, trendRuns } from '../../app/utils/data'
+import {
+  DataError,
+  loadIndex,
+  loadRun,
+  previousRun,
+  selectRun,
+  trendRuns,
+} from '../../app/utils/data'
 import { INDEX, RUNS, snapshotOf } from '../fixtures/data'
 
-const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), { statusCode: status })
+const httpError = (status: number) =>
+  Object.assign(new Error(`HTTP ${status}`), { statusCode: status })
 
 describe('loadIndex', () => {
   it('fetches and validates index.json under the base URL', async () => {
@@ -45,7 +53,9 @@ describe('loadRun', () => {
 
   it('encodes the id and rejects invalid snapshots', async () => {
     const fetcher = vi.fn(async () => ({}))
-    await expect(loadRun(fetcher, '/', 'a/b')).rejects.toThrow('실행 a/b의 형식이 올바르지 않습니다')
+    await expect(loadRun(fetcher, '/', 'a/b')).rejects.toThrow(
+      '실행 a/b의 형식이 올바르지 않습니다',
+    )
     expect(fetcher).toHaveBeenCalledWith('/data/runs/a%2Fb.json')
     await expect(loadRun(async () => Promise.reject(new Error('down')), '/', 'x')).rejects.toThrow(
       '실행 x를 불러오지 못했습니다: down',

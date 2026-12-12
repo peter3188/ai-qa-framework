@@ -33,10 +33,30 @@ const summary = (
 })
 
 export const RUNS = {
-  latestMain: summary('30-1', '2026-12-12T01:00:00.000Z', {}, { lineCoverage: 86.5, mutationScore: 72 }),
-  pr: summary('29-1', '2026-12-11T05:00:00.000Z', { ref: 'feature/x', event: 'pull_request', pr: 12, passed: false }, { failedTests: 2, diffCoverage: 60 }),
-  olderMain: summary('28-1', '2026-12-10T01:00:00.000Z', {}, { lineCoverage: 85, mutationScore: 74 }),
-  oldestMain: summary('27-1', '2026-12-09T01:00:00.000Z', {}, { lineCoverage: null, mutationScore: 68 }),
+  latestMain: summary(
+    '30-1',
+    '2026-12-12T01:00:00.000Z',
+    {},
+    { lineCoverage: 86.5, mutationScore: 72 },
+  ),
+  pr: summary(
+    '29-1',
+    '2026-12-11T05:00:00.000Z',
+    { ref: 'feature/x', event: 'pull_request', pr: 12, passed: false },
+    { failedTests: 2, diffCoverage: 60 },
+  ),
+  olderMain: summary(
+    '28-1',
+    '2026-12-10T01:00:00.000Z',
+    {},
+    { lineCoverage: 85, mutationScore: 74 },
+  ),
+  oldestMain: summary(
+    '27-1',
+    '2026-12-09T01:00:00.000Z',
+    {},
+    { lineCoverage: null, mutationScore: 68 },
+  ),
 }
 
 export const INDEX: DashboardIndex = {
@@ -57,8 +77,20 @@ export function snapshotOf(run: RunSummary): RunSnapshot {
         : {
             passed,
             rules: [
-              { id: 'G2', title: '테스트 통과', level: 'error', status: passed ? 'passed' : 'failed', summary: passed ? '100건 모두 통과' : '2건 실패' },
-              { id: 'G5', title: 'Diff coverage ≥ 80%', level: 'error', status: passed ? 'passed' : 'failed', summary: `${m.diffCoverage}%` },
+              {
+                id: 'G2',
+                title: '테스트 통과',
+                level: 'error',
+                status: passed ? 'passed' : 'failed',
+                summary: passed ? '100건 모두 통과' : '2건 실패',
+              },
+              {
+                id: 'G5',
+                title: 'Diff coverage ≥ 80%',
+                level: 'error',
+                status: passed ? 'passed' : 'failed',
+                summary: `${m.diffCoverage}%`,
+              },
               { id: 'G9', title: 'Flaky 테스트', level: 'warn', status: 'passed', summary: '없음' },
             ],
           },
@@ -69,7 +101,12 @@ export function snapshotOf(run: RunSummary): RunSnapshot {
         priority: 'high',
         status: 'partial',
         criteria: [
-          { id: 'AC1', text: '수량은 1 이상 99 이하의 정수만 허용한다.', status: 'passed', tests: 3 },
+          {
+            id: 'AC1',
+            text: '수량은 1 이상 99 이하의 정수만 허용한다.',
+            status: 'passed',
+            tests: 3,
+          },
           { id: 'AC2', text: '1 미만이면 오류를 표시한다.', status: 'uncovered', tests: 0 },
         ],
       },
@@ -94,7 +131,13 @@ export function snapshotOf(run: RunSummary): RunSnapshot {
         severity: 'sev2',
         status: 'resolved',
         occurredAt: '2026-03-02',
-        tests: [{ name: 'rejects decimals', status: 'passed', filePath: 'apps/sample-app/test/regression/a.test.ts' }],
+        tests: [
+          {
+            name: 'rejects decimals',
+            status: 'passed',
+            filePath: 'apps/sample-app/test/regression/a.test.ts',
+          },
+        ],
       },
       {
         id: 'INC-2026-003',
@@ -105,6 +148,9 @@ export function snapshotOf(run: RunSummary): RunSnapshot {
         tests: [],
       },
     ],
-    flaky: m.flakyTests > 0 ? [{ name: 'cart total', filePath: 'apps/sample-app/e2e/cart.spec.ts' }] : [],
+    flaky:
+      m.flakyTests > 0
+        ? [{ name: 'cart total', filePath: 'apps/sample-app/e2e/cart.spec.ts' }]
+        : [],
   }
 }

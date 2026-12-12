@@ -6,7 +6,14 @@ import { INDEX, RUNS, snapshotOf } from '../test/fixtures/data'
 async function serve(page: Page, index: unknown = INDEX) {
   await page.route('**/data/index.json', (route) => route.fulfill({ json: index }))
   await page.route('**/data/runs/*.json', (route) => {
-    const id = decodeURIComponent(route.request().url().split('/').pop()?.replace(/\.json$/, '') ?? '')
+    const id = decodeURIComponent(
+      route
+        .request()
+        .url()
+        .split('/')
+        .pop()
+        ?.replace(/\.json$/, '') ?? '',
+    )
     const run = Object.values(RUNS).find((r) => r.id === id)
     return run ? route.fulfill({ json: snapshotOf(run) }) : route.fulfill({ status: 404 })
   })
@@ -16,7 +23,9 @@ async function expectAccessible(page: Page) {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
-  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  expect(
+    results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+  ).toEqual([])
 }
 
 test.describe('dashboard', () => {
@@ -69,7 +78,9 @@ test.describe('dashboard', () => {
     await expect(page.locator('.callout')).toBeVisible()
     await expectAccessible(page)
     // Nothing overflows the narrow screen horizontally.
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    )
     expect(overflow).toBeLessThanOrEqual(0)
   })
 })

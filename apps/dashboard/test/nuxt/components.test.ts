@@ -7,7 +7,14 @@ import TrendChart from '../../app/components/TrendChart.vue'
 describe('MetricCard', () => {
   it('shows the value, a good delta and the target state', async () => {
     const card = await mountSuspended(MetricCard, {
-      props: { label: 'Diff coverage', value: '91.0%', current: 91, previous: 88.5, target: '목표 ≥ 80%', ok: true },
+      props: {
+        label: 'Diff coverage',
+        value: '91.0%',
+        current: 91,
+        previous: 88.5,
+        target: '목표 ≥ 80%',
+        ok: true,
+      },
     })
     expect(card.find('dt').text()).toBe('Diff coverage')
     expect(card.find('.value').text()).toBe('91.0%')
@@ -19,7 +26,16 @@ describe('MetricCard', () => {
 
   it('marks a rise of failures as bad and hides the delta without a previous value', async () => {
     const worse = await mountSuspended(MetricCard, {
-      props: { label: '실패', value: '2', current: 2, previous: 0, unit: '', higherIsBetter: false, ok: false, target: '0건' },
+      props: {
+        label: '실패',
+        value: '2',
+        current: 2,
+        previous: 0,
+        unit: '',
+        higherIsBetter: false,
+        ok: false,
+        target: '0건',
+      },
     })
     expect(worse.find('.delta').attributes('data-good')).toBe('false')
     expect(worse.find('.target').text()).toBe('0건 · 미달')
@@ -31,7 +47,9 @@ describe('MetricCard', () => {
   })
 
   it('announces an unchanged value without a colour judgement', async () => {
-    const same = await mountSuspended(MetricCard, { props: { label: 'x', value: '80%', current: 80, previous: 80 } })
+    const same = await mountSuspended(MetricCard, {
+      props: { label: 'x', value: '80%', current: 80, previous: 80 },
+    })
     expect(same.find('.delta').text()).toContain('±0%p')
     expect(same.find('.delta').attributes('data-good')).toBeUndefined()
   })
@@ -64,7 +82,9 @@ describe('TrendChart', () => {
 
   it('describes the series for screen readers and shows the last value', async () => {
     const chart = await mountSuspended(TrendChart, { props })
-    expect(chart.find('svg').attributes('aria-label')).toBe('라인 커버리지: 최근 3회, 마지막 값 86.5%')
+    expect(chart.find('svg').attributes('aria-label')).toBe(
+      '라인 커버리지: 최근 3회, 마지막 값 86.5%',
+    )
     expect(chart.find('figcaption strong').text()).toBe('86.5%')
     expect(chart.findAll('circle')).toHaveLength(2)
     expect(chart.find('.threshold').exists()).toBe(false)
@@ -87,7 +107,9 @@ describe('TrendChart', () => {
   })
 
   it('shows a dash when every value is missing', async () => {
-    const chart = await mountSuspended(TrendChart, { props: { ...props, values: [null, null, null] } })
+    const chart = await mountSuspended(TrendChart, {
+      props: { ...props, values: [null, null, null] },
+    })
     expect(chart.find('figcaption strong').text()).toBe('—')
   })
 })
