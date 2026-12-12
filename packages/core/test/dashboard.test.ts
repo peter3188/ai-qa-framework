@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { dashboardIndexSchema, runInfoSchema, runSnapshotSchema } from '../src/dashboard.ts'
+import {
+  baselineLineCoverage,
+  dashboardIndexSchema,
+  runInfoSchema,
+  runSnapshotSchema,
+} from '../src/dashboard.ts'
 
 const RUN = {
   id: '123-1',
@@ -142,5 +147,30 @@ describe('runSnapshotSchema / dashboardIndexSchema', () => {
     expect(
       runSnapshotSchema.safeParse({ ...snapshot, metrics: { ...METRICS, tests: -1 } }).success,
     ).toBe(false)
+  })
+})
+
+describe('baselineLineCoverage', () => {
+  const run = (ref: string, lineCoverage: number | null, pr?: number) => ({
+    ...RUN,
+    ref,
+    ...(pr ? { pr } : {}),
+    passed: true,
+    metrics: { ...METRICS, lineCoverage },
+  })
+  const index = (...runs: ReturnType<typeof run>[]) => ({ schemaVersion: 1 as const, updatedAt: RUN.createdAt, runs })
+
+  it('takes the newest run of the branch that measured coverage', () => {
+    expect(baselineLineCoverage(index(run('main', null), run('main', 81.2), run('main', 70)), 'main')).toBe(81.2)
+  })
+
+  it('skips pull-request runs and other branches', () => {
+    expect(baselineLineCoverage(index(run('main', 99, 4), run('dev', 90), run('main', 75)), 'main')).toBe(75)
+    expect(baselineLineCoverage(index(run('dev', 90)), 'main')).toBeUndefined()
+    expect(baselineLineCoverage(index(), 'main')).toBeUndefined()
+  })
+
+  it('accepts a zero baseline', () => {
+    expect(baselineLineCoverage(index(run('main', 0)), 'main')).toBe(0)
   })
 })

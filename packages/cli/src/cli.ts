@@ -22,6 +22,7 @@ Usage:
   qa gate --vitest <report.json>... --playwright <report.json>... --lcov <lcov.info>...
           [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
+          [--baseline <qa-data index.json>]
   qa testgen --req <REQ-001> [--model <name>] [--base-url <url>] [--provider ollama|openai-compatible]
           [--template] [--skip-mutation] [--out reports/testgen] [--summary <file>]
   qa incident new --issue <issue.json> [--id-file <file>]
@@ -75,6 +76,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       issue: { type: 'string' },
       'id-file': { type: 'string' },
       gate: { type: 'string' },
+      baseline: { type: 'string' },
       snapshot: { type: 'string' },
       data: { type: 'string' },
       keep: { type: 'string', default: '200' },
@@ -266,6 +268,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       out: values.out ?? 'reports/gate',
       ...(values.trace ? { trace: values.trace } : {}),
       ...(values.impact ? { impact: values.impact } : {}),
+      ...(values.baseline ? { baseline: values.baseline } : {}),
       ...(values.jobs ? { jobs: values.jobs } : {}),
       // Only diff when a base was given explicitly (the default is for `qa impact`).
       ...(argv.includes('--base') ? { base: values.base } : {}),

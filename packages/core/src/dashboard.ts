@@ -121,6 +121,20 @@ export const dashboardIndexSchema = z.object({
   runs: z.array(runSummarySchema),
 })
 
+/**
+ * Quality Gate G6 baseline: line coverage of the newest run of `branch` that measured it.
+ * Pull-request runs never count, even when their head branch has the same name.
+ */
+export function baselineLineCoverage(
+  index: z.output<typeof dashboardIndexSchema>,
+  branch: string,
+): number | undefined {
+  const run = index.runs.find(
+    (r) => r.ref === branch && r.pr === undefined && r.metrics.lineCoverage !== null,
+  )
+  return run?.metrics.lineCoverage ?? undefined
+}
+
 export type RunInfo = z.output<typeof runInfoSchema>
 export type DashboardMetrics = z.output<typeof dashboardMetricsSchema>
 export type RunSummary = z.output<typeof runSummarySchema>

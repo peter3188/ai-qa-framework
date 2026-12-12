@@ -70,7 +70,7 @@
   - G3: 테스트 결과의 `@INC-*` 테스트가 skip/실패면 위반, 테스트 파일에서 `INC-` 참조가 지워지고 다른 곳에 다시 추가되지 않으면 위반
   - G4: PR에서 **추가된 줄**만 검사. `.only`는 항상 위반, `skip`/`skipIf`/`fixme`/`xit`는 같은 줄이나 바로 윗줄에 `#123` 또는 URL이 있어야 허용
   - G5: `git diff -U0`의 추가 줄 중 lcov가 계측하는 줄만 분모. 측정 대상이 없으면(테스트·설정·문서만 변경) 통과
-  - G6: 기준선(main의 전체 커버리지)이 필요해 Phase 8(`qa-data`) 전까지는 값만 기록
+  - G6: 기준선은 `qa-data` 브랜치 `index.json`에서 `baseBranch`(기본 main)의 가장 최근 실행 중 커버리지가 있는 값(PR 실행 제외). CI가 `qa gate --baseline`으로 전달하며, 기록이 없으면 건너뜀. 아직 warn이며 error 승격은 임계값 변경이므로 별도 PR
   - G7: PR에서 바뀐 소스 파일만 Stryker 실행 → PR이 추가한 줄의 mutant만 점수에 포함. 점수 = (Killed + Timeout) / (Killed + Timeout + Survived + NoCoverage). 컴파일/런타임 오류·Ignored 제외. 살아남은 mutant 상위 5개를 코멘트에 표시
 - Diff coverage를 기본으로 한 이유: 레거시가 있는 저장소에도 즉시 도입할 수 있고, "새 코드부터 좋게"가 현실적이다.
 - Mutation 임계값 60%는 Stryker 기본 `break` 관행에 맞춘 출발점이며, 데이터가 쌓이면 상향한다.
