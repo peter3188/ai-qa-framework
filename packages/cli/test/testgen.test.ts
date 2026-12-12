@@ -140,3 +140,14 @@ describe('qa testgen', () => {
     )
   })
 })
+
+describe('keyLine', () => {
+  it('picks the line that explains the failure', async () => {
+    const { keyLine } = await import('../src/commands/testgen.ts')
+    expect(
+      keyLine(' RUN  v4.1.12 /x\n\n ✓ a\n FAIL  test/a.test.ts > b\nAssertionError: expected 1 to be 2'),
+    ).toBe('FAIL  test/a.test.ts > b')
+    expect(keyLine('just text')).toBe('just text')
+    expect(keyLine(undefined)).toBe('')
+  })
+})

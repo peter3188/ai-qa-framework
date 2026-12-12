@@ -244,16 +244,19 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
           ),
         ),
       )
-      if (answer.suspectedBug.trim() !== '' && failure?.stage === 'test') {
+      code = `${unfence(answer.code)}\n`
+      // Only a bug report when the model kept the failing file unchanged, as the prompt asks;
+      // small models also use the field for their own mistakes.
+      if (answer.suspectedBug.trim() !== '' && failure?.stage === 'test' && code === previous) {
         attempts.push({
           attempt: n,
           stage: 'test',
           passed: false,
           output: `suspected implementation bug: ${answer.suspectedBug}`,
+          code,
         })
         break
       }
-      code = `${unfence(answer.code)}\n`
     } catch (error) {
       failure = { stage: 'code', output: `invalid answer: ${(error as Error).message}` }
       attempts.push({ attempt: n, stage: 'code', passed: false, output: failure.output })
@@ -264,7 +267,7 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
     const problem = precheck(code, req.id)
     if (problem) {
       failure = { stage: 'code', output: problem }
-      attempts.push({ attempt: n, stage: 'code', passed: false, output: problem })
+      attempts.push({ attempt: n, stage: 'code', passed: false, output: problem, code })
       continue
     }
 
@@ -273,7 +276,7 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
       mutation = m
     })
     if (!failure) {
-      attempts.push({ attempt: n, stage: 'done', passed: true })
+      attempts.push({ attempt: n, stage: 'done', passed: true, code })
       log(`accepted after ${n} attempt(s)`)
       return finish(true, design, uncovered, mutation)
     }
@@ -283,6 +286,7 @@ export async function generateTests(input: GenerateInput): Promise<TestgenReport
       stage: failure.stage,
       passed: false,
       output: failure.output.slice(-4000),
+      code,
     })
   }
 

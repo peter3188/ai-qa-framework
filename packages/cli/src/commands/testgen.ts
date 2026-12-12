@@ -157,6 +157,16 @@ export async function testgen(options: TestgenOptions): Promise<CommandResult> {
   return { exitCode: validated.accepted ? 0 : 1, stdout: markdown }
 }
 
+/** The line of a tool's output that best explains a failure. */
+export function keyLine(output: string | undefined): string {
+  const lines = (output ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+  const informative = /error|fail|expected|cannot|unterminated|unexpected|not found|×|✖|✗/i
+  return lines.find((l) => informative.test(l) && !/^RUN\s/.test(l)) ?? lines[0] ?? ''
+}
+
 export function renderTestgenMarkdown(report: TestgenReport): string {
   const status = report.accepted ? '✅ 채택' : '❌ 채택 안 됨'
   const mutation = report.mutation
@@ -177,7 +187,7 @@ export function renderTestgenMarkdown(report: TestgenReport): string {
     '|---|---|---|',
     ...report.attempts.map(
       (a) =>
-        `| ${a.attempt} | ${a.stage} | ${a.passed ? '✅' : `❌ ${(a.output ?? '').split('\n').find((l) => l.trim()) ?? ''}`.slice(0, 160).replace(/\|/g, '\\|')} |`,
+        `| ${a.attempt} | ${a.stage} | ${a.passed ? '✅' : `❌ ${keyLine(a.output)}`.slice(0, 160).replace(/\|/g, '\\|')} |`,
     ),
   ]
   if (report.accepted)

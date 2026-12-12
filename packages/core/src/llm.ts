@@ -52,6 +52,8 @@ export const testgenReportSchema = z.object({
       stage: z.enum(['design', 'code', 'typecheck', 'test', 'mutation', 'done']),
       passed: z.boolean(),
       output: z.string().optional(),
+      /** The test file the model produced in this attempt (for review and debugging). */
+      code: z.string().optional(),
     }),
   ),
   mutation: z

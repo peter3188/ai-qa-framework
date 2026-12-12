@@ -256,7 +256,7 @@ describe('generateTests', () => {
     expect(calls[0]).toBe('npm run typecheck')
   })
 
-  it('stops when the model reports a suspected implementation bug after a failing test', async () => {
+  it('stops when the model keeps the failing file and reports an implementation bug', async () => {
     const { input } = setup(
       [DESIGN, code(GOOD), code(GOOD, '0 is accepted although AC2 forbids it')],
       {
@@ -269,6 +269,18 @@ describe('generateTests', () => {
     expect(report.attempts.at(-1)?.output).toBe(
       'suspected implementation bug: 0 is accepted although AC2 forbids it',
     )
+  })
+
+  it('ignores a "suspected bug" when the model changed the file (it fixed its own mistake)', async () => {
+    const changed = GOOD.replace('accepts 1', 'accepts one')
+    const { input } = setup([DESIGN, code(GOOD), code(changed, 'unterminated string in my test')], {
+      test: [1, 0],
+    })
+    const report = await generateTests(input)
+
+    expect(report.accepted).toBe(true)
+    expect(report.attempts.map((a) => a.stage)).toEqual(['test', 'done'])
+    expect(report.attempts[1]?.code).toBe(`${changed}\n`)
   })
 
   it('reports typecheck failures and invalid code answers', async () => {
