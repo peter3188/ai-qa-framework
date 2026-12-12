@@ -11,10 +11,16 @@ export const designJsonSchema = z.toJSONSchema(testDesignSchema) as Record<strin
  * An optional `SUSPECTED_BUG: …` line outside the block reports an implementation bug.
  */
 export function parseCodeAnswer(raw: string): { code: string; suspectedBug: string } {
-  const bug = /^\s*SUSPECTED_BUG:\s*(.+)$/m.exec(raw.replace(/```[\s\S]*?```/g, ''))?.[1]?.trim() ?? ''
-  const blocks = [...raw.matchAll(/```(?:ts|typescript|js|javascript|vue)?[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
-  const code = (blocks.sort((a, b) => b.length - a.length)[0] ?? raw.replace(/^\s*SUSPECTED_BUG:.*$/m, '')).trim()
-  if (!/\b(?:import|describe|it|test)\b/.test(code)) throw new Error('the answer contains no test code')
+  const bug =
+    /^\s*SUSPECTED_BUG:\s*(.+)$/m.exec(raw.replace(/```[\s\S]*?```/g, ''))?.[1]?.trim() ?? ''
+  const blocks = [
+    ...raw.matchAll(/```(?:ts|typescript|js|javascript|vue)?[^\n]*\n([\s\S]*?)```/g),
+  ].map((m) => m[1] ?? '')
+  const code = (
+    blocks.sort((a, b) => b.length - a.length)[0] ?? raw.replace(/^\s*SUSPECTED_BUG:.*$/m, '')
+  ).trim()
+  if (!/\b(?:import|describe|it|test)\b/.test(code))
+    throw new Error('the answer contains no test code')
   return { code, suspectedBug: bug }
 }
 

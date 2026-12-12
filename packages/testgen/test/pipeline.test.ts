@@ -133,17 +133,23 @@ function setup(
 describe('parseCodeAnswer', () => {
   it('takes the code block and keeps quotes and backticks intact', () => {
     const file = `it('[REQ-001:AC1] x', () => expect(w.get('[data-testid="qty"]').text()).toBe(\`a\`))`
-    expect(parseCodeAnswer(`text\n\`\`\`typescript\n${file}\n\`\`\`\n`)).toEqual({ code: file, suspectedBug: '' })
+    expect(parseCodeAnswer(`text\n\`\`\`typescript\n${file}\n\`\`\`\n`)).toEqual({
+      code: file,
+      suspectedBug: '',
+    })
   })
 
   it('reads SUSPECTED_BUG outside the code block only', () => {
-    const answer = '```ts\n// SUSPECTED_BUG: not this\nit("[REQ-001:AC1]", () => {})\n```\nSUSPECTED_BUG: AC2 is violated'
+    const answer =
+      '```ts\n// SUSPECTED_BUG: not this\nit("[REQ-001:AC1]", () => {})\n```\nSUSPECTED_BUG: AC2 is violated'
     expect(parseCodeAnswer(answer).suspectedBug).toBe('AC2 is violated')
     expect(parseCodeAnswer('```ts\nit("x", () => {})\n```').suspectedBug).toBe('')
   })
 
   it('rejects answers without test code', () => {
-    expect(() => parseCodeAnswer('Sorry, I cannot help.')).toThrow('the answer contains no test code')
+    expect(() => parseCodeAnswer('Sorry, I cannot help.')).toThrow(
+      'the answer contains no test code',
+    )
   })
 })
 
