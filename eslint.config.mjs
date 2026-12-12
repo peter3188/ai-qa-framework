@@ -1,4 +1,5 @@
 import js from '@eslint/js'
+import prettier from 'eslint-config-prettier/flat'
 import pluginVue from 'eslint-plugin-vue'
 import tseslint from 'typescript-eslint'
 
@@ -23,6 +24,8 @@ export default tseslint.config(
       parserOptions: { parser: tseslint.parser },
     },
   },
+  // Formatting is owned by Prettier; disable stylistic rules that conflict with it.
+  prettier,
   {
     rules: {
       // Nuxt auto-imports (ref, computed, useState ...) are resolved by TypeScript, not ESLint.

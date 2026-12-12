@@ -208,7 +208,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | 패키지 | 권장 범위 | 확인 내용 | 상태 |
 |---|---|---|---|
 | Node.js | 22.21+ (24 LTS 병행) | 22는 Maintenance LTS, 2027-04-30 EOL. Nuxt 4.6은 22.21+/24.11+/26+ 요구 | 확인 |
-| nuxt | `~4.6` | Nuxt 4.6이 2026-10 출시(최신 4.x). Nuxt 3은 2026-07-31 EOL | 확인 |
+| nuxt | `~4.7` | Nuxt 3은 2026-07-31 EOL. 4.6.x는 Vite 8.4(rolldown 1.3)에서 `unctx` INVALID_EXTERNAL_ID 빌드 오류(nuxt/nuxt#37335) → 4.7로 상향(Phase 1에서 확인) | 확인 |
 | vue | Nuxt가 요구하는 3.5.x 계열 | Nuxt peer에 맞춤 | Phase 1 재확인 |
 | typescript | 5.x (Nuxt/vue-tsc 지원 범위) | vue-tsc 지원 범위에 맞춤 | Phase 1 재확인 |
 | vitest | `~4.1` | Vitest 5.0이 2026-09-03 출시됐지만 Node 22.12+/Vite 6.4+ 요구, 생태계 따라잡는 중 | 확인 |
