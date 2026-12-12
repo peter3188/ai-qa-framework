@@ -5,6 +5,9 @@ export default defineConfig({
     name: 'core',
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    // JSON results feed `qa trace` (requirements traceability).
+    reporters: ['default', 'json'],
+    outputFile: { json: 'reports/vitest.json' },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

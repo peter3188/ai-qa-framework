@@ -51,11 +51,18 @@ jobs:
         run: npm install -g npm@11
       - run: npm ci
       - run: npm run test:unit
+      - name: TEMP print vitest json sample
+        if: always() && matrix.node == 22
+        run: head -c 3000 apps/sample-app/reports/vitest.json; echo; head -c 1500 packages/core/reports/vitest.json
       - if: always() && matrix.node == 22
         uses: actions/upload-artifact@v4
         with:
-          name: coverage
-          path: '**/coverage/'
+          name: unit-reports
+          path: |
+            packages/*/coverage/
+            packages/*/reports/
+            apps/*/coverage/
+            apps/*/reports/
           retention-days: 14
 
   e2e:
@@ -78,6 +85,15 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: TEMP print playwright json sample
+        if: always()
+        run: node -e "const r=require('./apps/sample-app/reports/e2e.json'); delete r.config; console.log(JSON.stringify(r,null,1).slice(0,5000))"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reports
+          path: apps/sample-app/reports/
+          retention-days: 14
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

@@ -33,9 +33,10 @@ jobs:
         run: npm install -g npm@11
       - name: Install and refresh lockfile
         env:
-          FRESH: ${{ github.event_name != 'workflow_dispatch' || inputs.fresh }}
+          FRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.fresh }}
         run: |
-          # Resolve from scratch so a stale tree cannot leak into the new lockfile.
+          # Resolve from scratch only on request (or when there is no lockfile yet);
+          # otherwise keep existing pins and let npm update just what changed.
           if [ "$FRESH" = "true" ]; then rm -f package-lock.json; fi
           if ! npm install --no-audit --no-fund; then
             echo "::group::diagnostics"
