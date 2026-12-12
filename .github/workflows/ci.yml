@@ -124,8 +124,10 @@ jobs:
           path: apps/sample-app/reports
       - name: qa trace
         run: |
+          # Only application test results are traced. Framework packages use REQ ids as test
+          # data in their titles, which would otherwise count as (false) coverage.
           args=()
-          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
           [ -f apps/sample-app/reports/e2e.json ] && args+=(--playwright apps/sample-app/reports/e2e.json)
           npm run qa -- trace "${args[@]}" --strict --summary "$GITHUB_STEP_SUMMARY"
       - if: always()
