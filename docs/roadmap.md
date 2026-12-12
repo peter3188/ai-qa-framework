@@ -1,0 +1,121 @@
+# 개발 로드맵 — AI-QA Framework
+
+> 상태: 초안 v0.1 (2026-12-12) · 기간은 1인 기준 추정치
+
+## 한눈에 보기
+
+| Phase | 이름 | 핵심 산출물 | 추정 | 의존 |
+|---|---|---|---|---|
+| 0 | 분석·설계 (이번 PR) | CLAUDE.md, architecture / roadmap / qa-strategy | 완료 | — |
+| 1 | 기반 구축 | 모노레포, sample-app, Vitest·Playwright, 기본 CI | 1주 | 0 |
+| 2 | 요구사항·추적성 | REQ 형식, 파서, 추적성 매트릭스 | 1주 | 1 |
+| 3 | 변경 영향 분석 | `qa impact` L1~L3, 선택 실행 | 1.5주 | 1 |
+| 4 | 결과 정규화 + Quality Gate v1 | CTRF 정규화, diff coverage, PR 코멘트 | 1주 | 1, 3 |
+| 5 | Mutation Testing | Stryker incremental, Gate v2 | 1주 | 4 |
+| 6 | AI 테스트 생성 | `qa testgen`, 생성→검증 루프, AI 워크플로 | 2주 | 2, 5 |
+| 7 | 장애 기반 회귀 | INC 형식, Issue→PR 자동화, 보호 규칙 | 1주 | 4, 6 |
+| 8 | QA 대시보드 | Nuxt SSG 대시보드, `qa-data` 이력 | 1.5주 | 4 |
+| 9 | 재사용·안정화 | 템플릿 저장소, Reusable Workflow, npm 배포, Flaky 관리 | 1.5주 | 전부 |
+
+총 약 12주. Phase 3·8은 Phase 4 이후 병렬 진행 가능.
+
+---
+
+## Phase 0 — 분석·설계 (현재)
+- 저장소 분석(Unity 프로젝트로 확인), 아키텍처·ADR, 버전 조사, QA·CI 설계.
+- 저장소 배치: 신규 저장소 `ai-qa-framework`로 결정.
+- Nuxt 4 채택 승인 (2026-12-12).
+
+## Phase 1 — 기반 구축
+작업
+- npm workspaces 루트 `package.json`, `engines.node: ">=22.21"`, `.nvmrc`(22)
+- `apps/sample-app`: Nuxt 4 최소 앱 + 테스트 대상 도메인 1개(예: 장바구니 composable + 페이지 2개)
+- Vitest 프로젝트 분리: `unit`(node), `nuxt`(@nuxt/test-utils 환경)
+- Playwright: chromium 기본, nightly에서 firefox/webkit
+- ESLint(flat) + Prettier + `vue-tsc` typecheck, `dependency-cruiser` 규칙
+- `ci.yml` v0: install → lint → typecheck → unit → e2e (전체 실행)
+- Renovate 설정, 브랜치 보호(main 직접 push 금지, 필수 체크)
+
+완료 기준(DoD)
+- 깨끗한 클론에서 `npm ci && npm test`가 Node 22/24 모두 통과
+- PR에서 CI 녹색, 실패 시 Playwright trace가 artifact로 남음
+- 모든 의존성 버전을 `npm view`로 재확인해 `docs/architecture.md` §6 업데이트
+
+## Phase 2 — 요구사항·추적성
+- `requirements/REQ-*.md` 템플릿과 lint(필수 필드, ID 중복)
+- `packages/requirements`: 파서, 테스트 결과(CTRF)에서 REQ 태그 추출
+- `qa trace` → 추적성 매트릭스(JSON + Markdown)
+- sample-app 요구사항 5개 작성, 기존 테스트에 태그 부여
+
+DoD: 미커버 수용 기준(AC)이 리포트에 정확히 표시됨(픽스처 기반 단위 테스트로 검증).
+
+## Phase 3 — Git Diff 기반 변경 영향 분석
+- L1: `simple-git` 변경 파일 목록, rename 처리
+- L2: `vitest related`, Playwright `--only-changed`, Nuxt auto-import 맵(`.nuxt/*.d.ts`)
+- L3: REQ `components` glob → 영향 REQ → E2E 태그 grep
+- 폴백 규칙(설정·의존성 파일 변경 시 전체 실행)
+- `qa impact --base origin/main --json`
+
+DoD
+- 픽스처 저장소(가짜 git 이력)로 시나리오 10개 이상 테스트: composable 변경, 컴포넌트 auto-import, 페이지 변경, 설정 변경(폴백) 등
+- **누락률 측정**: nightly 전체 실행에서 실패했는데 PR 선택 실행에 포함되지 않았던 테스트 수 = 0 목표
+
+## Phase 4 — 결과 정규화 + Quality Gate v1
+- `packages/runner`: Vitest/Playwright 결과 → CTRF, 커버리지 lcov 수집
+- diff coverage 계산(lcov × git diff 라인)
+- `packages/gate`: 규칙 엔진, `qa.config.ts` 정책, Job Summary + PR 스티키 코멘트(gh CLI)
+- `quality-gate` 를 필수 체크로 등록
+
+DoD: 의도적으로 나쁜 PR(테스트 없는 변경, `.only`, 실패 테스트)이 각각 올바른 사유로 차단됨.
+
+## Phase 5 — Mutation Testing
+- Stryker + vitest-runner, `--incremental`, 캐시는 `actions/cache`
+- PR: 변경 소스 파일만 `--mutate`, nightly: 전체
+- Gate v2: 변경 파일 mutation score 임계값
+- 생존 mutant를 PR 코멘트에 상위 N개 표시
+
+DoD: PR 경로 mutation 단계 ≤ 5분(sample-app 기준), 전체 결과는 대시보드용 JSON으로 저장.
+
+## Phase 6 — AI 테스트 생성
+- `packages/testgen`: `LlmProvider`(claude-code / openai-compatible / none)
+- 프롬프트 템플릿: 테스트 설계 표 → 코드, 프로젝트 규칙(CLAUDE.md) 주입
+- 검증 루프: typecheck → run → mutation(≥1 kill) → 최대 3회 재시도
+- `ai-testgen.yml`: PR 라벨 `ai:generate-tests` 또는 수동 실행 → 대상 브랜치로 별도 PR
+- 비용 가드: 대상 파일 수·토큰 상한, 일일 실행 횟수 제한
+
+DoD
+- sample-app REQ 5개에 대해 생성 테스트 채택률·mutation kill 수를 측정해 리포트
+- LLM 없이(`none`) 실행해도 파이프라인이 깨지지 않음
+
+## Phase 7 — 운영 장애 기반 회귀 테스트
+- `incidents/INC-YYYY-NNN.md` 템플릿, Issue Form(`.github/ISSUE_TEMPLATE/incident.yml`)
+- 라벨 `incident` → 문서 초안 + 재현 테스트 초안 PR(Phase 6 엔진 재사용)
+- 규칙: 수정 커밋 전 코드에서 테스트가 **실패**해야 함(가능할 때 `git stash`/이전 커밋으로 검증)
+- Gate: `@INC-*` 테스트 삭제·skip 감지 → 실패
+
+DoD: 샘플 장애 2건이 Issue → 회귀 테스트 → 수정 → 대시보드 표시까지 일관되게 흐름.
+
+## Phase 8 — QA 대시보드
+- `apps/dashboard`(Nuxt 4, `nuxt generate`), `qa-data` 브랜치 JSON 읽기
+- 화면: 개요(추세), 추적성, 변경 영향 이력, Mutation, Flaky, 장애 회귀, PR Gate 기록
+- `dashboard.yml`: main merge·nightly 후 GitHub Pages 배포
+- 대시보드 자체에도 Vitest·Playwright 테스트(dogfooding)
+
+DoD: 모바일 화면에서 핵심 지표 확인 가능, Lighthouse 접근성 ≥ 90.
+
+## Phase 9 — 재사용·안정화
+- Reusable Workflow(`workflow_call`)로 다른 저장소에서 1줄 도입
+- 패키지 npm 배포(또는 GitHub Packages), 템플릿 저장소 공개
+- Flaky 관리: `--repeat-each`/`--retry` 기반 감지, 격리(quarantine) 목록
+- Node 24 기준선 승격, Vitest 5·Nuxt 5 전환 재검토
+- (선택) Unity Test Framework 결과 어댑터로 기존 게임 저장소 연결
+
+## 리스크와 대응
+
+| 리스크 | 영향 | 대응 |
+|---|---|---|
+| Nuxt auto-import로 영향 분석 누락 | 회귀 놓침 | 폴백 규칙 + nightly 전체 실행으로 누락률 측정 |
+| AI 생성 테스트 품질 편차 | 의미 없는 테스트 증가 | mutation kill 조건, 사람 리뷰 필수 |
+| LLM 비용 | 예산 초과 | 기본은 수동 트리거, 상한 설정, 로컬 모델 옵션 |
+| 도구 메이저 업그레이드 분기(Vitest 5, Nuxt 5) | 호환성 깨짐 | 버전 고정 + Renovate 그룹 PR + 매트릭스 검증 |
+| CI 시간 증가 | 피드백 지연 | 영향 기반 선택, shard, 캐시, mutation incremental |
