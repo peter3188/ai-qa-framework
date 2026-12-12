@@ -93,6 +93,7 @@ npm run qa -- run mutation --scope changed   # PR에서 바뀐 파일만 mutatio
 npm run qa -- impact --base origin/main   # 변경 영향 분석 → reports/impact/impact.json
 npm run qa -- impact verify --vitest <report> --playwright <report>   # 선택 누락 검증
 npm run qa -- run unit --mode enforce     # 영향 받은 테스트만 실행
+npm run qa -- testgen --req REQ-001          # 로컬 LLM(Ollama)으로 테스트 생성 (docs/testgen.md)
 npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --base origin/main   # Quality Gate
 ```
 

@@ -16,6 +16,7 @@ describe('defineQaConfig', () => {
         mutationScoreTarget: 75,
       },
       trace: { testFiles: ['apps/**'] },
+      testgen: expect.objectContaining({ provider: 'ollama', baseUrl: 'http://localhost:11434' }),
       impact: expect.objectContaining({
         unitTests: ['test/**/*.test.ts'],
         e2eTests: ['e2e/**/*.spec.ts'],

@@ -44,7 +44,8 @@
 - 채택 조건: typecheck 통과 · 실행 통과 · 대상 소스의 mutant 1개 이상 kill · 중복 테스트 아님.
 - 생성 PR에는 `ai-generated` 라벨, 사람 리뷰 1명 필수, 자동 merge 금지.
 - 비밀값·개인정보는 프롬프트에 포함하지 않는다(입력 파일 allowlist).
-- LLM이 없거나 실패해도 CI 본 파이프라인은 영향받지 않는다(별도 워크플로).
+- LLM이 없거나 실패해도 CI 본 파이프라인은 영향받지 않는다(별도 워크플로 `ai-testgen.yml`, 수동 실행).
+- 모델은 로컬(개발자 PC의 Ollama 또는 Actions 러너 안)에서만 돌린다. 코드가 외부 API로 나가지 않는다(ADR-016).
 
 ## 5. Quality Gate
 
