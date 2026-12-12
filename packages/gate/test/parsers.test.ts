@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { lineCoverage, mergeCoverage, parseLcov, parseUnifiedDiff, workspaceOf } from '../src/index.ts'
+import {
+  lineCoverage,
+  mergeCoverage,
+  parseLcov,
+  parseUnifiedDiff,
+  workspaceOf,
+} from '../src/index.ts'
 
 // Real `git diff -U0 --no-color --find-renames` output (edit, delete, rename, new file with a space).
 const DIFF = [
@@ -87,7 +93,13 @@ describe('lcov', () => {
 
   it('makes relative and absolute SF paths repository-relative and keeps the highest hit count', () => {
     expect([...coverage].map(([file, lines]) => [file, [...lines]])).toEqual([
-      ['packages/core/src/a.ts', [[1, 1], [2, 3]]],
+      [
+        'packages/core/src/a.ts',
+        [
+          [1, 1],
+          [2, 3],
+        ],
+      ],
       ['apps/web/app/b.vue', [[3, 0]]],
     ])
   })

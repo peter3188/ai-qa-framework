@@ -32,7 +32,11 @@ function run(
 }
 
 /** Builds a `git diff -U0` text adding `lines` (line number → text) to `path`. */
-function added(path: string, lines: Record<number, string>, removed: Record<number, string> = {}): string {
+function added(
+  path: string,
+  lines: Record<number, string>,
+  removed: Record<number, string> = {},
+): string {
   const body = [
     ...Object.entries(removed).flatMap(([n, text]) => [`@@ -${n} +${n},0 @@`, `-${text}`]),
     ...Object.entries(lines).flatMap(([n, text]) => [`@@ -${n},0 +${n} @@`, `+${text}`]),
@@ -55,7 +59,13 @@ function context(overrides: Partial<GateContext> = {}): GateContext {
   return {
     thresholds: config.gate,
     impactConfig: config.impact,
-    jobs: { static: 'success', impact: 'success', unit: 'success', e2e: 'success', trace: 'success' },
+    jobs: {
+      static: 'success',
+      impact: 'success',
+      unit: 'success',
+      e2e: 'success',
+      trace: 'success',
+    },
     runs: [run('vitest', [{ name: '[REQ-001:AC1] sums', filePath: TEST }])],
     diff: parseUnifiedDiff(added(SRC, { 1: 'export const a = 1', 2: 'export const b = 2' })),
     coverage: coverageOf({ [SRC]: { 1: 1, 2: 1, 3: 0 } }),
@@ -102,7 +112,10 @@ describe('evaluateGate — a good change', () => {
 
 describe('G0–G2: jobs and test results', () => {
   it('G0 fails when a supporting job failed', () => {
-    const g0 = rule(context({ jobs: { static: 'success', impact: 'failure', trace: 'success' } }), 'G0')
+    const g0 = rule(
+      context({ jobs: { static: 'success', impact: 'failure', trace: 'success' } }),
+      'G0',
+    )
     expect(g0).toMatchObject({ status: 'failed', details: ['impact: failure'] })
   })
 
@@ -125,14 +138,19 @@ describe('G0–G2: jobs and test results', () => {
   })
 
   it('G2 passes when nothing ran (enforce mode selected nothing)', () => {
-    expect(rule(context({ runs: [] }), 'G2')).toMatchObject({ status: 'passed', summary: '실행된 테스트 없음' })
+    expect(rule(context({ runs: [] }), 'G2')).toMatchObject({
+      status: 'passed',
+      summary: '실행된 테스트 없음',
+    })
   })
 })
 
 describe('G3: incident regression tests', () => {
   it('fails when an incident test is skipped', () => {
     const ctx = context({
-      runs: [run('vitest', [{ name: '@INC-2026-001 keeps total', status: 'skipped', filePath: TEST }])],
+      runs: [
+        run('vitest', [{ name: '@INC-2026-001 keeps total', status: 'skipped', filePath: TEST }]),
+      ],
     })
     expect(rule(ctx, 'G3')).toMatchObject({
       status: 'failed',
@@ -185,9 +203,9 @@ describe('G4: .only and skip without a reason', () => {
   })
 
   it('ignores source files and is skipped without a diff', () => {
-    expect(rule(context({ diff: parseUnifiedDiff(added(SRC, { 1: 'x.only(1)' })) }), 'G4').status).toBe(
-      'passed',
-    )
+    expect(
+      rule(context({ diff: parseUnifiedDiff(added(SRC, { 1: 'x.only(1)' })) }), 'G4').status,
+    ).toBe('passed')
     expect(rule(context({ diff: undefined }), 'G4').status).toBe('skipped')
   })
 })
@@ -211,12 +229,17 @@ describe('G5: diff coverage', () => {
   it('passes exactly at the threshold', () => {
     const diff = parseUnifiedDiff(added(SRC, { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' }))
     const coverage = coverageOf({ [SRC]: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 0 } })
-    expect(rule(context({ diff, coverage }), 'G5')).toMatchObject({ status: 'passed', summary: '80% (4/5줄)' })
+    expect(rule(context({ diff, coverage }), 'G5')).toMatchObject({
+      status: 'passed',
+      summary: '80% (4/5줄)',
+    })
   })
 
   it('passes when only tests, config or docs changed', () => {
     const diff = parseUnifiedDiff(added('docs/a.md', { 1: 'text' }))
-    expect(rule(context({ diff }), 'G5').summary).toBe('측정 대상 변경 라인 없음 (테스트·설정·문서만 변경)')
+    expect(rule(context({ diff }), 'G5').summary).toBe(
+      '측정 대상 변경 라인 없음 (테스트·설정·문서만 변경)',
+    )
   })
 
   it('fails without a coverage report and is skipped without a diff', () => {
@@ -298,7 +321,9 @@ describe('G6–G10', () => {
 
   it('G9 warns about flaky tests without blocking', () => {
     const ctx = context({
-      runs: [run('playwright', [{ name: 'cart', flaky: true, filePath: 'apps/web/e2e/a.spec.ts' }])],
+      runs: [
+        run('playwright', [{ name: 'cart', flaky: true, filePath: 'apps/web/e2e/a.spec.ts' }]),
+      ],
     })
     expect(rule(ctx, 'G9')).toMatchObject({ status: 'failed', level: 'warn' })
     expect(evaluateGate(ctx).passed).toBe(true)
@@ -334,4 +359,3 @@ describe('renderGateMarkdown', () => {
     expect(renderGateMarkdown(evaluateGate(ctx))).toContain('## ✅ Quality Gate 통과 (경고 1)')
   })
 })
-

@@ -9,21 +9,27 @@ const posix = (path: string) => path.split(sep).join('/')
  * Parses an lcov file. `SF:` paths may be absolute or relative to the directory the
  * test runner ran in (`workspaceDir`, repository-relative); both become repository-relative.
  */
-export function parseLcov(text: string, options: { repoRoot: string; workspaceDir: string }): LineCoverage {
+export function parseLcov(
+  text: string,
+  options: { repoRoot: string; workspaceDir: string },
+): LineCoverage {
   const coverage: LineCoverage = new Map()
   let lines: Map<number, number> | undefined
 
   for (const raw of text.split(/\r?\n/)) {
     if (raw.startsWith('SF:')) {
       const source = raw.slice(3).trim()
-      const absolute = isAbsolute(source) ? source : join(options.repoRoot, options.workspaceDir, source)
+      const absolute = isAbsolute(source)
+        ? source
+        : join(options.repoRoot, options.workspaceDir, source)
       const file = posix(relative(options.repoRoot, absolute))
       lines = coverage.get(file) ?? new Map()
       coverage.set(file, lines)
     } else if (raw.startsWith('DA:') && lines) {
       const [line, hits] = raw.slice(3).split(',')
       const number = Number(line)
-      if (Number.isInteger(number)) lines.set(number, Math.max(lines.get(number) ?? 0, Number(hits) || 0))
+      if (Number.isInteger(number))
+        lines.set(number, Math.max(lines.get(number) ?? 0, Number(hits) || 0))
     } else if (raw === 'end_of_record') {
       lines = undefined
     }

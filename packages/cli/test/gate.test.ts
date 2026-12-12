@@ -40,7 +40,10 @@ beforeEach(async () => {
     }),
   )
   // lcov paths are relative to the workspace that ran the tests.
-  await write('apps/web/coverage/lcov.info', 'SF:app/price.ts\nDA:1,1\nDA:2,1\nDA:3,1\nDA:4,1\nDA:5,0\nend_of_record\n')
+  await write(
+    'apps/web/coverage/lcov.info',
+    'SF:app/price.ts\nDA:1,1\nDA:2,1\nDA:3,1\nDA:4,1\nDA:5,0\nend_of_record\n',
+  )
 })
 afterEach(() => rm(cwd, { recursive: true, force: true }))
 
@@ -98,7 +101,9 @@ describe('qa gate', () => {
 
   it('notes unreadable optional reports', async () => {
     const result = await gate({ cwd, ...base, trace: 'missing/trace.json' })
-    expect(result.stdout).toContain('> 추적성 리포트(missing/trace.json)를 읽지 못해 관련 규칙 건너뜀')
+    expect(result.stdout).toContain(
+      '> 추적성 리포트(missing/trace.json)를 읽지 못해 관련 규칙 건너뜀',
+    )
   })
 
   it('adds the run link', async () => {

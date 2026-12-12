@@ -102,7 +102,12 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     if (values.mode !== 'shadow' && values.mode !== 'enforce') {
       return usage(`--mode must be shadow or enforce (got ${values.mode})`)
     }
-    return runTests({ cwd, kind: sub, impact: values.impact ?? 'reports/impact/impact.json', mode: values.mode })
+    return runTests({
+      cwd,
+      kind: sub,
+      impact: values.impact ?? 'reports/impact/impact.json',
+      mode: values.mode,
+    })
   }
 
   if (command === 'gate') {

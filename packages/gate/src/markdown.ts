@@ -36,11 +36,16 @@ export function renderGateMarkdown(report: GateReport, options: RenderOptions = 
     '| | 규칙 | 수준 | 결과 |',
     '|---|---|---|---|',
     ...report.rules.map(
-      (r) => `| ${ICON[r.status][r.level]} | ${r.id} ${cell(r.title)} | ${r.level} | ${cell(r.summary)} |`,
+      (r) =>
+        `| ${ICON[r.status][r.level]} | ${r.id} ${cell(r.title)} | ${r.level} | ${cell(r.summary)} |`,
     ),
   ]
 
-  for (const rule of [...blocking, ...warnings, ...report.rules.filter((r) => r.status === 'passed')]) {
+  for (const rule of [
+    ...blocking,
+    ...warnings,
+    ...report.rules.filter((r) => r.status === 'passed'),
+  ]) {
     if (rule.details.length === 0) continue
     const open = rule.status === 'failed' ? ' open' : ''
     lines.push('', `<details${open}><summary>${rule.id} ${rule.title}</summary>`, '')

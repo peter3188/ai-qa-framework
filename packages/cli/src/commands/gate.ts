@@ -95,7 +95,11 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
     }
   }
   const trace = await optional(options.trace, (v) => traceReportSchema.parse(v), '추적성 리포트')
-  const impact = await optional(options.impact, (v) => impactReportSchema.parse(v), '영향 분석 리포트')
+  const impact = await optional(
+    options.impact,
+    (v) => impactReportSchema.parse(v),
+    '영향 분석 리포트',
+  )
 
   const report = evaluateGate(
     {

@@ -59,7 +59,10 @@ export default tseslint.config(
   {
     files: [
       'packages/gate/**/*.ts',
-      'packages/impact/**/*.ts', 'packages/requirements/**/*.ts', 'packages/runner/**/*.ts'],
+      'packages/impact/**/*.ts',
+      'packages/requirements/**/*.ts',
+      'packages/runner/**/*.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
