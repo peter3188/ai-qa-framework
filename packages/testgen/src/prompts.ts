@@ -22,6 +22,8 @@ export const SYSTEM_PROMPT = `You are a senior QA engineer writing automated tes
 Rules you must follow:
 - Expected values come from the requirement's acceptance criteria, never from reading the implementation.
 - Tests are deterministic: no real time, randomness or network.
+- Test each criterion where its behaviour is implemented: call pure functions and composables directly;
+  use a component only to check what it renders or emits (a component that just forwards input does not validate it).
 - Every test title starts with the criterion it verifies, e.g. "[REQ-001:AC2] rejects 0".
 - Never use .only, .skip, .todo or snapshots. Every test has at least one meaningful assertion.
 - Use Vitest 4 APIs imported from 'vitest' (describe, it, expect, vi, beforeEach).

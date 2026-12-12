@@ -15,7 +15,12 @@ export interface ProviderOptions {
   fetch?: Fetch
 }
 
-async function post(options: ProviderOptions, path: string, body: unknown): Promise<unknown> {
+/**
+ * Posts a streaming request and returns the response. Streaming matters: Node's fetch gives up
+ * when response headers take longer than 5 minutes, and a non-streaming local model on a CPU
+ * only sends them after the whole answer is generated.
+ */
+async function open(options: ProviderOptions, path: string, body: unknown): Promise<Response> {
   const url = `${options.baseUrl.replace(/\/+$/, '')}${path}`
   const headers: Record<string, string> = { 'content-type': 'application/json' }
   if (options.apiKey) headers.authorization = `Bearer ${options.apiKey}`
@@ -28,17 +33,44 @@ async function post(options: ProviderOptions, path: string, body: unknown): Prom
       signal: AbortSignal.timeout(options.timeoutMs),
     })
   } catch (cause) {
-    const reason =
-      (cause as Error).name === 'TimeoutError'
-        ? `timed out after ${options.timeoutMs} ms`
-        : (cause as Error).message
-    throw new Error(`cannot reach the local model at ${url}: ${reason}. Is it running?`, { cause })
+    throw new Error(
+      `cannot reach the local model at ${url}: ${reason(cause, options)}. Is it running?`,
+      { cause },
+    )
   }
   if (!response.ok) {
     const text = (await response.text()).slice(0, 500)
     throw new Error(`${url} answered ${response.status}: ${text}`)
   }
-  return response.json()
+  return response
+}
+
+const reason = (cause: unknown, options: ProviderOptions) =>
+  (cause as Error).name === 'TimeoutError'
+    ? `timed out after ${options.timeoutMs} ms`
+    : (cause as Error).message
+
+/** Yields the non-empty lines of a streamed body. */
+async function* lines(response: Response, options: ProviderOptions): AsyncGenerator<string> {
+  if (!response.body) throw new Error('the model sent an empty response')
+  const decoder = new TextDecoder()
+  let buffer = ''
+  try {
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      buffer += decoder.decode(chunk, { stream: true })
+      let newline = buffer.indexOf('\n')
+      while (newline !== -1) {
+        const line = buffer.slice(0, newline).trim()
+        buffer = buffer.slice(newline + 1)
+        if (line) yield line
+        newline = buffer.indexOf('\n')
+      }
+    }
+  } catch (cause) {
+    throw new Error(`the answer stream broke off: ${reason(cause, options)}`, { cause })
+  }
+  const rest = (buffer + decoder.decode()).trim()
+  if (rest) yield rest
 }
 
 const messages = (request: LlmRequest) => [
@@ -51,19 +83,25 @@ export function createOllamaProvider(options: ProviderOptions): LlmProvider {
   return {
     name: `ollama:${options.model}`,
     async complete(request) {
-      const body = (await post(options, '/api/chat', {
+      const response = await open(options, '/api/chat', {
         model: options.model,
         messages: messages(request),
-        stream: false,
+        stream: true,
         ...(request.schema ? { format: request.schema } : {}),
         options: {
           temperature: options.temperature,
           ...(options.contextLength ? { num_ctx: options.contextLength } : {}),
         },
-      })) as { message?: { content?: string } }
-      const content = body.message?.content
-      if (typeof content !== 'string') throw new Error('Ollama returned no message content')
-      return content
+      })
+      // NDJSON: {"message":{"content":"…"},"done":false} … {"done":true}
+      let text = ''
+      for await (const line of lines(response, options)) {
+        const part = JSON.parse(line) as { message?: { content?: string }; error?: string }
+        if (part.error) throw new Error(`Ollama: ${part.error}`)
+        text += part.message?.content ?? ''
+      }
+      if (text === '') throw new Error('Ollama returned no message content')
+      return text
     },
   }
 }
@@ -73,10 +111,11 @@ export function createOpenAICompatibleProvider(options: ProviderOptions): LlmPro
   return {
     name: `openai-compatible:${options.model}`,
     async complete(request) {
-      const body = (await post(options, '/v1/chat/completions', {
+      const response = await open(options, '/v1/chat/completions', {
         model: options.model,
         messages: messages(request),
         temperature: options.temperature,
+        stream: true,
         ...(request.schema
           ? {
               response_format: {
@@ -85,10 +124,22 @@ export function createOpenAICompatibleProvider(options: ProviderOptions): LlmPro
               },
             }
           : {}),
-      })) as { choices?: { message?: { content?: string } }[] }
-      const content = body.choices?.[0]?.message?.content
-      if (typeof content !== 'string') throw new Error('the model returned no message content')
-      return content
+      })
+      // Server-sent events: `data: {"choices":[{"delta":{"content":"…"}}]}` … `data: [DONE]`
+      let text = ''
+      for await (const line of lines(response, options)) {
+        if (!line.startsWith('data:')) continue
+        const data = line.slice(5).trim()
+        if (data === '[DONE]') break
+        const part = JSON.parse(data) as {
+          choices?: { delta?: { content?: string } }[]
+          error?: { message?: string }
+        }
+        if (part.error) throw new Error(`model error: ${part.error.message ?? 'unknown'}`)
+        text += part.choices?.[0]?.delta?.content ?? ''
+      }
+      if (text === '') throw new Error('the model returned no message content')
+      return text
     },
   }
 }
