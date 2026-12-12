@@ -163,10 +163,11 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
   }
 
   if (command === 'dashboard' && sub === 'collect') {
+    // GitHub sets unused variables to '' (GITHUB_HEAD_REF on push), so `||`, not `??`.
     const env = process.env
     const id =
-      values['run-id'] ??
-      (env.GITHUB_RUN_ID ? `${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT ?? '1'}` : 'local')
+      values['run-id'] ||
+      (env.GITHUB_RUN_ID ? `${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT || '1'}` : 'local')
     const pr = values.pr ? Number(values.pr) : undefined
     if (pr !== undefined && !(Number.isInteger(pr) && pr > 0)) {
       return usage(`--pr must be a positive number (got ${values.pr})`)
@@ -178,9 +179,9 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       mutation: values.mutation,
       run: {
         id,
-        sha: values.sha ?? env.GITHUB_SHA ?? '0000000',
-        ref: values.ref ?? env.GITHUB_HEAD_REF ?? env.GITHUB_REF_NAME ?? 'local',
-        event: values.event ?? env.GITHUB_EVENT_NAME ?? 'local',
+        sha: values.sha || env.GITHUB_SHA || '0000000',
+        ref: values.ref || env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || 'local',
+        event: values.event || env.GITHUB_EVENT_NAME || 'local',
         createdAt: new Date().toISOString(),
         ...(values['run-url'] ? { url: values['run-url'] } : {}),
         ...(pr !== undefined ? { pr } : {}),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateTime, formatPercent, runLabel, shortSha } from '../utils/format'
+import { atLeast, formatDateTime, formatPercent, goal, runLabel, shortSha } from '../utils/format'
 
 const { index, snapshot, selected, previous, trend, state, message } = useDashboard()
 
@@ -87,9 +87,9 @@ function onSelect(event: Event) {
               :current="m.failedTests"
               :previous="p?.failedTests ?? null"
               unit=""
-              :higher-is-better="false"
+              lower-is-better
               target="실패 0건"
-              :ok="m.failedTests === 0"
+              :goal="goal(m.failedTests === 0)"
             />
             <MetricCard
               label="Diff coverage"
@@ -97,7 +97,7 @@ function onSelect(event: Event) {
               :current="m.diffCoverage"
               :previous="p?.diffCoverage ?? null"
               target="목표 ≥ 80%"
-              :ok="m.diffCoverage === null ? null : m.diffCoverage >= 80"
+              :goal="atLeast(m.diffCoverage, 80)"
             />
             <MetricCard
               label="라인 커버리지"
@@ -111,7 +111,7 @@ function onSelect(event: Event) {
               :current="m.mutationScore"
               :previous="p?.mutationScore ?? null"
               target="목표 ≥ 60%"
-              :ok="m.mutationScore === null ? null : m.mutationScore >= 60"
+              :goal="atLeast(m.mutationScore, 60)"
             />
             <MetricCard
               label="AC 추적성"
@@ -119,7 +119,7 @@ function onSelect(event: Event) {
               :current="m.criteriaCoverage"
               :previous="p?.criteriaCoverage ?? null"
               target="목표 ≥ 90%"
-              :ok="m.criteriaCoverage === null ? null : m.criteriaCoverage >= 90"
+              :goal="atLeast(m.criteriaCoverage, 90)"
             />
             <MetricCard label="선택된 unit 테스트" :value="selection" />
             <MetricCard
@@ -128,12 +128,12 @@ function onSelect(event: Event) {
               :current="m.flakyTests"
               :previous="p?.flakyTests ?? null"
               unit=""
-              :higher-is-better="false"
+              lower-is-better
             />
             <MetricCard
               label="미해결 장애"
               :value="String(openIncidents)"
-              :ok="openIncidents === 0"
+              :goal="goal(openIncidents === 0)"
               target="장애 문서 기준"
             />
           </dl>

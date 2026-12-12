@@ -31,6 +31,40 @@ describe('runInfoSchema', () => {
     expect(runInfoSchema.safeParse({ ...RUN, url }).success).toBe(false)
   })
 
+  it('explains why a link was rejected', () => {
+    const result = runInfoSchema.safeParse({ ...RUN, url: 'http://x.y' })
+    expect(result.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([
+      ['url', 'must be an https URL'],
+    ])
+  })
+
+  it('accepts every documented field value', () => {
+    for (const status of ['open', 'mitigated', 'resolved'] as const) {
+      for (const severity of ['sev1', 'sev2', 'sev3', 'sev4'] as const) {
+        const incident = { id: 'I', title: 't', severity, status, occurredAt: 'd', tests: [] }
+        expect(
+          runSnapshotSchema.shape.incidents.element.safeParse(incident).success,
+        ).toBe(true)
+      }
+    }
+    for (const mode of ['all', 'selected', 'none'] as const) {
+      const impact = { changedFiles: 0, fullRun: false, unitMode: mode, e2eMode: mode, selectedSpecs: 0, totalSpecs: null, requirements: [] }
+      expect(runSnapshotSchema.shape.impact.safeParse(impact).success).toBe(true)
+    }
+    for (const priority of ['high', 'medium', 'low'] as const) {
+      const req = { id: 'R', title: 't', priority, status: 'passed', criteria: [{ id: 'AC1', text: 'x', status: 'uncovered', tests: 0 }] }
+      expect(runSnapshotSchema.shape.requirements.element.safeParse(req).success).toBe(true)
+    }
+  })
+
+  it('rejects unknown enum values', () => {
+    const incident = { id: 'I', title: 't', severity: 'sev5', status: 'open', occurredAt: 'd', tests: [] }
+    expect(runSnapshotSchema.shape.incidents.element.safeParse(incident).success).toBe(false)
+    expect(
+      runSnapshotSchema.shape.incidents.element.safeParse({ ...incident, severity: 'sev1', status: 'closed' }).success,
+    ).toBe(false)
+  })
+
   it.each(['xyz1234', 'abc', 'A'.repeat(7)])('rejects sha %j', (sha) => {
     expect(runInfoSchema.safeParse({ ...RUN, sha }).success).toBe(false)
   })

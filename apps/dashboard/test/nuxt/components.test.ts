@@ -13,7 +13,7 @@ describe('MetricCard', () => {
         current: 91,
         previous: 88.5,
         target: '목표 ≥ 80%',
-        ok: true,
+        goal: 'met',
       },
     })
     expect(card.find('dt').text()).toBe('Diff coverage')
@@ -32,8 +32,8 @@ describe('MetricCard', () => {
         current: 2,
         previous: 0,
         unit: '',
-        higherIsBetter: false,
-        ok: false,
+        lowerIsBetter: true,
+        goal: 'missed',
         target: '0건',
       },
     })

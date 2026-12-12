@@ -13,7 +13,8 @@ import {
   type TraceReport,
 } from '@aqf/core'
 import type { Incident } from '@aqf/incidents'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPlaywrightJson, fromVitestJson } from '@aqf/runner'
 import { appendRun, buildSnapshot } from '../src/commands/dashboard.ts'
 import { run } from '../src/index.ts'
 
@@ -432,6 +433,149 @@ describe('qa dashboard collect / publish', () => {
       pr: 5,
       sha: '1234567',
     })
+  })
+
+  it('collects test, mutation and incident data from real report formats', async () => {
+    const fixture = (name: string) =>
+      readFile(join(import.meta.dirname, '../../runner/test/fixtures', name), 'utf8')
+    const vitest = await fixture('vitest.json')
+    const playwright = await fixture('playwright.json')
+    await write('apps/web/reports/vitest.json', vitest)
+    await write('apps/web/reports/e2e.json', playwright)
+    await write(
+      'apps/web/reports/mutation/mutation.json',
+      JSON.stringify({
+        schemaVersion: '2',
+        thresholds: { high: 75, low: 60 },
+        files: {
+          'src/b.ts': {
+            language: 'typescript',
+            source: '',
+            mutants: [
+              { id: '1', mutatorName: 'BooleanLiteral', status: 'Killed', location: { start: { line: 1, column: 1 }, end: { line: 1, column: 2 } } },
+              { id: '2', mutatorName: 'BooleanLiteral', status: 'Survived', location: { start: { line: 2, column: 1 }, end: { line: 2, column: 2 } } },
+            ],
+          },
+        },
+      }),
+    )
+    await write(
+      'incidents/INC-2026-001.md',
+      [
+        '---', 'id: INC-2026-001', 'title: Decimal quantity', 'severity: sev2', 'status: open',
+        'occurredAt: 2026-03-02', '---', '', '## 증상', '', 'x', '', '## 재현 절차', '', 'y', '',
+        '## 기대 동작', '', '- z', '',
+      ].join('\n'),
+    )
+
+    const result = await run(
+      [
+        'dashboard', 'collect', '--run-id', '8-1', '--sha', 'abcdef1', '--ref', 'main', '--event', 'push',
+        '--vitest', 'apps/web/reports/vitest.json', '--playwright', 'apps/web/reports/e2e.json',
+        '--mutation', 'apps/web/reports/mutation/mutation.json', '--out', 'out/dash', '--pr', '4',
+      ],
+      cwd,
+    )
+    expect(result.exitCode).toBe(0)
+    const snapshot = runSnapshotSchema.parse(
+      JSON.parse(await readFile(join(cwd, 'out/dash/snapshot.json'), 'utf8')),
+    )
+    // The runner adapters (tested in packages/runner) are the oracle for the test totals.
+    const expected = [fromVitestJson(JSON.parse(vitest), { cwd }), fromPlaywrightJson(JSON.parse(playwright), { cwd })]
+    const total = expected.reduce((n, r) => n + r.results.summary.tests, 0)
+    const flaky = expected.flatMap((r) => r.results.tests).filter((t) => t.flaky).length
+    expect(result.stdout).toBe(`snapshot 8-1: ${total} tests, gate n/a\n`)
+    expect(snapshot.metrics.tests).toBe(total)
+    expect(snapshot.metrics.flakyTests).toBe(flaky)
+    expect(flaky).toBeGreaterThan(0)
+    expect(snapshot.flaky).toHaveLength(flaky)
+    expect(snapshot.metrics.mutationScore).toBe(50)
+    expect(snapshot.mutation).toEqual([{ path: 'apps/web/src/b.ts', score: 50, detected: 1, undetected: 1 }])
+    expect(snapshot.incidents.map((i) => [i.id, i.status])).toEqual([['INC-2026-001', 'open']])
+    expect(snapshot.run).toMatchObject({ id: '8-1', pr: 4, event: 'push' })
+    expect(snapshot.metrics.totalUnitTests).toBe(1)
+  })
+
+  it('skips unreadable reports and says why', async () => {
+    const result = await run(
+      ['dashboard', 'collect', '--vitest', 'nope.json', '--playwright', 'nope2.json', '--mutation', 'x/reports/mutation/mutation.json', '--gate', 'reports/gate/gate.json'],
+      cwd,
+    )
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.trimEnd().split('\n')
+    expect(lines[0]).toMatch(/^snapshot \S+: 0 tests, gate failed$/)
+    expect(lines.slice(1).map((l) => l.split(':')[0])).toEqual([
+      'skipped nope.json',
+      'skipped nope2.json',
+      'skipped x/reports/mutation/mutation.json',
+    ])
+    expect(lines[1]).toMatch(/^skipped nope\.json: ENOENT[^\n]*$/)
+  })
+
+  it('reports a passing gate', async () => {
+    await write('passed.json', JSON.stringify({ ...GATE, passed: true }))
+    const result = await run(['dashboard', 'collect', '--gate', 'passed.json', '--run-id', '1-1'], cwd)
+    expect(result.stdout).toBe('snapshot 1-1: 0 tests, gate passed\n')
+  })
+
+  describe('run identity from GitHub Actions variables', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+    const collected = async () => {
+      await run(['dashboard', 'collect'], cwd)
+      return runSnapshotSchema.parse(
+        JSON.parse(await readFile(join(cwd, 'reports/dashboard/snapshot.json'), 'utf8')),
+      ).run
+    }
+
+    it('uses run id, attempt, sha and branch; an empty GITHUB_HEAD_REF (push) falls back', async () => {
+      vi.stubEnv('GITHUB_RUN_ID', '55')
+      vi.stubEnv('GITHUB_RUN_ATTEMPT', '2')
+      vi.stubEnv('GITHUB_SHA', 'abcdef1234')
+      vi.stubEnv('GITHUB_HEAD_REF', '')
+      vi.stubEnv('GITHUB_REF_NAME', 'main')
+      vi.stubEnv('GITHUB_EVENT_NAME', 'push')
+      expect(await collected()).toMatchObject({ id: '55-2', sha: 'abcdef1234', ref: 'main', event: 'push' })
+    })
+
+    it('prefers the PR head branch and defaults the attempt to 1', async () => {
+      vi.stubEnv('GITHUB_RUN_ID', '56')
+      vi.stubEnv('GITHUB_RUN_ATTEMPT', '')
+      vi.stubEnv('GITHUB_HEAD_REF', 'feature/x')
+      vi.stubEnv('GITHUB_REF_NAME', '12/merge')
+      expect(await collected()).toMatchObject({ id: '56-1', ref: 'feature/x' })
+    })
+
+    it('falls back to local values outside CI', async () => {
+      for (const name of ['GITHUB_RUN_ID', 'GITHUB_SHA', 'GITHUB_HEAD_REF', 'GITHUB_REF_NAME', 'GITHUB_EVENT_NAME']) {
+        vi.stubEnv(name, '')
+      }
+      const info = await collected()
+      expect(info).toMatchObject({ id: 'local', sha: '0000000', ref: 'local', event: 'local' })
+      expect(info).not.toHaveProperty('url')
+      expect(info).not.toHaveProperty('pr')
+    })
+  })
+
+  it('reports how many runs were pruned', async () => {
+    const publish = async (id: string, createdAt: string) => {
+      await write(`${id}.json`, JSON.stringify(buildSnapshot({ run: { ...RUN, id, createdAt }, runs: [], mutation: [], incidents: [] })))
+      return run(['dashboard', 'publish', '--snapshot', `${id}.json`, '--data', 'qa-data', '--keep', '1', '--pr', 'x'], cwd)
+    }
+    expect((await publish('1-1', '2026-12-01T00:00:00Z')).stdout).toBe('published 1-1 (1 runs kept)\n')
+    expect((await publish('2-1', '2026-12-02T00:00:00Z')).stdout).toBe('published 2-1 (1 runs kept, 1 removed)\n')
+    expect(await readdir(join(cwd, 'qa-data/runs'))).toEqual(['2-1.json'])
+    const index = dashboardIndexSchema.parse(JSON.parse(await readFile(join(cwd, 'qa-data/index.json'), 'utf8')))
+    // An invalid --pr is ignored instead of overriding the snapshot.
+    expect(index.runs[0]).not.toHaveProperty('pr')
+  })
+
+  it('starts a new history when index.json is corrupt', async () => {
+    await write('qa-data/index.json', '{"broken"')
+    await write('s.json', JSON.stringify(buildSnapshot({ run: RUN, runs: [], mutation: [], incidents: [] })))
+    const result = await run(['dashboard', 'publish', '--snapshot', 's.json', '--data', 'qa-data'], cwd)
+    expect(result.stdout).toBe(`published ${RUN.id} (1 runs kept)\n`)
   })
 
   it('refuses an invalid snapshot without writing anything', async () => {

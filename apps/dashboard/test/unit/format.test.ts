@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  atLeast,
   compareMetric,
   formatDateTime,
   formatPercent,
+  goal,
   runLabel,
   shortSha,
 } from '../../app/utils/format'
@@ -71,5 +73,19 @@ describe('labels', () => {
     expect(runLabel({ ref: 'feature/x', pr: 12, event: 'pull_request' })).toBe('PR #12')
     expect(runLabel({ ref: 'main', event: 'schedule' })).toBe('main (nightly)')
     expect(runLabel({ ref: 'main', event: 'push' })).toBe('main')
+  })
+})
+
+describe('goal / atLeast', () => {
+  it('turns a judgement into a card goal', () => {
+    expect(goal(true)).toBe('met')
+    expect(goal(false)).toBe('missed')
+    expect(goal(null)).toBeUndefined()
+  })
+
+  it('compares against a minimum, inclusive, with nothing to judge for missing values', () => {
+    expect(atLeast(80, 80)).toBe('met')
+    expect(atLeast(79.9, 80)).toBe('missed')
+    expect(atLeast(null, 80)).toBeUndefined()
   })
 })

@@ -1,33 +1,33 @@
 <script setup lang="ts">
-import { compareMetric } from '../utils/format'
+import { compareMetric, type Goal } from '../utils/format'
 
-const props = withDefaults(
-  defineProps<{
-    label: string
-    value: string
-    current?: number | null
-    previous?: number | null
-    unit?: '%p' | ''
-    higherIsBetter?: boolean
-    /** Target shown under the value, e.g. "목표 ≥ 80%". */
-    target?: string
-    /** Whether the value meets its target; null when there is none. */
-    ok?: boolean | null
-  }>(),
-  { current: null, previous: null, unit: '%p', higherIsBetter: true, target: '', ok: null },
-)
+// No withDefaults: Stryker cannot instrument the hoisted defaults object (ADR-018).
+const props = defineProps<{
+  label: string
+  value: string
+  current?: number | null
+  previous?: number | null
+  unit?: '%p' | ''
+  /** For counts like failed tests. Vue casts an absent boolean prop to false, so absent = higher is better. */
+  lowerIsBetter?: boolean
+  /** Target shown under the value, e.g. "목표 ≥ 80%". */
+  target?: string
+  /** Whether the value meets its target (a string: an absent boolean prop would become false). */
+  goal?: Goal
+}>()
+const meets = computed(() => (props.goal === undefined ? null : props.goal === 'met'))
 
 const delta = computed(() =>
   compareMetric(props.current, props.previous, {
-    unit: props.unit,
-    higherIsBetter: props.higherIsBetter,
+    unit: props.unit ?? '%p',
+    higherIsBetter: !props.lowerIsBetter,
   }),
 )
 const arrow = { up: '▲', down: '▼', flat: '' } as const
 </script>
 
 <template>
-  <div class="card metric" :data-ok="ok === null ? undefined : String(ok)">
+  <div class="card metric" :data-ok="meets === null ? undefined : String(meets)">
     <dt>{{ label }}</dt>
     <dd class="value">{{ value }}</dd>
     <dd
@@ -40,7 +40,7 @@ const arrow = { up: '▲', down: '▼', flat: '' } as const
       {{ delta.text }}
     </dd>
     <dd v-if="target" class="target">
-      {{ target }}<span v-if="ok !== null"> · {{ ok ? '충족' : '미달' }}</span>
+      {{ target }}<span v-if="meets !== null"> · {{ meets ? '충족' : '미달' }}</span>
     </dd>
   </div>
 </template>

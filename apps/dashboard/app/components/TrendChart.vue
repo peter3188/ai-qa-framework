@@ -2,15 +2,14 @@
 import { chartPoints, linePath, thresholdY, type ChartBox } from '../utils/chart'
 import { formatDateTime, formatPercent } from '../utils/format'
 
-const props = withDefaults(
-  defineProps<{
-    title: string
-    labels: string[]
-    values: (number | null)[]
-    threshold?: number | null
-  }>(),
-  { threshold: null },
-)
+// No withDefaults: Stryker cannot instrument the hoisted defaults object (ADR-018).
+const props = defineProps<{
+  title: string
+  labels: string[]
+  values: (number | null)[]
+  threshold?: number | null
+}>()
+const limit = computed(() => props.threshold ?? null)
 
 const box: ChartBox = { width: 320, height: 120, min: 0, max: 100, padding: 8 }
 const path = computed(() => linePath(props.values, box))
@@ -34,12 +33,12 @@ const summary = computed(
       preserveAspectRatio="none"
     >
       <line
-        v-if="threshold !== null"
+        v-if="limit !== null"
         class="threshold"
         :x1="box.padding"
         :x2="box.width - box.padding"
-        :y1="thresholdY(threshold, box)"
-        :y2="thresholdY(threshold, box)"
+        :y1="thresholdY(limit, box)"
+        :y2="thresholdY(limit, box)"
       />
       <path class="line" :d="path" />
       <circle v-for="p in points" :key="p.index" class="dot" :cx="p.x" :cy="p.y" r="2.5" />

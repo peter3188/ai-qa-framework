@@ -49,6 +49,19 @@ export function formatDateTime(iso: string): string {
   return `${parts.month}.${parts.day} ${parts.hour}:${parts.minute}`
 }
 
+export type Goal = 'met' | 'missed'
+
+/** Target state for a metric card; undefined when there is nothing to judge. */
+export function goal(ok: boolean | null): Goal | undefined {
+  if (ok === null) return undefined
+  return ok ? 'met' : 'missed'
+}
+
+/** `value ≥ min`, or nothing to judge when the value is missing. */
+export function atLeast(value: number | null, min: number): Goal | undefined {
+  return goal(value === null ? null : value >= min)
+}
+
 export const shortSha = (sha: string) => sha.slice(0, 7)
 
 /** "main", "PR #12" … for a run. */
