@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import {
   dashboardIndexSchema,
@@ -17,6 +18,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromPlaywrightJson, fromVitestJson } from '@aqf/runner'
 import { appendRun, buildSnapshot } from '../src/commands/dashboard.ts'
 import { run } from '../src/index.ts'
+
+// Through the installed package, not a relative path: Stryker runs tests from a sandbox copy.
+const RUNNER_DIR = dirname(dirname(createRequire(import.meta.url).resolve('@aqf/runner')))
 
 const RUN: RunInfo = {
   id: '100-1',
@@ -437,7 +441,7 @@ describe('qa dashboard collect / publish', () => {
 
   it('collects test, mutation and incident data from real report formats', async () => {
     const fixture = (name: string) =>
-      readFile(join(import.meta.dirname, '../../runner/test/fixtures', name), 'utf8')
+      readFile(join(RUNNER_DIR, 'test/fixtures', name), 'utf8')
     const vitest = await fixture('vitest.json')
     const playwright = await fixture('playwright.json')
     await write('apps/web/reports/vitest.json', vitest)
