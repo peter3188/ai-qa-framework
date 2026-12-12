@@ -3,6 +3,7 @@ import { listItems, parseIncident, readSections, section, SECTIONS } from '../sr
 import { incidentDoc } from './fixtures.ts'
 
 const FILE = 'incidents/INC-2026-001.md'
+const BOM = String.fromCharCode(0xfeff)
 
 describe('parseIncident', () => {
   it('parses a complete resolved incident', () => {
@@ -21,7 +22,7 @@ describe('parseIncident', () => {
   })
 
   it('accepts English section names and a UTF-8 BOM', () => {
-    const doc = `﻿${incidentDoc({}, { 증상: '', Symptom: 'Broken total' })}`
+    const doc = `${BOM}${incidentDoc({}, { 증상: '', Symptom: 'Broken total' })}`
     expect(parseIncident(doc, FILE).issues).toEqual([])
   })
 
