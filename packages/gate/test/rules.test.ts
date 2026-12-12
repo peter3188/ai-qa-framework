@@ -103,6 +103,7 @@ describe('evaluateGate — a good change', () => {
     expect(report.metrics).toEqual({
       diffCoverage: 100,
       lineCoverage: 66.7,
+      mutationScore: null,
       tests: 1,
       failedTests: 0,
       flakyTests: 0,
@@ -122,6 +123,10 @@ describe('G0–G2: jobs and test results', () => {
   it('G1 fails when the static job failed and blocks the gate', () => {
     const ctx = context({ jobs: { static: 'failure' } })
     expect(rule(ctx, 'G1')).toMatchObject({ status: 'failed', summary: 'static 잡: failure' })
+    expect(rule(ctx, 'G10')).toMatchObject({
+      status: 'skipped',
+      summary: 'static 잡이 성공하지 않아 판정 불가 (G1 참고)',
+    })
     expect(evaluateGate(ctx).passed).toBe(false)
   })
 
@@ -372,6 +377,84 @@ describe('G6–G10', () => {
     })
     expect(rule(ctx, 'G9')).toMatchObject({ status: 'failed', level: 'warn' })
     expect(evaluateGate(ctx).passed).toBe(true)
+  })
+})
+
+describe('G7: mutation score of the changed code', () => {
+  const mutants = (statuses: [number, string][]) => ({
+    tool: 'stryker',
+    files: [
+      {
+        path: SRC,
+        mutants: statuses.map(([line, status]) => ({
+          line,
+          status: status as 'Killed',
+          mutator: 'ConditionalExpression',
+          replacement: 'true',
+        })),
+      },
+    ],
+  })
+
+  it('counts only mutants on added lines and blocks below the break threshold', () => {
+    // Added lines 1-2 (default diff); lines 3+ are unchanged code.
+    const mutation = [
+      mutants([
+        [1, 'Killed'],
+        [2, 'Survived'],
+        [2, 'NoCoverage'],
+        [3, 'Survived'],
+        [3, 'Survived'],
+      ]),
+    ]
+    const ctx = context({ mutation })
+    expect(rule(ctx, 'G7')).toMatchObject({
+      level: 'error',
+      status: 'failed',
+      summary: '33.3% (1/3 탐지) · 목표 75% 미만',
+      details: [
+        `${SRC}:2 ConditionalExpression → \`true\` (살아남음)`,
+        `${SRC}:2 ConditionalExpression → \`true\` (테스트가 실행하지 않음)`,
+      ],
+    })
+    expect(evaluateGate(ctx).passed).toBe(false)
+    expect(evaluateGate(ctx).metrics.mutationScore).toBe(33.3)
+  })
+
+  it('passes at the break threshold and ignores errors, timeouts count as detected', () => {
+    const diff = parseUnifiedDiff(added(SRC, { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' }))
+    const mutation = [
+      mutants([
+        [1, 'Killed'],
+        [2, 'Timeout'],
+        [3, 'Killed'],
+        [4, 'Survived'],
+        [5, 'Survived'],
+        [5, 'CompileError'],
+        [5, 'Ignored'],
+      ]),
+    ]
+    expect(rule(context({ diff, mutation }), 'G7')).toMatchObject({
+      status: 'passed',
+      summary: '60% (3/5 탐지) · 목표 75% 미만',
+    })
+  })
+
+  it('counts every mutant without a diff (push to main) and lists at most 5 survivors', () => {
+    const mutation = [
+      mutants(Array.from({ length: 7 }, (_, i) => [i + 10, 'Survived'] as [number, string])),
+    ]
+    const g7 = rule(context({ diff: undefined, mutation }), 'G7')
+    expect(g7.summary).toBe('0% (0/7 탐지) · 목표 75% 미만')
+    expect(g7.details).toHaveLength(6)
+    expect(g7.details[5]).toBe('… 살아남은 mutant 2개 더')
+  })
+
+  it('passes when no mutant sits on a changed line, and is skipped without reports', () => {
+    expect(rule(context({ mutation: [mutants([[9, 'Survived']])] }), 'G7').summary).toBe(
+      '변경된 줄에 mutant 없음',
+    )
+    expect(rule(context(), 'G7').status).toBe('skipped')
   })
 })
 

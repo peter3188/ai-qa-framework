@@ -15,9 +15,10 @@ Usage:
   qa impact verify --impact <impact.json> --vitest <report.json>... --playwright <report.json>...
            [--out reports/impact] [--summary <file>] [--strict]
   qa run unit|e2e --impact <impact.json> [--mode shadow|enforce]
+  qa run mutation --impact <impact.json> [--scope changed|all]
   qa gate --vitest <report.json>... --playwright <report.json>... --lcov <lcov.info>...
           [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
-          [--out reports/gate] [--summary <file>] [--run-url <url>]
+          [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
 
 Commands:
   req lint       Validate requirement files (frontmatter, acceptance criteria, ids)
@@ -49,6 +50,8 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       trace: { type: 'string' },
       jobs: { type: 'string' },
       'run-url': { type: 'string' },
+      mutation: { type: 'string', multiple: true, default: [] },
+      scope: { type: 'string', default: 'changed' },
       mode: { type: 'string', default: 'shadow' },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -98,6 +101,19 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     })
   }
 
+  if (command === 'run' && sub === 'mutation') {
+    if (values.scope !== 'changed' && values.scope !== 'all') {
+      return usage(`--scope must be changed or all (got ${values.scope})`)
+    }
+    return runTests({
+      cwd,
+      kind: 'mutation',
+      impact: values.impact ?? 'reports/impact/impact.json',
+      mode: 'enforce',
+      scope: values.scope,
+    })
+  }
+
   if (command === 'run' && (sub === 'unit' || sub === 'e2e')) {
     if (values.mode !== 'shadow' && values.mode !== 'enforce') {
       return usage(`--mode must be shadow or enforce (got ${values.mode})`)
@@ -116,6 +132,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       vitest: values.vitest,
       playwright: values.playwright,
       lcov: values.lcov,
+      mutation: values.mutation,
       head: values.head,
       out: values.out ?? 'reports/gate',
       ...(values.trace ? { trace: values.trace } : {}),

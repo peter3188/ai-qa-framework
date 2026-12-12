@@ -31,6 +31,7 @@ export function renderGateMarkdown(report: GateReport, options: RenderOptions = 
     '',
     `Diff coverage **${metrics.diffCoverage ?? '-'}${metrics.diffCoverage === null ? '' : '%'}**` +
       ` · 전체 라인 ${metrics.lineCoverage ?? '-'}${metrics.lineCoverage === null ? '' : '%'}` +
+      ` · Mutation ${metrics.mutationScore ?? '-'}${metrics.mutationScore === null ? '' : '%'}` +
       ` · 테스트 ${metrics.tests} (실패 ${metrics.failedTests}, flaky ${metrics.flakyTests})`,
     '',
     '| | 규칙 | 수준 | 결과 |',

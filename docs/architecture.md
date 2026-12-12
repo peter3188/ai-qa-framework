@@ -196,6 +196,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ADR-012 | 패키지 경계 검사는 ESLint `no-restricted-imports`로 시작 | 규칙이 "core는 다른 패키지 import 금지, 기능 패키지는 core만" 정도로 단순 → 새 의존성 불필요 | dependency-cruiser: Phase 3 영향 분석 그래프에 쓰게 되면 규칙도 이관 |
 | ADR-013 | 의존 그래프는 자체 경량 스캐너(정규식 + 문자열 인식 주석 제거) | Nuxt 자동 import/컴포넌트는 `.nuxt/*.d.ts`를 읽어야 해 어느 도구든 보강이 필요. 같은 그래프로 E2E·REQ 매핑까지 설명 가능하고 의존성 0. 누락은 안전장치 + shadow 측정으로 보완 | dependency-cruiser: .vue는 되지만 자동 import 미지원. `vitest related`: 모듈 그래프는 정확하지만 E2E·REQ 선택과 리포트를 못 만듦 |
 | ADR-014 | 선택 실행은 shadow → enforce 순서로 도입 | 누락은 곧 회귀 놓침. 먼저 전체 실행과 비교해 누락 0을 확인한 뒤 전환 | 바로 enforce: 그래프 버그가 PR을 통과시킬 위험 |
+| ADR-015 | G7 Mutation은 **PR의 추가된 줄에 놓인 mutant**로 점수 계산 | PR은 바뀐 파일만 Stryker로 돌리고(`--mutate`), 그중 이 PR이 추가·수정한 줄의 mutant만 센다 → 기존 코드의 약점이 새 PR을 막지 않으면서 새 코드는 엄격히 본다. main push는 전체 실행으로 추세 기록 | 파일 단위 점수: 한 줄 고쳐도 파일 전체 부채를 떠안음. 매 PR 전체 실행: 약 7분 |
 | ADR-010 | 의존성 업데이트 = Renovate(무료 GitHub App) | 그룹 업데이트, 버전 고정 정책 지원 | Dependabot: 가능하나 그룹·스케줄 제어가 약함(동등 대안) |
 
 ## 5. 비기능 요구사항
@@ -225,7 +226,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | @vitest/coverage-v8 | vitest와 동일 버전 | vitest와 함께 올려야 함 | 확인 |
 | @vue/test-utils, happy-dom | 최신 안정판 | @nuxt/test-utils peer 범위 내 | Phase 1 재확인 |
 | @playwright/test | `~1.65` | 1.65.2(2026-12-01)가 최신, 1.62부터 Node 20+ 요구. LTS 없음 → 월 1회 업데이트 | 확인 |
-| @stryker-mutator/core, vitest-runner | `~10.0` | 10.0.0이 2026-08-14 출시, Vitest 4는 9.4부터 지원. **Vitest Browser Mode 미지원** → 컴포넌트 테스트는 happy-dom 환경으로 | 확인 |
+| @stryker-mutator/core, vitest-runner | `~10.1.1` | 10.1.1(Node ≥22, vitest ≥2 peer). Phase 5에서 7개 워크스페이스 모두 동작 확인 — Nuxt 테스트 환경·`.vue` 포함. **Vitest Browser Mode 미지원** → 컴포넌트 테스트는 happy-dom 환경으로 | 확인 |
 | anthropics/claude-code-action | `@v1` (SHA pin) | GA v1, `prompt`/`claude_args` 입력 | 확인 |
 
 ### 6.2 보조 라이브러리 (모두 OSS)

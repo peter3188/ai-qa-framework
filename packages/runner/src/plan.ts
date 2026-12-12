@@ -57,3 +57,40 @@ export function planRun(report: ImpactReport, kind: 'unit' | 'e2e', mode: RunMod
     ]
   })
 }
+
+export interface MutationPlanOptions {
+  /** `changed`: only files changed in the PR (fast). `all`: every file Stryker mutates. */
+  scope: 'changed' | 'all'
+  /** Workspace → Stryker `mutate` globs (relative to the workspace). Workspaces without one are skipped. */
+  mutate: ReadonlyMap<string, readonly string[]>
+  /** `path.matchesGlob`, injected to keep this module pure. */
+  matches: (path: string, glob: string) => boolean
+}
+
+/** Stryker runs per workspace; in `changed` scope only for changed files that Stryker would mutate. */
+export function planMutation(report: ImpactReport, options: MutationPlanOptions): Step[] {
+  const changed = report.changedFiles.filter((f) => f.status !== 'deleted').map((f) => f.path)
+  return [...options.mutate.entries()].flatMap(([dir, globs]): Step[] => {
+    if (options.scope === 'all') {
+      return [
+        { command: 'npx', args: ['stryker', 'run'], cwd: dir, label: `mutation: ${dir} (all)` },
+      ]
+    }
+    const include = globs.filter((g) => !g.startsWith('!'))
+    const exclude = globs.filter((g) => g.startsWith('!')).map((g) => g.slice(1))
+    const files = changed
+      .filter((path) => path.startsWith(`${dir}/`))
+      .map((path) => path.slice(dir.length + 1))
+      .filter((file) => include.some((g) => options.matches(file, g)))
+      .filter((file) => !exclude.some((g) => options.matches(file, g)))
+    if (files.length === 0) return []
+    return [
+      {
+        command: 'npx',
+        args: ['stryker', 'run', '--mutate', files.join(',')],
+        cwd: dir,
+        label: `mutation: ${dir} (${files.length} changed file(s))`,
+      },
+    ]
+  })
+}

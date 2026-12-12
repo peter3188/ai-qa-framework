@@ -1,6 +1,9 @@
 import { matchesGlob } from 'node:path'
 import {
+  mutationScore as scoreOf,
   traceRefsOf,
+  type Mutant,
+  type MutationRun,
   type GateRuleResult,
   type ImpactConfig,
   type ImpactReport,
@@ -27,6 +30,8 @@ export interface GateContext {
   diff?: readonly FileDiff[]
   trace?: TraceReport
   impact?: ImpactReport
+  /** Normalized Stryker results. Undefined when mutation testing did not run. */
+  mutation?: readonly MutationRun[]
   /** Line coverage (0–100) of the base branch, when known. */
   baselineLineCoverage?: number
 }
@@ -318,15 +323,52 @@ export const overallCoverage: Rule = ({ coverage, baselineLineCoverage, threshol
     : result('G6', title, 'warn', 'passed', summary)
 }
 
-/** G7: mutation score — added in Phase 5. */
-export const mutationScore: Rule = ({ thresholds }) =>
-  result(
-    'G7',
-    `Mutation score ≥ ${thresholds.mutationScoreBreak}%`,
-    'warn',
-    'skipped',
-    'Phase 5에서 활성화',
+/**
+ * Mutants this change is responsible for: those on added lines of changed files.
+ * Without a diff (push to main), every mutant counts.
+ */
+export function changedMutants(
+  runs: readonly MutationRun[],
+  diff: readonly FileDiff[] | undefined,
+): (Mutant & { path: string })[] {
+  const added = diff && new Map(diff.map((f) => [f.path, new Set(f.added.map((l) => l.line))]))
+  return runs.flatMap((run) =>
+    run.files.flatMap((file) =>
+      file.mutants
+        .filter((m) => !added || added.get(file.path)?.has(m.line))
+        .map((m) => ({ ...m, path: file.path })),
+    ),
   )
+}
+
+/** G7: mutation score of the changed code (Phase 5: blocking). */
+export const mutationScore: Rule = ({ mutation, diff, thresholds }) => {
+  const title = `Mutation score ≥ ${thresholds.mutationScoreBreak}%`
+  if (!mutation || mutation.length === 0) {
+    return result('G7', title, 'error', 'skipped', 'mutation 리포트 없음 (변경된 소스 없음)')
+  }
+  const mutants = changedMutants(mutation, diff)
+  const { detected, undetected, score } = scoreOf(mutants)
+  if (score === null) return result('G7', title, 'error', 'passed', '변경된 줄에 mutant 없음')
+  const survivors = mutants
+    .filter((m) => m.status === 'Survived' || m.status === 'NoCoverage')
+    .sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
+  const shown = survivors
+    .slice(0, 5)
+    .map(
+      (m) =>
+        `${m.path}:${m.line} ${m.mutator}${m.replacement ? ` → \`${m.replacement.replace(/`/g, "'").slice(0, 60)}\`` : ''}` +
+        (m.status === 'NoCoverage' ? ' (테스트가 실행하지 않음)' : ' (살아남음)'),
+    )
+  const details =
+    survivors.length > 5 ? [...shown, `… 살아남은 mutant ${survivors.length - 5}개 더`] : shown
+  const target =
+    score >= thresholds.mutationScoreTarget ? '' : ` · 목표 ${thresholds.mutationScoreTarget}% 미만`
+  const summary = `${score}% (${detected}/${detected + undetected} 탐지)${target}`
+  return score >= thresholds.mutationScoreBreak
+    ? result('G7', title, 'error', 'passed', summary, details)
+    : result('G7', title, 'error', 'failed', summary, details)
+}
 
 /** G8: high-priority acceptance criteria of the affected requirements are covered. */
 export const highPriorityCriteria: Rule = ({ trace, impact }) => {
@@ -368,13 +410,17 @@ export const flakyTests: Rule = ({ runs }) => {
 
 /** G10: package boundaries — enforced by ESLint inside the static job (G1). */
 export const architecture: Rule = ({ jobs }) =>
-  result(
-    'G10',
-    '아키텍처 규칙',
-    'error',
-    jobs.static === undefined ? 'skipped' : jobs.static === 'success' ? 'passed' : 'failed',
-    'ESLint 패키지 경계 규칙 (static 잡에서 검사, ADR-012)',
-  )
+  jobs.static === 'success'
+    ? result('G10', '아키텍처 규칙', 'error', 'passed', 'ESLint 패키지 경계 규칙 통과 (ADR-012)')
+    : // The static job runs lint, format and typecheck together, so a failure there does not
+      // tell whether the boundaries broke. G1 already blocks; do not report a guess here.
+      result(
+        'G10',
+        '아키텍처 규칙',
+        'error',
+        'skipped',
+        'static 잡이 성공하지 않아 판정 불가 (G1 참고)',
+      )
 
 export const RULES: readonly Rule[] = [
   pipelineJobs,

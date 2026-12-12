@@ -4,6 +4,7 @@ import {
   impactReportSchema,
   traceReportSchema,
   type GitClient,
+  type MutationRun,
   type TestRunResult,
 } from '@aqf/core'
 import {
@@ -16,7 +17,12 @@ import {
   type FileDiff,
 } from '@aqf/gate'
 import { createGitClient } from '@aqf/impact'
-import { fromPlaywrightJson, fromVitestJson } from '@aqf/runner'
+import {
+  fromPlaywrightJson,
+  fromStrykerJson,
+  fromVitestJson,
+  strykerWorkspaceOf,
+} from '@aqf/runner'
 import { loadQaConfig } from '../config.ts'
 import type { CommandResult } from './req-lint.ts'
 
@@ -25,6 +31,8 @@ export interface GateOptions {
   vitest: string[]
   playwright: string[]
   lcov: string[]
+  /** Stryker JSON reports (`<workspace>/reports/mutation/mutation.json`). */
+  mutation?: string[]
   trace?: string
   impact?: string
   /** `toJSON(needs)` from GitHub Actions, or a plain `{ job: result }` object. */
@@ -74,6 +82,11 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
           ),
         )
 
+  const mutation: MutationRun[] = []
+  for (const path of options.mutation ?? []) {
+    mutation.push(fromStrykerJson(await json(path), { workspaceDir: strykerWorkspaceOf(path) }))
+  }
+
   let diff: FileDiff[] | undefined
   const notes: string[] = []
   if (options.base && !NO_BASE.test(options.base)) {
@@ -110,6 +123,7 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
       runs,
       ...(coverage ? { coverage, coverageWorkspaces: options.lcov.map(workspaceOf) } : {}),
       ...(diff ? { diff } : {}),
+      ...(mutation.length > 0 ? { mutation } : {}),
       ...(trace ? { trace } : {}),
       ...(impact ? { impact } : {}),
     },

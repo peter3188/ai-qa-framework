@@ -138,6 +138,36 @@ jobs:
             apps/sample-app/test-results/
           retention-days: 14
 
+  mutation:
+    name: mutation (stryker)
+    needs: impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      # PRs mutate only the changed files (fast); pushes to main mutate everything.
+      - name: qa run mutation
+        run: npm run qa -- run mutation --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-reports
+          path: |
+            packages/*/reports/mutation/
+            apps/*/reports/mutation/
+          retention-days: 14
+
   trace:
     name: trace (requirements)
     # Still report traceability when tests fail; skip only if a test job never ran.
@@ -191,7 +221,7 @@ jobs:
   quality-gate:
     name: quality-gate
     if: always()
-    needs: [static, impact, unit, e2e, trace]
+    needs: [static, impact, unit, e2e, mutation, trace]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -222,6 +252,11 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
+          name: mutation-reports
+          path: .
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
           name: trace
           path: reports/trace
       - uses: actions/download-artifact@v4
@@ -239,6 +274,7 @@ jobs:
           args=()
           while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
           while IFS= read -r f; do args+=(--lcov "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/coverage/lcov.info' -print | sort)
+          while IFS= read -r f; do args+=(--mutation "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/mutation/mutation.json' -print | sort)
           [ -f apps/sample-app/reports/e2e.json ] && args+=(--playwright apps/sample-app/reports/e2e.json)
           [ -f reports/trace/trace.json ] && args+=(--trace reports/trace/trace.json)
           [ -f reports/impact/impact.json ] && args+=(--impact reports/impact/impact.json)
