@@ -88,7 +88,8 @@ npm run test:unit            # vitest run
 npm run test:e2e             # playwright test
 npm run req:lint             # 요구사항 문서 형식 검사
 npm run qa -- trace --vitest <report> --playwright <report>   # 추적성 매트릭스
-npm run test:mutation        # (Phase 5) stryker run --incremental
+npm run test:mutation        # 모든 워크스페이스 Stryker 전체 실행 (느림)
+npm run qa -- run mutation --scope changed   # PR에서 바뀐 파일만 mutation
 npm run qa -- impact --base origin/main   # 변경 영향 분석 → reports/impact/impact.json
 npm run qa -- impact verify --vitest <report> --playwright <report>   # 선택 누락 검증
 npm run qa -- run unit --mode enforce     # 영향 받은 테스트만 실행

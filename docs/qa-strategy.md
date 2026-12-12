@@ -59,7 +59,7 @@
 | G4 | `.only` / 사유 없는 `.skip` | 0 | error | 실수 방지 |
 | G5 | Diff coverage(변경 라인) | ≥ 80% | error | 전체 커버리지보다 신규 코드에 집중 |
 | G6 | 전체 라인 커버리지 | 기준선 대비 −1%p 이상 하락 금지 | warn → Phase 5 이후 error | 점진 개선 |
-| G7 | 변경 파일 Mutation Score | ≥ 60% (break), 목표 75% | Phase 5부터 error | 테스트 효과성 |
+| G7 | 변경된 줄의 Mutation Score | ≥ 60% (break), 목표 75% | error (Phase 5) | 테스트 효과성 (ADR-015) |
 | G8 | 영향 REQ 의 high-priority AC 커버 | 100% | warn → Phase 6 이후 error | 추적성 |
 | G9 | 새 Flaky 테스트 | 0 | warn | Phase 9에서 error |
 | G10 | 아키텍처 규칙(ESLint `no-restricted-imports`, ADR-012) | 위반 0 | error | 패키지 경계 |
@@ -70,6 +70,7 @@
   - G4: PR에서 **추가된 줄**만 검사. `.only`는 항상 위반, `skip`/`skipIf`/`fixme`/`xit`는 같은 줄이나 바로 윗줄에 `#123` 또는 URL이 있어야 허용
   - G5: `git diff -U0`의 추가 줄 중 lcov가 계측하는 줄만 분모. 측정 대상이 없으면(테스트·설정·문서만 변경) 통과
   - G6: 기준선(main의 전체 커버리지)이 필요해 Phase 8(`qa-data`) 전까지는 값만 기록
+  - G7: PR에서 바뀐 소스 파일만 Stryker 실행 → PR이 추가한 줄의 mutant만 점수에 포함. 점수 = (Killed + Timeout) / (Killed + Timeout + Survived + NoCoverage). 컴파일/런타임 오류·Ignored 제외. 살아남은 mutant 상위 5개를 코멘트에 표시
 - Diff coverage를 기본으로 한 이유: 레거시가 있는 저장소에도 즉시 도입할 수 있고, "새 코드부터 좋게"가 현실적이다.
 - Mutation 임계값 60%는 Stryker 기본 `break` 관행에 맞춘 출발점이며, 데이터가 쌓이면 상향한다.
 

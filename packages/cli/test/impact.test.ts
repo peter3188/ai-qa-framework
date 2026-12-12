@@ -164,6 +164,36 @@ describe('qa run', () => {
     expect(result.stdout).toContain('nothing selected by the impact analysis')
   })
 
+  it('mutates the changed files of workspaces that have a Stryker config', async () => {
+    await writeFile(
+      join(cwd, 'packages/lib/stryker.config.json'),
+      JSON.stringify({ mutate: ['src/**/*.ts', '!src/index.ts'] }),
+    )
+    const { calls, runner } = recorder()
+    const result = await runTests({
+      cwd,
+      kind: 'mutation',
+      impact: 'reports/impact/impact.json',
+      mode: 'enforce',
+      scope: 'changed',
+      runner,
+    })
+
+    expect(calls).toEqual(['/packages/lib: npx stryker run --mutate src/math.ts'])
+    expect(result.stdout).toContain('mutation: changed scope, 1 step(s)')
+  })
+
+  it('skips mutation for workspaces without a Stryker config', async () => {
+    const { calls, runner } = recorder()
+    await runTests({ cwd, kind: 'mutation', impact: 'reports/impact/impact.json', mode: 'enforce', runner })
+    expect(calls).toEqual([])
+  })
+
+  it('rejects an unknown mutation scope', async () => {
+    const result = await run(['run', 'mutation', '--scope', 'some'], cwd)
+    expect(result.stdout).toContain('--scope must be changed or all (got some)')
+  })
+
   it('rejects an unknown mode', async () => {
     const result = await run(['run', 'unit', '--mode', 'fast'], cwd)
     expect(result.exitCode).toBe(1)

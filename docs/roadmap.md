@@ -82,6 +82,9 @@ DoD: 의도적으로 나쁜 PR(테스트 없는 변경, `.only`, 실패 테스�
 
 DoD: PR 경로 mutation 단계 ≤ 5분(sample-app 기준), 전체 결과는 대시보드용 JSON으로 저장.
 
+결과(2026-12-12): StrykerJS 10.1.1, 워크스페이스별 `stryker.config.json`, `qa run mutation --scope changed|all`, Stryker JSON 어댑터, G7(error) 활성화.
+첫 전체 실행 점수(기준선): sample-app 95.4% · runner 90.5% · requirements 80.2% · impact 75.7% · cli 74.1% · gate 71.9% · **core 50.2%**(zod 스키마 기본값 문자열 mutant가 대부분 생존 → 후속 과제). 전체 실행 약 7분, sample-app 24초.
+
 ## Phase 6 — AI 테스트 생성
 - `packages/testgen`: `LlmProvider`(claude-code / openai-compatible / none)
 - 프롬프트 템플릿: 테스트 설계 표 → 코드, 프로젝트 규칙(CLAUDE.md) 주입

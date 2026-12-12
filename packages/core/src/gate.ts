@@ -19,6 +19,7 @@ export const gateReportSchema = z.object({
   metrics: z.object({
     diffCoverage: z.number().min(0).max(100).nullable(),
     lineCoverage: z.number().min(0).max(100).nullable(),
+    mutationScore: z.number().min(0).max(100).nullable().default(null),
     tests: z.number().int().nonnegative(),
     failedTests: z.number().int().nonnegative(),
     flakyTests: z.number().int().nonnegative(),
