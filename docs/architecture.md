@@ -186,7 +186,7 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ADR-006 | Quality Gate 자체 구현 | SonarCloud 등은 private 저장소 유료. 필요한 규칙이 단순 | SonarQube CE 자체 호스팅: 운영 부담 대비 이득 작음 |
 | ADR-007 | 대시보드 = 정적 Nuxt + git 브랜치 저장 | 서버·DB·비용 0, 이력이 git에 남음 | DB+API 서버: 초기 규모에 과함. 데이터 커지면 SQLite/DuckDB WASM 검토 |
 | ADR-008 | LLM은 어댑터, 기본 Claude Code, 로컬 모델 옵션 | AI 생성은 핵심 기능이지만 비용·벤더 종속 최소화 | 특정 SaaS 테스트 생성 서비스: 유료·폐쇄형 |
-| ADR-009 | npm workspaces (turbo/nx 미사용) | 요구 스택이 npm. 패키지 수가 적어 빌드 오케스트레이터 불필요 | pnpm/turbo: 요구사항과 불일치, 필요 시 재검토 |
+| ADR-009 | npm workspaces (turbo/nx 미사용), **npm 11** | 요구 스택이 npm. 패키지 수가 적어 빌드 오케스트레이터 불필요. Node 22 기본 npm 10.9는 이 의존성 조합에서 arborist `#loadPeerSet` 오류(`edgesOut` null)로 설치 실패 → CI에서 npm 11로 고정(2026-12-12 Phase 1에서 확인) | pnpm/turbo: 요구사항과 불일치, 필요 시 재검토 |
 | ADR-010 | 의존성 업데이트 = Renovate(무료 GitHub App) | 그룹 업데이트, 버전 고정 정책 지원 | Dependabot: 가능하나 그룹·스케줄 제어가 약함(동등 대안) |
 
 ## 5. 비기능 요구사항

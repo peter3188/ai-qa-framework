@@ -26,6 +26,8 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
       - run: npm ci
       - run: npm run lint
       - run: npm run format
@@ -45,6 +47,8 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
       - run: npm ci
       - run: npm run test:unit
       - if: always() && matrix.node == 22
@@ -64,6 +68,8 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
       - run: npm ci
       - name: Cache Playwright browsers
         uses: actions/cache@v4

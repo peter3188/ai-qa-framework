@@ -24,14 +24,15 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
       - name: Install and refresh lockfile
         run: |
           if ! npm install --no-audit --no-fund; then
             echo "::group::npm debug log (npm $(npm -v))"
             tail -n 120 "$(ls -t ~/.npm/_logs/*-debug-0.log | head -1)"
             echo "::endgroup::"
-            echo "Retrying with npm 11"
-            npx --yes npm@11 install --no-audit --no-fund
+            exit 1
           fi
       - name: Normalize formatting
         run: npx prettier --write .

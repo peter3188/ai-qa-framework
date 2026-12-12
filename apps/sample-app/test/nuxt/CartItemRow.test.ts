@@ -25,8 +25,8 @@ describe('CartItemRow', () => {
     const wrapper = await mountSuspended(CartItemRow, { props: { item } })
     const input = wrapper.get('[data-testid="qty-apple"]')
 
+    // setValue() dispatches both `input` and `change`, like a user committing the value.
     await input.setValue('5')
-    await input.trigger('change')
 
     expect(wrapper.emitted('update:quantity')).toEqual([[5]])
   })
