@@ -67,7 +67,9 @@ export interface VueParts {
 
 /** Splits a Vue SFC into its script(s) and template. */
 export function splitVue(source: string): VueParts {
-  const scripts = [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1] ?? '')
+  const scripts = [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(
+    (m) => m[1] ?? '',
+  )
   const template = /<template\b[^>]*>([\s\S]*)<\/template>/.exec(source)?.[1] ?? ''
   return { script: scripts.join('\n'), template }
 }
@@ -98,9 +100,7 @@ export function extractComponentTags(template: string): Set<string> {
 export function extractTemplateIdentifiers(template: string): Set<string> {
   const expressions = [
     ...[...template.matchAll(/\{\{([\s\S]*?)\}\}/g)].map((m) => m[1] ?? ''),
-    ...[...template.matchAll(/\s(?::|@|v-)[\w.:-]*\s*=\s*"([^"]*)"/g)].map(
-      (m) => m[1] ?? '',
-    ),
+    ...[...template.matchAll(/\s(?::|@|v-)[\w.:-]*\s*=\s*"([^"]*)"/g)].map((m) => m[1] ?? ''),
   ]
   return extractIdentifiers(expressions.join('\n'))
 }

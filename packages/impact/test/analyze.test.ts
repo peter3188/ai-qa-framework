@@ -28,9 +28,7 @@ const impact = (changed: ChangedFile[], root = repo) =>
 /** Compact view: selected files per workspace (or the mode when nothing is listed). */
 function selection(report: ImpactReport) {
   const pick = (projects: { dir: string; mode: string; files: string[] }[]) =>
-    Object.fromEntries(
-      projects.map((p) => [p.dir, p.mode === 'selected' ? p.files : p.mode]),
-    )
+    Object.fromEntries(projects.map((p) => [p.dir, p.mode === 'selected' ? p.files : p.mode]))
   return {
     unit: pick(report.unit.projects.map((p) => ({ ...p, files: p.tests }))),
     e2e: pick(report.e2e.projects.map((p) => ({ ...p, files: p.specs }))),
@@ -127,7 +125,11 @@ describe('computeImpact — dependency graph scenarios', () => {
     expect(selection(report).unit['packages/lib']).toBe('none')
     expect(report.unit.projects.find((p) => p.dir === 'apps/web')).toMatchObject({
       mode: 'all',
-      tests: ['test/nuxt/PriceTag.test.ts', 'test/nuxt/useTotal.test.ts', 'test/unit/price.test.ts'],
+      tests: [
+        'test/nuxt/PriceTag.test.ts',
+        'test/nuxt/useTotal.test.ts',
+        'test/unit/price.test.ts',
+      ],
     })
     expect(report.e2e.projects[0]?.mode).toBe('all')
     expect(report.fullRunReasons).toEqual([])
@@ -167,7 +169,11 @@ describe('computeImpact — fail-safe full runs', () => {
 
   it('16. renamed source file → full run, reported with its old path', async () => {
     const report = await impact([
-      { path: 'apps/web/app/utils/new.ts', status: 'renamed', oldPath: 'apps/web/app/utils/old.ts' },
+      {
+        path: 'apps/web/app/utils/new.ts',
+        status: 'renamed',
+        oldPath: 'apps/web/app/utils/old.ts',
+      },
     ])
     expect(report.fullRunReasons).toEqual([
       {

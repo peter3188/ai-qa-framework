@@ -95,7 +95,9 @@ describe('verifySelection', () => {
         ],
       },
     })
-    const failing = [run('vitest', [{ filePath: 'packages/lib/test/math.test.ts', status: 'failed' }])]
+    const failing = [
+      run('vitest', [{ filePath: 'packages/lib/test/math.test.ts', status: 'failed' }]),
+    ]
     expect(verifySelection(mixed, failing).misses).toEqual([])
   })
 })
@@ -117,7 +119,9 @@ describe('renderImpactMarkdown', () => {
   it('lists full-run reasons and E2E reasons', () => {
     const md = renderImpactMarkdown(
       report({
-        fullRunReasons: [{ file: 'package-lock.json', reason: 'build or dependency configuration changed' }],
+        fullRunReasons: [
+          { file: 'package-lock.json', reason: 'build or dependency configuration changed' },
+        ],
         e2e: {
           mode: 'all',
           projects: [{ dir: 'apps/web', mode: 'all', specs: ['e2e/a.spec.ts'] }],

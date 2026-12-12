@@ -10,7 +10,23 @@ const exec = promisify(execFile)
 
 describe('parseNameStatus', () => {
   it('parses NUL separated name-status output including renames and copies', () => {
-    const output = ['M', 'a.ts', 'A', 'b.ts', 'D', 'c.ts', 'R087', 'old.ts', 'new.ts', 'C100', 'x.ts', 'y.ts', 'T', 'z.ts', ''].join('\0')
+    const output = [
+      'M',
+      'a.ts',
+      'A',
+      'b.ts',
+      'D',
+      'c.ts',
+      'R087',
+      'old.ts',
+      'new.ts',
+      'C100',
+      'x.ts',
+      'y.ts',
+      'T',
+      'z.ts',
+      '',
+    ].join('\0')
 
     expect(parseNameStatus(output)).toEqual([
       { path: 'a.ts', status: 'modified' },

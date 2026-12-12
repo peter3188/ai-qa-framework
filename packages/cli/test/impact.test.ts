@@ -9,7 +9,10 @@ import { runTests } from '../src/commands/run.ts'
 
 const FILES: Record<string, string> = {
   'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
-  'packages/lib/package.json': JSON.stringify({ name: '@x/lib', exports: { '.': './src/index.ts' } }),
+  'packages/lib/package.json': JSON.stringify({
+    name: '@x/lib',
+    exports: { '.': './src/index.ts' },
+  }),
   'packages/lib/src/index.ts': "export * from './math.ts'\n",
   'packages/lib/src/math.ts': 'export const add = (a: number, b: number) => a + b\n',
   'packages/lib/src/other.ts': 'export const other = 1\n',
@@ -29,7 +32,9 @@ beforeEach(async () => {
 })
 afterEach(() => rm(cwd, { recursive: true, force: true }))
 
-const git = { changedFiles: async () => [{ path: 'packages/lib/src/math.ts', status: 'modified' as const }] }
+const git = {
+  changedFiles: async () => [{ path: 'packages/lib/src/math.ts', status: 'modified' as const }],
+}
 
 describe('qa impact', () => {
   it('writes impact.json / impact.md and appends to the summary', async () => {
@@ -76,7 +81,9 @@ describe('qa impact verify', () => {
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('❌ 누락 1건')
-    const verify = JSON.parse(await readFile(join(cwd, 'reports/impact/impact-verify.json'), 'utf8'))
+    const verify = JSON.parse(
+      await readFile(join(cwd, 'reports/impact/impact-verify.json'), 'utf8'),
+    )
     expect(verify.misses).toEqual([
       { tool: 'vitest', test: 'other', filePath: 'packages/lib/test/other.test.ts' },
     ])
@@ -126,8 +133,7 @@ describe('qa run', () => {
     expect(calls).toEqual(['/packages/lib: npx vitest run --coverage test/math.test.ts'])
     expect(result).toEqual({
       exitCode: 0,
-      stdout:
-        'unit: enforce mode, 1 step(s)\n✔ unit: packages/lib (1 file(s)) (exit 0)\n',
+      stdout: 'unit: enforce mode, 1 step(s)\n✔ unit: packages/lib (1 file(s)) (exit 0)\n',
     })
   })
 

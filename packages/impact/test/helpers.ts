@@ -54,7 +54,8 @@ export const FIXTURE: Record<string, string> = {
     },
   }),
   'apps/web/app/app.vue': '<template><NuxtPage /></template>\n',
-  'apps/web/app/utils/price.ts': 'export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)\n',
+  'apps/web/app/utils/price.ts':
+    'export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)\n',
   'apps/web/app/utils/unmapped.ts': 'export const unused = 1\n',
   // Uses `sum` without importing it (Nuxt auto-import) and a workspace package.
   'apps/web/app/composables/useTotal.ts':
@@ -66,8 +67,10 @@ export const FIXTURE: Record<string, string> = {
   'apps/web/app/pages/about.vue': '<template><p>about</p></template>\n',
   'apps/web/app/layouts/default.vue': '<template><slot /></template>\n',
   'apps/web/test/unit/price.test.ts': "import { sum } from '../../app/utils/price'\nsum([])\n",
-  'apps/web/test/nuxt/useTotal.test.ts': "import { useTotal } from '../../app/composables/useTotal'\nuseTotal()\n",
-  'apps/web/test/nuxt/PriceTag.test.ts': "import PriceTag from '../../app/components/PriceTag.vue'\nvoid PriceTag\n",
+  'apps/web/test/nuxt/useTotal.test.ts':
+    "import { useTotal } from '../../app/composables/useTotal'\nuseTotal()\n",
+  'apps/web/test/nuxt/PriceTag.test.ts':
+    "import PriceTag from '../../app/components/PriceTag.vue'\nvoid PriceTag\n",
   'apps/web/test/fixtures/data.json': '{}\n',
   'apps/web/e2e/home.spec.ts': "test('home', { tag: ['@REQ-001:AC1'] }, async () => {})\n",
   'apps/web/e2e/about.spec.ts': "test('about', { tag: '@REQ-002' }, async () => {})\n",

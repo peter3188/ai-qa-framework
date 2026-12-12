@@ -7,12 +7,7 @@ import {
   type ImpactReport,
   type TestRunResult,
 } from '@aqf/core'
-import {
-  computeImpact,
-  createGitClient,
-  renderImpactMarkdown,
-  verifySelection,
-} from '@aqf/impact'
+import { computeImpact, createGitClient, renderImpactMarkdown, verifySelection } from '@aqf/impact'
 import { lintRequirements, loadRequirementFiles } from '@aqf/requirements'
 import { fromPlaywrightJson, fromVitestJson } from '@aqf/runner'
 import type { CommandResult } from './req-lint.ts'

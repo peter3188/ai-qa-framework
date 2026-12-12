@@ -79,7 +79,9 @@ describe('Vue SFC scanning', () => {
 
   it('finds identifiers in bindings, events and interpolations, not in plain attributes', () => {
     const ids = extractTemplateIdentifiers(template)
-    expect([...ids]).toEqual(expect.arrayContaining(['setQuantity', 'visible', 'formatKrw', 'total']))
+    expect([...ids]).toEqual(
+      expect.arrayContaining(['setQuantity', 'visible', 'formatKrw', 'total']),
+    )
     expect(ids.has('plain')).toBe(false)
   })
 

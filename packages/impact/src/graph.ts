@@ -96,14 +96,19 @@ export async function discoverProjects(repoRoot: string): Promise<Project[]> {
       const pkg = await readJson<PackageJson>(join(root, 'package.json'))
       if (!pkg) continue
       const all = await walk(root)
-      const isNuxt = all.some((f) => /[\\/]nuxt\.config\.[cm]?[jt]s$/.test(f) && dirname(f) === root)
+      const isNuxt = all.some(
+        (f) => /[\\/]nuxt\.config\.[cm]?[jt]s$/.test(f) && dirname(f) === root,
+      )
       const entry = entryOf(pkg)
       projects.push({
         dir: toRepoPath(repoRoot, root),
         name: pkg.name ?? toRepoPath(repoRoot, root),
         ...(entry ? { entry: toRepoPath(repoRoot, join(root, entry)) } : {}),
         ...(isNuxt ? { nuxt: (await loadNuxtInfo(root)) ?? null } : {}),
-        files: all.filter(isSourceFile).map((f) => toRepoPath(repoRoot, f)).sort(),
+        files: all
+          .filter(isSourceFile)
+          .map((f) => toRepoPath(repoRoot, f))
+          .sort(),
       })
     }
   }

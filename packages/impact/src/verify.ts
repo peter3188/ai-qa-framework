@@ -30,7 +30,10 @@ function selectedFiles(report: ImpactReport, kind: 'unit' | 'e2e'): Set<string> 
  * Shadow-mode check: compares a full test run with the impact selection.
  * A failing test whose file was not selected is a miss in the dependency analysis.
  */
-export function verifySelection(report: ImpactReport, runs: readonly TestRunResult[]): VerifyResult {
+export function verifySelection(
+  report: ImpactReport,
+  runs: readonly TestRunResult[],
+): VerifyResult {
   const unit = selectedFiles(report, 'unit')
   const e2e = selectedFiles(report, 'e2e')
   const misses: Miss[] = []
@@ -51,7 +54,9 @@ export function verifySelection(report: ImpactReport, runs: readonly TestRunResu
   const count = (kind: 'unit' | 'e2e', selection: Set<string> | 'all') => ({
     total: seen[kind].size,
     selected:
-      selection === 'all' ? seen[kind].size : [...seen[kind]].filter((f) => selection.has(f)).length,
+      selection === 'all'
+        ? seen[kind].size
+        : [...seen[kind]].filter((f) => selection.has(f)).length,
   })
 
   return { misses, unitFiles: count('unit', unit), e2eFiles: count('e2e', e2e) }

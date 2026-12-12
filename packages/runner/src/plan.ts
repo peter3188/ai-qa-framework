@@ -18,12 +18,16 @@ export interface Step {
 export function planRun(report: ImpactReport, kind: 'unit' | 'e2e', mode: RunMode): Step[] {
   if (kind === 'unit') {
     if (mode === 'shadow') {
-      return [{ command: 'npm', args: ['run', 'test:unit'], cwd: '.', label: 'unit: all workspaces' }]
+      return [
+        { command: 'npm', args: ['run', 'test:unit'], cwd: '.', label: 'unit: all workspaces' },
+      ]
     }
     return report.unit.projects.flatMap((p): Step[] => {
       if (p.mode === 'none') return []
       if (p.mode === 'all') {
-        return [{ command: 'npm', args: ['run', 'test:unit'], cwd: p.dir, label: `unit: ${p.dir} (all)` }]
+        return [
+          { command: 'npm', args: ['run', 'test:unit'], cwd: p.dir, label: `unit: ${p.dir} (all)` },
+        ]
       }
       return [
         {
@@ -38,7 +42,9 @@ export function planRun(report: ImpactReport, kind: 'unit' | 'e2e', mode: RunMod
 
   return report.e2e.projects.flatMap((p): Step[] => {
     if (mode === 'shadow' || p.mode === 'all') {
-      return [{ command: 'npm', args: ['run', 'test:e2e'], cwd: p.dir, label: `e2e: ${p.dir} (all)` }]
+      return [
+        { command: 'npm', args: ['run', 'test:e2e'], cwd: p.dir, label: `e2e: ${p.dir} (all)` },
+      ]
     }
     if (p.mode === 'none') return []
     return [

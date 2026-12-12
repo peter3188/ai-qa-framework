@@ -16,7 +16,7 @@ const STATUS: Record<string, ChangedFile['status']> = {
 export function parseNameStatus(output: string): ChangedFile[] {
   const fields = output.split('\0').filter((field) => field.length > 0)
   const files: ChangedFile[] = []
-  for (let i = 0; i < fields.length; ) {
+  for (let i = 0; i < fields.length;) {
     const code = fields[i++] ?? ''
     const status = STATUS[code.charAt(0)] ?? 'other'
     if (status === 'renamed' || status === 'copied') {

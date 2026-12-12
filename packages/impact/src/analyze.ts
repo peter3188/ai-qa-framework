@@ -92,7 +92,8 @@ export function analyzeImpact(input: AnalyzeInput): ImpactReport {
       if (all.length === 0) return undefined
       const reasons = projectFullRun.get(project.dir)
       const selected = all.filter((f) => affected.has(f))
-      const mode: SelectionMode = fullRun || reasons ? 'all' : selected.length > 0 ? 'selected' : 'none'
+      const mode: SelectionMode =
+        fullRun || reasons ? 'all' : selected.length > 0 ? 'selected' : 'none'
       return {
         dir: project.dir,
         mode,
@@ -142,7 +143,10 @@ export function analyzeImpact(input: AnalyzeInput): ImpactReport {
         )
         mode = specs.length > 0 ? 'selected' : 'none'
         const untested = [...touchedIds].filter(
-          (id) => ![...input.e2eRefs.entries()].some(([spec, ids]) => within(project, spec) && ids.has(id)),
+          (id) =>
+            ![...input.e2eRefs.entries()].some(
+              ([spec, ids]) => within(project, spec) && ids.has(id),
+            ),
         )
         if (untested.length > 0 && appSources.length > 0) {
           e2eReasons.push(`${project.dir}: no E2E spec references ${untested.join(', ')}`)
@@ -166,7 +170,11 @@ export function analyzeImpact(input: AnalyzeInput): ImpactReport {
     changedFiles: input.changed,
     fullRunReasons,
     unit: { mode: overall(unitProjects.map((p) => p.mode)), projects: unitProjects },
-    e2e: { mode: overall(e2eProjects.map((p) => p.mode)), projects: e2eProjects, reasons: e2eReasons },
+    e2e: {
+      mode: overall(e2eProjects.map((p) => p.mode)),
+      projects: e2eProjects,
+      reasons: e2eReasons,
+    },
     requirements,
     affectedFiles: [...affected].sort(),
   })

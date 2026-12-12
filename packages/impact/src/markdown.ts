@@ -24,7 +24,8 @@ export function renderImpactMarkdown(report: ImpactReport, verify?: VerifyResult
 
   if (report.fullRunReasons.length > 0) {
     lines.push('', '### 전체 실행 사유', '')
-    for (const reason of report.fullRunReasons) lines.push(`- ${code(reason.file)}: ${reason.reason}`)
+    for (const reason of report.fullRunReasons)
+      lines.push(`- ${code(reason.file)}: ${reason.reason}`)
   }
 
   lines.push('', '| 종류 | 워크스페이스 | 모드 | 파일 |', '|---|---|---|---|')

@@ -40,7 +40,9 @@ export function parseImportsDts(source: string, nuxtDir: string): Map<string, st
 /** Parses `.nuxt/components.d.ts`: `export const CartItemRow: typeof import("../app/components/X.vue")['default']` */
 export function parseComponentsDts(source: string, nuxtDir: string): Map<string, string> {
   const map = new Map<string, string>()
-  for (const match of source.matchAll(/export\s+const\s+(\w+)\s*:[^\n]*?import\(\s*["']([^"']+)["']\s*\)/g)) {
+  for (const match of source.matchAll(
+    /export\s+const\s+(\w+)\s*:[^\n]*?import\(\s*["']([^"']+)["']\s*\)/g,
+  )) {
     const [, name, from] = match
     if (!name || !from || !from.startsWith('.') || !isLocal(from)) continue
     map.set(name, normalize(join(nuxtDir, from)))
@@ -67,7 +69,10 @@ export function parseTsconfigPaths(json: string, nuxtDir: string): Alias[] {
 }
 
 /** Loads Nuxt's generated type files. Returns undefined when `nuxt prepare` has not run. */
-export async function loadNuxtInfo(projectRoot: string, nuxtDirName = '.nuxt'): Promise<NuxtInfo | undefined> {
+export async function loadNuxtInfo(
+  projectRoot: string,
+  nuxtDirName = '.nuxt',
+): Promise<NuxtInfo | undefined> {
   const nuxtDir = join(projectRoot, nuxtDirName)
   try {
     const [imports, components, tsconfig] = await Promise.all([
