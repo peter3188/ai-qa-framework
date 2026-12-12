@@ -123,7 +123,10 @@ describe('G0–G2: jobs and test results', () => {
   it('G1 fails when the static job failed and blocks the gate', () => {
     const ctx = context({ jobs: { static: 'failure' } })
     expect(rule(ctx, 'G1')).toMatchObject({ status: 'failed', summary: 'static 잡: failure' })
-    expect(rule(ctx, 'G10')).toMatchObject({ status: 'skipped', summary: 'static 잡이 성공하지 않아 판정 불가 (G1 참고)' })
+    expect(rule(ctx, 'G10')).toMatchObject({
+      status: 'skipped',
+      summary: 'static 잡이 성공하지 않아 판정 불가 (G1 참고)',
+    })
     expect(evaluateGate(ctx).passed).toBe(false)
   })
 
@@ -438,7 +441,9 @@ describe('G7: mutation score of the changed code', () => {
   })
 
   it('counts every mutant without a diff (push to main) and lists at most 5 survivors', () => {
-    const mutation = [mutants(Array.from({ length: 7 }, (_, i) => [i + 10, 'Survived'] as [number, string]))]
+    const mutation = [
+      mutants(Array.from({ length: 7 }, (_, i) => [i + 10, 'Survived'] as [number, string])),
+    ]
     const g7 = rule(context({ diff: undefined, mutation }), 'G7')
     expect(g7.summary).toBe('0% (0/7 탐지) · 목표 75% 미만')
     expect(g7.details).toHaveLength(6)

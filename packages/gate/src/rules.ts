@@ -353,13 +353,17 @@ export const mutationScore: Rule = ({ mutation, diff, thresholds }) => {
   const survivors = mutants
     .filter((m) => m.status === 'Survived' || m.status === 'NoCoverage')
     .sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
-  const shown = survivors.slice(0, 5).map(
-    (m) =>
-      `${m.path}:${m.line} ${m.mutator}${m.replacement ? ` → \`${m.replacement.replace(/`/g, "'").slice(0, 60)}\`` : ''}` +
-      (m.status === 'NoCoverage' ? ' (테스트가 실행하지 않음)' : ' (살아남음)'),
-  )
-  const details = survivors.length > 5 ? [...shown, `… 살아남은 mutant ${survivors.length - 5}개 더`] : shown
-  const target = score >= thresholds.mutationScoreTarget ? '' : ` · 목표 ${thresholds.mutationScoreTarget}% 미만`
+  const shown = survivors
+    .slice(0, 5)
+    .map(
+      (m) =>
+        `${m.path}:${m.line} ${m.mutator}${m.replacement ? ` → \`${m.replacement.replace(/`/g, "'").slice(0, 60)}\`` : ''}` +
+        (m.status === 'NoCoverage' ? ' (테스트가 실행하지 않음)' : ' (살아남음)'),
+    )
+  const details =
+    survivors.length > 5 ? [...shown, `… 살아남은 mutant ${survivors.length - 5}개 더`] : shown
+  const target =
+    score >= thresholds.mutationScoreTarget ? '' : ` · 목표 ${thresholds.mutationScoreTarget}% 미만`
   const summary = `${score}% (${detected}/${detected + undetected} 탐지)${target}`
   return score >= thresholds.mutationScoreBreak
     ? result('G7', title, 'error', 'passed', summary, details)
@@ -410,7 +414,13 @@ export const architecture: Rule = ({ jobs }) =>
     ? result('G10', '아키텍처 규칙', 'error', 'passed', 'ESLint 패키지 경계 규칙 통과 (ADR-012)')
     : // The static job runs lint, format and typecheck together, so a failure there does not
       // tell whether the boundaries broke. G1 already blocks; do not report a guess here.
-      result('G10', '아키텍처 규칙', 'error', 'skipped', 'static 잡이 성공하지 않아 판정 불가 (G1 참고)')
+      result(
+        'G10',
+        '아키텍처 규칙',
+        'error',
+        'skipped',
+        'static 잡이 성공하지 않아 판정 불가 (G1 참고)',
+      )
 
 export const RULES: readonly Rule[] = [
   pipelineJobs,

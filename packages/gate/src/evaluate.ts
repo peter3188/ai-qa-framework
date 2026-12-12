@@ -14,7 +14,9 @@ export function evaluateGate(ctx: GateContext, now: Date = new Date()): GateRepo
     metrics: {
       diffCoverage: ctx.diff && ctx.coverage ? diffCoverage(ctx.diff, ctx.coverage).percent : null,
       lineCoverage: ctx.coverage ? lineCoverage(ctx.coverage).percent : null,
-      mutationScore: ctx.mutation?.length ? scoreOf(changedMutants(ctx.mutation, ctx.diff)).score : null,
+      mutationScore: ctx.mutation?.length
+        ? scoreOf(changedMutants(ctx.mutation, ctx.diff)).score
+        : null,
       tests: tests.length,
       failedTests: tests.filter((t) => t.status === 'failed').length,
       flakyTests: tests.filter((t) => t.flaky).length,

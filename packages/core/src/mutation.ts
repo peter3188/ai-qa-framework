@@ -41,7 +41,13 @@ export function mutationScore(mutants: readonly Pick<Mutant, 'status'>[]): {
   score: number | null
 } {
   const detected = mutants.filter((m) => m.status === 'Killed' || m.status === 'Timeout').length
-  const undetected = mutants.filter((m) => m.status === 'Survived' || m.status === 'NoCoverage').length
+  const undetected = mutants.filter(
+    (m) => m.status === 'Survived' || m.status === 'NoCoverage',
+  ).length
   const total = detected + undetected
-  return { detected, undetected, score: total === 0 ? null : Math.round((detected / total) * 1000) / 10 }
+  return {
+    detected,
+    undetected,
+    score: total === 0 ? null : Math.round((detected / total) * 1000) / 10,
+  }
 }

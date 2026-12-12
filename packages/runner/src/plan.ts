@@ -72,7 +72,9 @@ export function planMutation(report: ImpactReport, options: MutationPlanOptions)
   const changed = report.changedFiles.filter((f) => f.status !== 'deleted').map((f) => f.path)
   return [...options.mutate.entries()].flatMap(([dir, globs]): Step[] => {
     if (options.scope === 'all') {
-      return [{ command: 'npx', args: ['stryker', 'run'], cwd: dir, label: `mutation: ${dir} (all)` }]
+      return [
+        { command: 'npx', args: ['stryker', 'run'], cwd: dir, label: `mutation: ${dir} (all)` },
+      ]
     }
     const include = globs.filter((g) => !g.startsWith('!'))
     const exclude = globs.filter((g) => g.startsWith('!')).map((g) => g.slice(1))

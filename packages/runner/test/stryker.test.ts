@@ -61,7 +61,9 @@ describe('fromStrykerJson', () => {
   })
 
   it('derives the workspace from the report path', () => {
-    expect(strykerWorkspaceOf('apps/sample-app/reports/mutation/mutation.json')).toBe('apps/sample-app')
+    expect(strykerWorkspaceOf('apps/sample-app/reports/mutation/mutation.json')).toBe(
+      'apps/sample-app',
+    )
   })
 })
 

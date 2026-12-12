@@ -46,7 +46,8 @@ export async function runTests(options: RunOptions): Promise<CommandResult> {
     steps = planRun(report, options.kind, options.mode)
   }
   const runner = options.runner ?? createProcessRunner()
-  const mode = options.kind === 'mutation' ? `${options.scope ?? 'changed'} scope` : `${options.mode} mode`
+  const mode =
+    options.kind === 'mutation' ? `${options.scope ?? 'changed'} scope` : `${options.mode} mode`
   const lines = [`${options.kind}: ${mode}, ${steps.length} step(s)`]
   let exitCode = 0
 

@@ -185,7 +185,13 @@ describe('qa run', () => {
 
   it('skips mutation for workspaces without a Stryker config', async () => {
     const { calls, runner } = recorder()
-    await runTests({ cwd, kind: 'mutation', impact: 'reports/impact/impact.json', mode: 'enforce', runner })
+    await runTests({
+      cwd,
+      kind: 'mutation',
+      impact: 'reports/impact/impact.json',
+      mode: 'enforce',
+      runner,
+    })
     expect(calls).toEqual([])
   })
 
