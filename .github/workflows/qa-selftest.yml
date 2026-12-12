@@ -1,0 +1,30 @@
+# Runs the reusable pipeline (qa.yml) against this repository, with the CLI built from this
+# checkout and packed like the published package. Proves that qa.yml works before a release.
+name: qa-selftest
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/qa.yml
+      - .github/workflows/qa-selftest.yml
+      - packages/cli/scripts/**
+      - packages/cli/vite.bundle.config.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    uses: ./.github/workflows/qa.yml
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: write
+    with:
+      cli-version: local
+      # Repository lint is part of ci.yml; keep the self-test focused on the pipeline.
+      static-command: npm run typecheck
+      # ci.yml already mutates every PR; the comment would overwrite ci.yml's gate comment.
+      mutation: false
+      comment: false

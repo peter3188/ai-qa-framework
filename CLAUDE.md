@@ -99,6 +99,7 @@ npm run qa -- incident new --issue issue.json   # gh issue view --json number,ti
 npm run qa -- incident test --id INC-2026-001   # 장애 회귀 테스트 생성 (open: 실패해야 채택)
 npm run dev --workspace @aqf/dashboard        # QA 대시보드 (데이터: apps/dashboard/README.md)
 npm run qa -- dashboard collect --gate reports/gate/gate.json   # 실행 스냅샷 → reports/dashboard/snapshot.json
+npm run build:cli                            # 배포용 CLI 번들 → packages/cli/dist (docs/adoption.md)
 npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --base origin/main   # Quality Gate
 ```
 

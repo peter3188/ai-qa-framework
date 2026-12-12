@@ -127,6 +127,9 @@ DoD: 모바일 화면에서 핵심 지표 확인 가능, Lighthouse 접근성 �
 - Node 24 기준선 승격, Vitest 5·Nuxt 5 전환 재검토
 - (선택) Unity Test Framework 결과 어댑터로 기존 게임 저장소 연결
 
+결과 9a(2026-12-13, 배포·재사용): 사용자 결정으로 GitHub Packages, Unity 어댑터 제외. CLI 번들(`@peter3188/aqf`, 의존성 0, ADR-019), `release.yml`, 재사용 워크플로 `qa.yml` + 자체 테스트 `qa-selftest.yml`, `docs/adoption.md`.
+남은 9b(안정화): nightly flaky 감지·격리 목록, Node 24 기준선 승격, Vitest 5·Nuxt 5 재검토, G6 기준선(qa-data), workspaces 없는 단일 패키지 지원.
+
 ## 리스크와 대응
 
 | 리스크 | 영향 | 대응 |

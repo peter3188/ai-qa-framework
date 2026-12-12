@@ -38,6 +38,20 @@ jobs:
       - run: npm run typecheck
       - run: npm run req:lint
       - run: npm run incident:lint
+      - name: Build the publishable CLI bundle (docs/adoption.md, ADR-019)
+        run: npm run build:cli
+      - name: Smoke-test the bundle as another project would install it
+        run: |
+          node packages/cli/dist/qa.mjs --help > /dev/null
+          node packages/cli/dist/qa.mjs req lint
+          # A packed tarball, like a registry install: catches files missing from "files".
+          tarball=$(cd packages/cli/dist && npm pack --silent --pack-destination "$RUNNER_TEMP")
+          dir="$RUNNER_TEMP/consumer" && mkdir -p "$dir/inc" && cd "$dir"
+          npm init -y > /dev/null
+          npm install --no-save --no-audit --no-fund "$RUNNER_TEMP/$tarball"
+          printf "import { defineQaConfig } from '@peter3188/aqf'\nexport default defineQaConfig({ incidentsDir: 'inc' })\n" > qa.config.mjs
+          npx --no-install qa incident lint | tee out.txt
+          grep -q '^0 incident(s), 0 error(s)' out.txt
 
   impact:
     name: impact (change analysis)
