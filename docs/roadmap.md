@@ -21,7 +21,7 @@
 | 8 | QA 대시보드 | Nuxt SPA 대시보드, `qa-data` 이력, GitHub Pages | 완료 |
 | 9 | 재사용·안정화 | CLI 번들 v0.1.0, `qa.yml`, flaky 격리, Node 24, 위험도 기반 자동 머지 | 완료 (Vitest 5 전환은 별도 PR 대기) |
 | 10 | 멀티 플랫폼 공통 기반 | JUnit·NUnit·PIT·JaCoCo·Cobertura 어댑터, `qa.config projects` | 완료 |
-| 11 | Android | 샘플 앱, `android` CI 잡, `qa run --platform` | 11a 완료 · 11b 예정 |
+| 11 | Android | 샘플 앱, `android` CI 잡, `qa run --platform`, Gradle 모듈 단위 선택, wrapper, nightly | 완료 (11b PR 검토 중) |
 | 12 | iOS | SwiftPM·SwiftUI 샘플, `ios` 잡 | 예정 |
 | 13 | Unity | Unity 6 샘플, GameCI | 예정 (Secrets 필요) |
 | 14 | Electron · React Native | 두 샘플 | 예정 |
@@ -175,7 +175,15 @@ DoD: Android PR에서 G2·G3·G5·G7·추적성(플랫폼 열 Android)이 동작
 
 진행 (11a, 2026-12-13): 샘플 앱(`:core` JUnit 5·JaCoCo·PIT, `:app` + Maestro 5개 흐름), `qa.config` 선언,
 `qa run --platform`·`--dry-run`, 선언 프로젝트 변경이 npm 전체 실행을 일으키지 않도록 영향 분석 보정, `ci.yml`의 `android` 잡
-(에뮬레이터 E2E는 enforce 선택일 때만). 남은 것(11b): Gradle 모듈 그래프, Gradle wrapper, nightly에 Android 전체 실행.
+(에뮬레이터 E2E는 enforce 선택일 때만).
+
+결과 (11b, 2026-12-13):
+- 빌드·CI: Gradle wrapper(9.9.1, `bootstrap-lockfile.yml`이 생성), `wrapper-validation`, 에뮬레이터 단계 composite action(`.github/actions/android-e2e`), `nightly.yml`의 Android 전체 실행
+- 모듈 단위 선택: `settings.gradle(.kts)`의 `include`와 `project(":x")`·`projects.x` 의존을 정적 파싱(`packages/impact/src/gradle.ts`, core `ModuleGraphReader`).
+  `qa.config` `projects[].modules`(`tasks`로 `{modules}` 확장, `triggers`로 E2E 등 조건 실행). 테스트만 바뀐 모듈은 의존 모듈로 전파하지 않음.
+  빌드 설정·모듈 밖 파일·해석 실패는 프로젝트 전체 실행(fail-safe). 문서(`impact.ignore`)만 바뀌면 실행하지 않음.
+
+남은 것: nightly Android 결과를 flaky 비교(`qa flaky`)에 넣기 — `qa flaky`가 JUnit 입력을 받도록 확장 필요.
 
 ## Phase 12 — iOS
 

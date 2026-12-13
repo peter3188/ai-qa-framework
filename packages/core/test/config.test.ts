@@ -185,4 +185,37 @@ describe('projects', () => {
     })
     expect(duplicate.error?.issues[0]?.message).toBe('project dirs must be unique')
   })
+
+  it('accepts a module graph with tasks and triggers, filling defaults', () => {
+    const [project] = defineQaConfig({
+      projects: [
+        {
+          ...android,
+          commands: { unit: './gradlew {modules}' },
+          modules: { graph: 'gradle', tasks: { ':core': { unit: ':core:test' } } },
+        },
+      ],
+    }).projects
+    expect(project?.modules).toEqual({
+      graph: 'gradle',
+      tasks: { ':core': { unit: ':core:test' } },
+      triggers: {},
+    })
+  })
+
+  it('requires modules when a command uses {modules}, and Gradle paths as module names', () => {
+    const missing = qaConfigSchema.safeParse({
+      projects: [{ ...android, commands: { unit: './gradlew {modules}' } }],
+    })
+    expect(missing.error?.issues[0]?.message).toBe(
+      'a command uses {modules}, so the project needs `modules`',
+    )
+    for (const modules of [
+      { graph: 'gradle', tasks: { core: { unit: ':core:test' } } },
+      { graph: 'gradle', triggers: { e2e: ['app'] } },
+      { graph: 'maven' },
+    ]) {
+      expect(qaConfigSchema.safeParse({ projects: [{ ...android, modules }] }).success).toBe(false)
+    }
+  })
 })
