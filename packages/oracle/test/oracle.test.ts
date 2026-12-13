@@ -194,7 +194,9 @@ describe('generic oracles (docs/blackbox-qa.md §5.2)', () => {
     ).toBe(true)
     // The target was gone (stale observation): not a hang, so no finding.
     const gone = { ...timedOut, target: { matches: 0, visible: false } }
-    expect((await actionTimeoutOracle.check(input(page(), { outcome: gone })))[0]?.passed).toBe(true)
+    expect((await actionTimeoutOracle.check(input(page(), { outcome: gone })))[0]?.passed).toBe(
+      true,
+    )
     const hidden = { ...timedOut, target: { matches: 1, visible: false } }
     expect((await actionTimeoutOracle.check(input(page(), { outcome: hidden })))[0]?.passed).toBe(
       false,

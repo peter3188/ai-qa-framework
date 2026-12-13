@@ -130,10 +130,7 @@ export const actionTimeoutOracle = oracle(
   'action-timeout',
   '행동이 제한 시간 안에 끝남',
   ({ outcome }) =>
-    outcome &&
-    !outcome.ok &&
-    /timeout/i.test(outcome.error ?? '') &&
-    outcome.target?.matches !== 0
+    outcome && !outcome.ok && /timeout/i.test(outcome.error ?? '') && outcome.target?.matches !== 0
       ? [{ actual: outcome.error ?? 'timeout', deterministic: false }]
       : [],
 )
