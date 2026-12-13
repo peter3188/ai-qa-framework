@@ -1,0 +1,30 @@
+# Maestro E2E of apps/sample-ios on an iOS simulator, shared by ci.yml and nightly.yml.
+# Expects a macOS runner with Xcode, Java (Maestro) and `npm ci` (for the qa CLI) done by the caller.
+name: ios-e2e
+description: Generate the Xcode project, build for the simulator and run `qa run e2e --platform ios`
+
+inputs:
+  mode:
+    description: qa run mode (enforce = only when the impact report selects it, shadow = always)
+    default: enforce
+  maestro-version:
+    description: Maestro CLI version
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install XcodeGen
+      shell: bash
+      run: brew install xcodegen && xcodegen --version
+    - name: Install Maestro CLI
+      shell: bash
+      env:
+        MAESTRO_VERSION: ${{ inputs.maestro-version }}
+      run: |
+        curl -fsSL "https://get.maestro.mobile.dev" | bash
+        echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+    # apps/sample-ios/scripts/e2e.sh builds, boots a simulator, installs the app and runs Maestro.
+    - name: qa run e2e (Maestro on an iOS simulator)
+      shell: bash
+      run: npm run qa -- run e2e --platform ios --mode ${{ inputs.mode }}

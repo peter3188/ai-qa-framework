@@ -22,7 +22,7 @@
 | 9 | 재사용·안정화 | CLI 번들 v0.1.0, `qa.yml`, flaky 격리, Node 24, 위험도 기반 자동 머지 | 완료 (Vitest 5 전환은 별도 PR 대기) |
 | 10 | 멀티 플랫폼 공통 기반 | JUnit·NUnit·PIT·JaCoCo·Cobertura 어댑터, `qa.config projects` | 완료 |
 | 11 | Android | 샘플 앱, `android` CI 잡, `qa run --platform`, Gradle 모듈 단위 선택, wrapper, nightly | 완료 (11b PR 검토 중) |
-| 12 | iOS | SwiftPM·SwiftUI 샘플, `ios` 잡 | 예정 |
+| 12 | iOS | SwiftPM·SwiftUI 샘플, `ios` 잡, SwiftPM 타깃 그래프 | 진행 (PR 검토 중) |
 | 13 | Unity | Unity 6 샘플, GameCI | 예정 (Secrets 필요) |
 | 14 | Electron · React Native | 두 샘플 | 예정 |
 
@@ -195,6 +195,13 @@ DoD: Android PR에서 G2·G3·G5·G7·추적성(플랫폼 열 Android)이 동작
 - CI: `ios.yml` (macos-latest, 영향받을 때만)
 
 DoD: Android와 같음 (mutation 제외).
+
+구현 (2026-12-13):
+- `CartCore` 패키지 + Swift Testing(`@Test("[REQ-001:ACn] …")`, 함수 이름 `REQ_001_ACn_…`) → `swift test --xunit-output` JUnit XML, `llvm-cov export` lcov. **xcresultparser는 쓰지 않음**: SwiftPM 패키지 테스트는 시뮬레이터 없이 JUnit·커버리지를 직접 내므로 추가 도구 불필요(`docs/multiplatform.md` §3).
+- SwiftUI 앱(`App/project.yml`, XcodeGen으로 CI에서 생성) + Maestro 흐름 5개, iOS 시뮬레이터
+- mutation 없음(Muter 미도입) → G7 "해당 없음"
+- SwiftPM 타깃 그래프 정적 파싱(`packages/impact/src/swiftpm.ts`), `modules.graph: 'swiftpm'`
+- CI: 별도 `ios.yml` 대신 `ci.yml`의 `ios` 잡(`docs/multiplatform.md` §4.4), nightly 전체 실행, `.github/actions/ios-e2e` 공용
 
 ## Phase 13 — Unity
 

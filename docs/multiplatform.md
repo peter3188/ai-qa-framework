@@ -33,10 +33,10 @@
 | | Android | iOS | Unity |
 |---|---|---|---|
 | 언어 | Kotlin | Swift | C# |
-| 단위 테스트 | JUnit (JVM, Robolectric 선택) → Gradle `build/test-results/**/*.xml` (JUnit XML) | XCTest·Swift Testing → `xcodebuild -resultBundlePath` → `xcresultparser -o junit` | Unity Test Framework EditMode → NUnit 3 XML |
-| UI/E2E | **Maestro** (YAML 흐름, `--format junit`) + Android 에뮬레이터 | XCUITest(같은 xcresult) 또는 Maestro + 시뮬레이터 | Unity Test Framework PlayMode → NUnit 3 XML |
-| 커버리지 | JaCoCo XML | `xcresultparser -o cobertura` | Code Coverage 패키지 `generateAdditionalReports` → LCOV |
-| Mutation | PIT (`pl.droidsonroids.pitest`, JVM 단위 테스트만) | Muter (macOS 전용, 선택) | 없음 → G7 해당 없음 |
+| 단위 테스트 | JUnit (JVM, Robolectric 선택) → Gradle `build/test-results/**/*.xml` (JUnit XML) | Swift Testing → `swift test --xunit-output` (JUnit XML, 시뮬레이터 불필요) ※ Phase 12에서 결정 | Unity Test Framework EditMode → NUnit 3 XML |
+| UI/E2E | **Maestro** (YAML 흐름, `--format junit`) + Android 에뮬레이터 | **Maestro** + iOS 시뮬레이터, 앱 프로젝트는 XcodeGen으로 생성 | Unity Test Framework PlayMode → NUnit 3 XML |
+| 커버리지 | JaCoCo XML | `swift test --enable-code-coverage` → `llvm-cov export -format=lcov` (기존 lcov 파서) | Code Coverage 패키지 `generateAdditionalReports` → LCOV |
+| Mutation | PIT (`pl.droidsonroids.pitest`, JVM 단위 테스트만) | 없음(Muter는 후속 선택) → G7 해당 없음 | 없음 → G7 해당 없음 |
 | CI 러너 | ubuntu + `reactivecircus/android-emulator-runner` | macos-latest | ubuntu + `game-ci/unity-test-runner@v4` (Docker) |
 | 모듈 그래프 | `settings.gradle(.kts)` + `project(":x")` 의존성 | `Package.swift` 타깃 의존성 | `*.asmdef`의 `references` |
 
@@ -44,7 +44,8 @@
 
 - **Maestro**: Android·iOS 공용 YAML이라 두 플랫폼의 E2E를 같은 방식으로 쓰고, JUnit XML을 바로 낸다.
 - **PIT**: JVM mutation의 사실상 표준이다. Android 전용 Gradle 플러그인이 유지되고 있다(0.3.0, 2026-10).
-- **xcresultparser**: xcresult 하나에서 JUnit과 Cobertura를 모두 뽑는다(2.2.0, 2026-07).
+- **xcresultparser**: xcresult 하나에서 JUnit과 Cobertura를 모두 뽑는다(2.2.0, 2026-07). Phase 12에서는 쓰지 않았다: 로직을 SwiftPM 패키지로 두면 `swift test`가 JUnit XML(`--xunit-output`)과 llvm-cov 커버리지를 직접 내므로 추가 도구가 필요 없다. XCUITest·`xcodebuild test`를 도입할 때 다시 검토한다.
+- **XcodeGen**: SwiftUI 앱의 `.xcodeproj`를 YAML(`App/project.yml`)에서 CI가 생성한다. 손으로 쓴 프로젝트 파일은 리뷰가 어렵고 충돌이 잦다. Tuist보다 설치·설정이 가볍다.
 - **GameCI**: Unity CI의 오픈소스 표준이다.
 
 ## 4. 프레임워크 변경 설계
@@ -102,7 +103,7 @@ export default {
 
 - 바뀐 파일 → 소속 모듈 → 그 모듈에 의존하는 모듈들 → 그 모듈들의 테스트
 - Gradle은 `settings.gradle(.kts)`의 `include`와 각 `build.gradle(.kts)`의 `project(":x")`를 읽는다. Gradle 실행 없이 정적 파싱하고, 해석할 수 없으면 전체를 실행한다.
-- SwiftPM은 `Package.swift`의 `.target(name:dependencies:)`를 읽는다. 정적 파싱이 어려우면 macOS에서 `swift package dump-package` JSON을 쓴다.
+- SwiftPM은 `Package.swift`의 `.target(name:dependencies:)`를 읽는다. 변경 영향 분석은 Swift가 없는 ubuntu에서 돌기 때문에 `swift package dump-package` 대신 정적 파싱하고, 해석할 수 없으면 전체를 실행한다.
 - Unity는 `*.asmdef`(JSON)의 `name`·`references`를 읽는다. asmdef 밖의 `Assets/` 변경은 `Assembly-CSharp` 전체로 본다.
 - 빌드 설정(`build.gradle`, `Package.swift`, `ProjectSettings/`, `Packages/manifest.json`) 변경은 전체 실행 대상이다.
 
@@ -127,6 +128,8 @@ modules: {
 | 어느 모듈에도 속하지 않는 파일(예: `.maestro/`) | 전체 모듈 |
 | `impact.ignore`(문서 등) | 실행 안 함 |
 | shadow 모드, mutation `--scope all`, 저장소 전체 실행 사유, 그래프 해석 실패(계산된 `include`, 사용자 지정 `projectDir`, 알 수 없는 `project(...)`) | 전체 모듈 |
+
+- SwiftPM 타깃 단위(Phase 12): `modules: { graph: 'swiftpm', tasks, triggers }`. 모듈 이름은 타깃 이름(`CartCore`)이다. `.target`·`.executableTarget`·`.testTarget`·`.macro`·`.plugin`의 `name`·`path`·`dependencies`(문자열, `.target(name:)`, `.byName(name:)`)를 읽고, 다른 패키지의 `.product`는 무시한다. 이름·의존성이 리터럴이 아니면(변수, `map`) 전체 실행. 빌드 설정은 `Package.swift`, `Package@swift-*.swift`, `Package.resolved`. 샘플은 `{modules}` 없이 `triggers`만 쓴다: 테스트만 바뀌면 시뮬레이터 E2E를 건너뛴다.
 
 선택 결과는 `qa run … --dry-run`과 실행 라벨(`unit: apps/sample-android (android) [:app :core]`)에 나온다.
 
@@ -158,6 +161,7 @@ Unity는 게임 맥락에 맞춰 "인벤토리 아이템 수량"으로 표현한
 
 - 추적성 리포트에 **플랫폼 열**을 추가한다. 테스트가 어느 프로젝트에서 나왔는지는 리포트 위치로 알 수 있다.
 - 샘플은 기능 구현이 아니라 프레임워크 검증용이다. 화면 1개와 로직 1개 수준으로 유지한다.
+- iOS 샘플(Phase 12, `apps/sample-ios`): SwiftPM 패키지 `CartCore`(REQ-001 규칙) + Swift Testing 테스트 + SwiftUI 앱(`App/`, XcodeGen) + Maestro 흐름 5개. 단위 테스트는 macOS 호스트에서 `swift test`로 돌아 시뮬레이터가 필요 없고, E2E만 시뮬레이터를 쓴다. 앱 화면 코드(`App/`)는 커버리지 대상이 아니다(Maestro로 검증).
 - Unity 샘플은 Unity 6 LTS 최소 프로젝트(`Assets/`, `Packages/manifest.json`, `ProjectSettings/`)이며, `Library/`는 커밋하지 않는다.
 
 ## 7. JS 크로스 플랫폼 클라이언트 — Electron · React Native (2026-12-13 추가)

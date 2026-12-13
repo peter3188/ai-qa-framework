@@ -39,6 +39,26 @@ export default defineQaConfig({
         ],
       },
     },
+    {
+      dir: 'apps/sample-ios',
+      platform: 'ios',
+      commands: {
+        unit: 'sh scripts/unit.sh',
+        e2e: 'sh scripts/e2e.sh',
+      },
+      tests: ['Tests/**', '.maestro/**'],
+      // SwiftPM targets (docs/multiplatform.md §4.3): a test-only change skips the simulator E2E.
+      // App/ is outside every target, so a change there runs both (fail-safe).
+      modules: {
+        graph: 'swiftpm',
+        triggers: { unit: ['CartCore', 'CartCoreTests'], e2e: ['CartCore'] },
+      },
+      reports: {
+        unit: [{ format: 'junit', path: 'build/reports/*.xml', tool: 'swift' }],
+        e2e: [{ format: 'junit', path: 'build/maestro/report.xml', tool: 'maestro' }],
+        coverage: [{ format: 'lcov', path: 'build/reports/lcov.info' }],
+      },
+    },
   ],
   // Track B evaluation target (docs/blackbox-qa.md §10): apps/sample-shop with SHOP_TEST_API=1,
   // started by .github/workflows/explore.yml. Mutable because every run resets the shop.

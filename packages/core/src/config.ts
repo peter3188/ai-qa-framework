@@ -160,31 +160,45 @@ const kindCommandsSchema = z.object({
   mutation: z.string().min(1).optional(),
 })
 
+/** SwiftPM target name such as `CartCore` (Package.swift `.target(name:)`). */
+export const swiftTargetSchema = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must be a SwiftPM target name such as CartCore')
+
+/** `tasks` and `triggers` of one graph kind, keyed by that kind's module names. */
+function modulesOf<G extends string>(graph: G, name: z.ZodString) {
+  return z.object({
+    graph: z.literal(graph),
+    /**
+     * What `{modules}` in a command expands to, per module and kind, e.g.
+     * `{ ':core': { unit: ':core:test', mutation: ':core:pitest' } }`. Affected modules without an
+     * entry for the kind add nothing; when none add anything the step is skipped.
+     */
+    tasks: z.record(name, kindCommandsSchema).default({}),
+    /**
+     * Commands without `{modules}` (e.g. an E2E tool) run only when one of these modules is
+     * affected. Without an entry they run whenever anything in the project changed.
+     */
+    triggers: z
+      .object({
+        unit: z.array(name).optional(),
+        e2e: z.array(name).optional(),
+        mutation: z.array(name).optional(),
+      })
+      .default({}),
+  })
+}
+
 /**
  * Module-level selection inside a declared project (docs/multiplatform.md §4.3). The module graph
  * is read statically; a changed module selects itself and every module that depends on it.
+ * - `gradle`: `include(...)` in settings.gradle(.kts) and `project(":x")` dependencies.
+ * - `swiftpm`: `.target` / `.testTarget` / `.executableTarget` in Package.swift.
  */
-export const projectModulesSchema = z.object({
-  /** `gradle`: `include(...)` in settings.gradle(.kts) and `project(":x")` dependencies. */
-  graph: z.literal('gradle'),
-  /**
-   * What `{modules}` in a command expands to, per module and kind, e.g.
-   * `{ ':core': { unit: ':core:test', mutation: ':core:pitest' } }`. Affected modules without an
-   * entry for the kind add nothing; when none add anything the step is skipped.
-   */
-  tasks: z.record(modulePathSchema, kindCommandsSchema).default({}),
-  /**
-   * Commands without `{modules}` (e.g. an E2E tool) run only when one of these modules is
-   * affected. Without an entry they run whenever anything in the project changed.
-   */
-  triggers: z
-    .object({
-      unit: z.array(modulePathSchema).optional(),
-      e2e: z.array(modulePathSchema).optional(),
-      mutation: z.array(modulePathSchema).optional(),
-    })
-    .default({}),
-})
+export const projectModulesSchema = z.discriminatedUnion('graph', [
+  modulesOf('gradle', modulePathSchema),
+  modulesOf('swiftpm', swiftTargetSchema),
+])
 
 export const projectConfigSchema = z
   .object({
