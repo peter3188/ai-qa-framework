@@ -103,6 +103,7 @@ const runner: ProcessRunner = {
     if (match) active = match[1] ?? ''
     return line.includes('broken') ? 3 : 0
   },
+  capture: async () => ({ code: 0, output: '' }),
 }
 const now = () => new Date('2026-12-13T00:00:00.000Z')
 
