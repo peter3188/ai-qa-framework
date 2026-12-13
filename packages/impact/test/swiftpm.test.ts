@@ -93,7 +93,10 @@ describe('readSwiftPackageGraph', () => {
       all: false,
       modules: ['CartCoreTests'],
     })
-    expect(select('Package.swift')).toEqual({ all: true, reason: 'Package.swift: build configuration' })
+    expect(select('Package.swift')).toEqual({
+      all: true,
+      reason: 'Package.swift: build configuration',
+    })
     expect(select('App/Sources/ContentView.swift')).toEqual({
       all: true,
       reason: 'App/Sources/ContentView.swift: outside every module',
