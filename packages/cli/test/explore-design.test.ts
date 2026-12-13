@@ -1,6 +1,7 @@
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type {
   ActionOutcome,
   BrowserAction,
@@ -263,7 +264,11 @@ describe('qa explore run --req (design mode, track B3)', () => {
 
 describe('loadRequirementSpecs', () => {
   it('reads the qa-checks of the repository requirements', async () => {
-    const root = join(import.meta.dirname, '../../..')
+    // Walk up to the repository (the Stryker sandbox lives below packages/cli).
+    let root = import.meta.dirname
+    while (!existsSync(join(root, 'requirements/REQ-006.md')) && root !== dirname(root)) {
+      root = dirname(root)
+    }
     const specs = await loadRequirementSpecs(root, [
       'REQ-006',
       'REQ-007',
