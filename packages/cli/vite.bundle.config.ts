@@ -15,6 +15,8 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       input: { qa: 'src/main.ts', index: 'src/public.ts' },
+      // `qa explore` loads Playwright on demand; it is the adopter's dependency, never bundled.
+      external: [/^@playwright\//, /^playwright(-core)?(\/|$)/],
       output: {
         format: 'es',
         entryFileNames: '[name].mjs',
@@ -22,7 +24,7 @@ export default defineConfig({
       },
     },
   },
-  // Bundle every dependency; only Node built-ins stay external.
+  // Bundle every dependency; only Node built-ins and Playwright stay external.
   ssr: { noExternal: true, target: 'node' },
   logLevel: 'warn',
 })

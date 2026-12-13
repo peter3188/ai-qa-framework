@@ -31,7 +31,7 @@
 | Phase | 이름 | 핵심 산출물 | 추정 | 의존 | 상태 |
 |---|---|---|---|---|---|
 | B0 | 설계 | `docs/blackbox-qa.md`, ADR-021~027 | — | — | 이 PR |
-| B1 | 브라우저 기반·안전 | core 스키마·인터페이스, `packages/browser`(in-process), 환경 허용·요청 차단, 저널·체크포인트, 일반 오라클, 결정적 정책 | 2주 | B0 | 예정 |
+| B1 | 브라우저 기반·안전 | core 스키마·인터페이스, `packages/browser`(in-process), 환경 허용·요청 차단, 저널·체크포인트, 일반 오라클, 결정적 정책 | 2주 | B0 | PR 검토 중 (#24·#27·이 PR) |
 | B2 | 평가 샘플 | `apps/sample-shop`, 결함 카탈로그 20개, `qa explore eval`(기준선) | 1.5주 | B1 | 예정 |
 | B3 | 명세 기반 테스트 | `design` 모드, 기법별 후보 생성, 명세·일관성 오라클, 판정 5종, Replayer·최소화 | 2주 | B2 | 예정 |
 | B4 | LLM 탐색 | LLM 정책, `explore` 모드(차터·투어·오류 추정), 토큰 예산, resume | 2주 | B3 | 예정 |
@@ -238,6 +238,12 @@ DoD: 두 샘플이 REQ-001을 구현하고, 추적성 매트릭스에 웹·Andro
 - `packages/explore`: 상태 추상화·행동 서명·중복 제거, 결정적 정책, 예산(단계·시간), 저널·체크포인트
 - `packages/oracle`: 일반 오라클(5xx·예외·콘솔·`NaN` 노출·axe)
 - `qa explore run --env <name>` (결정적 정책만)
+
+구현 메모 (2026-12-13):
+- 재실행(Replayer)은 B3라서 B1의 결함 후보는 모두 `suspected`다(ADR-025: 확정은 재현 필요).
+- console error·행동 시간 초과는 잡음이 많아 비결정적 오라클로 두었다(단독으로 확정 불가). axe 접근성 오라클은 의존성 검토 후 별도 PR.
+- 비밀값을 입력한 실행은 Playwright trace를 저장하지 않는다(trace가 입력값을 기록함). 링크는 `/url`을 함께 읽어 다른 호스트 링크는 누르지 않고 `foreign-link`로 미검증 기록.
+- `qa explore` 의 Playwright는 배포 CLI 번들에 넣지 않고 실행 시 불러온다(도입 저장소가 `@playwright/test` 설치).
 
 DoD: `sample-app`을 대상으로 탐색이 끝까지 돌고 상태 그래프·저널이 남는다. 단위 테스트로 증명: production·거부 호스트에서 시작 거부, 읽기 전용 환경에서 POST 차단, 허용 목록 밖 리디렉션 시 중단, 비밀값이 저널·리포트에 없음, 같은 행동 서명 반복 없음.
 
