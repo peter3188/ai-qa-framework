@@ -323,7 +323,8 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
   }
 
   if (command === 'explore' && sub === 'run') {
-    if (!values.env) return usage('explore run needs --env <name> (qa.config blackbox.environments)')
+    if (!values.env)
+      return usage('explore run needs --env <name> (qa.config blackbox.environments)')
     const maxSteps = values['max-steps'] === undefined ? undefined : Number(values['max-steps'])
     if (maxSteps !== undefined && !(Number.isInteger(maxSteps) && maxSteps > 0)) {
       return usage(`--max-steps must be a positive integer (got ${values['max-steps']})`)

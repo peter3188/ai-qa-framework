@@ -31,7 +31,10 @@ export async function createFileStore(dir: string): Promise<FileStore> {
     dir,
     artifactPath: (name) => join(dir, 'artifacts', safeName(name)),
     async append(event: JournalEvent) {
-      await appendFile(join(dir, 'journal.ndjson'), `${JSON.stringify(journalEventSchema.parse(event))}\n`)
+      await appendFile(
+        join(dir, 'journal.ndjson'),
+        `${JSON.stringify(journalEventSchema.parse(event))}\n`,
+      )
     },
     async saveCheckpoint(data: unknown) {
       await writeAtomically('checkpoint.json', `${JSON.stringify(data)}\n`)
@@ -50,7 +53,10 @@ export async function createFileStore(dir: string): Promise<FileStore> {
       return `artifacts/${file}`
     },
     async saveRun(run: ExplorationRun) {
-      await writeAtomically('run.json', `${JSON.stringify(explorationRunSchema.parse(run), null, 2)}\n`)
+      await writeAtomically(
+        'run.json',
+        `${JSON.stringify(explorationRunSchema.parse(run), null, 2)}\n`,
+      )
     },
   }
 }

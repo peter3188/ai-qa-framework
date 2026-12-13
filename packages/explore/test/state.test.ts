@@ -9,7 +9,11 @@ import {
   routePattern,
 } from '../src/index.ts'
 
-const page = (url: string, elements: { role: string; name: string; disabled?: boolean }[], dialog = false) =>
+const page = (
+  url: string,
+  elements: { role: string; name: string; disabled?: boolean }[],
+  dialog = false,
+) =>
   observationSchema.parse({
     url,
     title: 't',
@@ -44,18 +48,39 @@ describe('abstractState', () => {
 
   it('is stable across numbers, ids and list length beyond two rows', () => {
     const a = abstractState(page('http://h/p/1', base))
-    expect(abstractState(page('http://h/p/2', [{ role: 'link', name: 'Home' }, { role: 'button', name: 'Add 7' }]))).toBe(a)
-    const rows = (n: number) => Array.from({ length: n }, () => ({ role: 'button', name: 'Remove' }))
-    expect(abstractState(page('http://h/', rows(3)))).toBe(abstractState(page('http://h/', rows(9))))
-    expect(abstractState(page('http://h/', rows(1)))).not.toBe(abstractState(page('http://h/', rows(2))))
+    expect(
+      abstractState(
+        page('http://h/p/2', [
+          { role: 'link', name: 'Home' },
+          { role: 'button', name: 'Add 7' },
+        ]),
+      ),
+    ).toBe(a)
+    const rows = (n: number) =>
+      Array.from({ length: n }, () => ({ role: 'button', name: 'Remove' }))
+    expect(abstractState(page('http://h/', rows(3)))).toBe(
+      abstractState(page('http://h/', rows(9))),
+    )
+    expect(abstractState(page('http://h/', rows(1)))).not.toBe(
+      abstractState(page('http://h/', rows(2))),
+    )
     expect(a).toMatch(/^[0-9a-f]{12}$/)
   })
 
   it('changes with the route, the elements, their enabled state and an open dialog', () => {
     const a = abstractState(page('http://h/p/1', base))
     expect(abstractState(page('http://h/q/1', base))).not.toBe(a)
-    expect(abstractState(page('http://h/p/1', [base[0] as { role: string; name: string }]))).not.toBe(a)
-    expect(abstractState(page('http://h/p/1', [base[0] as { role: string; name: string }, { role: 'button', name: 'Add 1', disabled: true }]))).not.toBe(a)
+    expect(
+      abstractState(page('http://h/p/1', [base[0] as { role: string; name: string }])),
+    ).not.toBe(a)
+    expect(
+      abstractState(
+        page('http://h/p/1', [
+          base[0] as { role: string; name: string },
+          { role: 'button', name: 'Add 1', disabled: true },
+        ]),
+      ),
+    ).not.toBe(a)
     expect(abstractState(page('http://h/p/1', base, true))).not.toBe(a)
   })
 })
@@ -89,9 +114,15 @@ describe('actionSignature', () => {
     expect(actionSignature('s', { kind: 'fill', ref: 'e1', value: '5' }, button)).toBe(
       actionSignature('s', { kind: 'fill', ref: 'e9', value: '7' }, button),
     )
-    expect(actionSignature('s', { kind: 'fill', ref: 'e1', value: { secret: 'QA_PW' } }, button)).toBe('s|fill|button|Add #|secret')
-    expect(actionSignature('s', { kind: 'navigate', path: '/p/1?x=2' })).toBe('s|navigate|-|-|/p/:id?x')
-    expect(actionSignature('s', { kind: 'select', ref: 'e1', option: 'L' }, button)).toBe('s|select|button|Add #|L')
+    expect(
+      actionSignature('s', { kind: 'fill', ref: 'e1', value: { secret: 'QA_PW' } }, button),
+    ).toBe('s|fill|button|Add #|secret')
+    expect(actionSignature('s', { kind: 'navigate', path: '/p/1?x=2' })).toBe(
+      's|navigate|-|-|/p/:id?x',
+    )
+    expect(actionSignature('s', { kind: 'select', ref: 'e1', option: 'L' }, button)).toBe(
+      's|select|button|Add #|L',
+    )
     expect(actionSignature('s', { kind: 'press', key: 'Enter' })).toBe('s|press|-|-|Enter')
     expect(actionSignature('s', { kind: 'wait', for: 'dialog' })).toBe('s|wait|-|-|dialog')
     expect(actionSignature('s', { kind: 'back' })).toBe('s|back|-|-|')

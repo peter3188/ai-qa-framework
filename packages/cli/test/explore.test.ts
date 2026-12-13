@@ -30,7 +30,9 @@ function fakeDriver(calls: string[] = []): BrowserDriver {
       return {
         url: `${BASE}/`,
         title: 'Home',
-        snapshot: broken ? '- heading "Total: NaN"\n- button "Buy"' : '- heading "Total: 0"\n- button "Buy"',
+        snapshot: broken
+          ? '- heading "Total: NaN"\n- button "Buy"'
+          : '- heading "Total: 0"\n- button "Buy"',
         elements: [{ ref: 'e1', role: 'button', name: 'Buy', disabled: false }],
         events,
       }
@@ -39,7 +41,13 @@ function fakeDriver(calls: string[] = []): BrowserDriver {
       calls.push(action.kind)
       if (action.kind === 'click') {
         broken = true
-        pending.push({ kind: 'response', method: 'POST', url: `${BASE}/api/buy`, status: 500, resourceType: 'fetch' })
+        pending.push({
+          kind: 'response',
+          method: 'POST',
+          url: `${BASE}/api/buy`,
+          status: 500,
+          resourceType: 'fetch',
+        })
       }
       return { ok: true, durationMs: 1 }
     },
@@ -68,13 +76,19 @@ describe('qa explore run: refusals (docs/blackbox-qa.md §9.1)', () => {
     await config({ environments: [ENV] })
     const result = await exploreRun({ cwd, env: 'staging', driver: fakeDriver() })
     expect(result.exitCode).toBe(1)
-    expect(result.stdout).toContain('환경 "staging" 이(가) qa.config blackbox.environments 에 없습니다. 선언된 환경: local')
+    expect(result.stdout).toContain(
+      '환경 "staging" 이(가) qa.config blackbox.environments 에 없습니다. 선언된 환경: local',
+    )
     expect(result.stdout).toContain('탐색을 시작하지 않았습니다.')
-    expect((await exploreRun({ cwd, env: 'x', driver: fakeDriver() })).stdout).toContain('선언된 환경: local')
+    expect((await exploreRun({ cwd, env: 'x', driver: fakeDriver() })).stdout).toContain(
+      '선언된 환경: local',
+    )
   })
 
   it('says when no environment is declared at all', async () => {
-    expect((await exploreRun({ cwd, env: 'local', driver: fakeDriver() })).stdout).toContain('선언된 환경: (없음)')
+    expect((await exploreRun({ cwd, env: 'local', driver: fakeDriver() })).stdout).toContain(
+      '선언된 환경: (없음)',
+    )
   })
 
   it('refuses production and denied hosts before opening a browser', async () => {
@@ -121,7 +135,9 @@ describe('qa explore run', () => {
 
     const dir = join(cwd, '.qa/explore/r1')
     const runJson = JSON.parse(await readFile(join(dir, 'run.json'), 'utf8'))
-    expect(runJson.findings.map((f: { oracle: string; verdict: string }) => [f.oracle, f.verdict])).toEqual([
+    expect(
+      runJson.findings.map((f: { oracle: string; verdict: string }) => [f.oracle, f.verdict]),
+    ).toEqual([
       ['http-5xx', 'suspected'],
       ['raw-value-leak', 'suspected'],
     ])
@@ -134,7 +150,14 @@ describe('qa explore run', () => {
 
   it('names runs by time when no id is given, under --out', async () => {
     await config({ environments: [ENV] })
-    const result = await exploreRun({ cwd, env: 'local', out: 'runs', maxSteps: 1, driver: fakeDriver(), now: fixedNow })
+    const result = await exploreRun({
+      cwd,
+      env: 'local',
+      out: 'runs',
+      maxSteps: 1,
+      driver: fakeDriver(),
+      now: fixedNow,
+    })
     expect(result.stdout).toMatch(/결과: .*runs\/20261213-010203-[a-z0-9]{1,4}\n$/)
   })
 
@@ -148,12 +171,25 @@ describe('qa explore run', () => {
       },
       capture: async () => ({ code: 0, output: '' }),
     })
-    const ok = await exploreRun({ cwd, env: 'local', runId: 'r2', maxSteps: 1, driver: fakeDriver(), runner: runner(0) })
+    const ok = await exploreRun({
+      cwd,
+      env: 'local',
+      runId: 'r2',
+      maxSteps: 1,
+      driver: fakeDriver(),
+      runner: runner(0),
+    })
     expect(ok.exitCode).toBe(0)
     expect(commands).toEqual(['sh -c npm run reset', 'sh -c npm run reset'])
 
     const calls: string[] = []
-    const failed = await exploreRun({ cwd, env: 'local', runId: 'r3', driver: fakeDriver(calls), runner: runner(2) })
+    const failed = await exploreRun({
+      cwd,
+      env: 'local',
+      runId: 'r3',
+      driver: fakeDriver(calls),
+      runner: runner(2),
+    })
     expect(failed.exitCode).toBe(1)
     expect(failed.stdout).toContain('resetCommand 가 실패했습니다: npm run reset')
     expect(calls).toEqual([])
@@ -167,7 +203,10 @@ describe('qa explore run', () => {
       expect(result.stdout).toContain(`--max-steps must be a positive integer (got ${bad})`)
     }
     // A declared-environment check happens before any browser is needed.
-    const refused = await run(['explore', 'run', '--env', 'nope', '--max-steps', '2', '--run-id', 'x', '--out', 'o'], cwd)
+    const refused = await run(
+      ['explore', 'run', '--env', 'nope', '--max-steps', '2', '--run-id', 'x', '--out', 'o'],
+      cwd,
+    )
     expect(refused.stdout).toContain('환경 "nope"')
   })
 })
@@ -185,6 +224,8 @@ describe('genericJudge', () => {
     const failed = results.filter((r) => !r.passed)
     expect(failed.map((r) => r.oracle)).toEqual(['uncaught-exception'])
     expect(genericJudge.verdictOf(failed[0] as (typeof failed)[number])).toBe('suspected')
-    expect(genericJudge.key(failed[0] as (typeof failed)[number], 's')).toBe('uncaught-exception|s|boom')
+    expect(genericJudge.key(failed[0] as (typeof failed)[number], 's')).toBe(
+      'uncaught-exception|s|boom',
+    )
   })
 })

@@ -16,7 +16,13 @@ import {
   type ResolvedEnvironment,
 } from '@aqf/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createFileStore, explore, readJournal, renderRunMarkdown, type Judge } from '../src/index.ts'
+import {
+  createFileStore,
+  explore,
+  readJournal,
+  renderRunMarkdown,
+  type Judge,
+} from '../src/index.ts'
 
 const BASE = 'http://127.0.0.1:3100'
 
@@ -58,7 +64,9 @@ class FakeSite implements BrowserDriver {
     return {
       url: `${BASE}${this.path}`,
       title: this.path,
-      snapshot: this.elements().map((e) => `- ${e.role} "${e.name}"`).join('\n'),
+      snapshot: this.elements()
+        .map((e) => `- ${e.role} "${e.name}"`)
+        .join('\n'),
       elements: this.elements().map((e, i) => ({
         ref: `e${i + 1}`,
         role: e.role,
@@ -71,7 +79,9 @@ class FakeSite implements BrowserDriver {
   }
   async act(action: BrowserAction): Promise<ActionOutcome> {
     if (this.stopped) return { ok: false, durationMs: 0, error: this.stopped, stop: this.stopped }
-    this.calls.push(`${action.kind} ${'ref' in action ? action.ref : 'path' in action ? action.path : ''}`.trim())
+    this.calls.push(
+      `${action.kind} ${'ref' in action ? action.ref : 'path' in action ? action.path : ''}`.trim(),
+    )
     if (action.kind === 'click') {
       const element = this.elements()[Number(action.ref.slice(1)) - 1]
       if (!element) return { ok: false, durationMs: 1, error: 'unknown ref' }
@@ -115,7 +125,15 @@ const SITE: Record<string, FakeElement[]> = {
     {
       role: 'button',
       name: 'Checkout',
-      events: [{ kind: 'response', method: 'POST', url: `${BASE}/api/order`, status: 500, resourceType: 'fetch' }],
+      events: [
+        {
+          kind: 'response',
+          method: 'POST',
+          url: `${BASE}/api/order`,
+          status: 500,
+          resourceType: 'fetch',
+        },
+      ],
     },
     { role: 'link', name: 'Home', url: '/', to: '/' },
   ],
@@ -233,7 +251,10 @@ describe('explore (deterministic policy)', () => {
       steps: ['link "Cart" 클릭', 'button "Checkout" 클릭'],
       actions: [
         { action: { kind: 'click', ref: 'e1' }, locator: { role: 'link', name: 'Cart', nth: 0 } },
-        { action: { kind: 'click', ref: 'e1' }, locator: { role: 'button', name: 'Checkout', nth: 0 } },
+        {
+          action: { kind: 'click', ref: 'e1' },
+          locator: { role: 'button', name: 'Checkout', nth: 0 },
+        },
       ],
       reproduction: { attempts: 0, reproduced: 0 },
       url: `${BASE}/cart`,
@@ -277,14 +298,26 @@ describe('explore (deterministic policy)', () => {
   })
 
   it('stops for safety when the driver says so, and records it', async () => {
-    const site = new FakeSite({ '/': [{ role: 'button', name: 'Go', stop: '허용 목록 밖으로 이동: evil.test' }] })
+    const site = new FakeSite({
+      '/': [{ role: 'button', name: 'Go', stop: '허용 목록 밖으로 이동: evil.test' }],
+    })
     const { result, events } = await run(site)
     expect(result.stopReason).toBe('safety-stop')
-    expect(events.at(-1)).toMatchObject({ type: 'stop', reason: 'safety-stop', detail: '허용 목록 밖으로 이동: evil.test' })
+    expect(events.at(-1)).toMatchObject({
+      type: 'stop',
+      reason: 'safety-stop',
+      detail: '허용 목록 밖으로 이동: evil.test',
+    })
   })
 
   it('treats a failing service as not verified and stops after three such errors', async () => {
-    const down: BrowserEvent = { kind: 'response', method: 'GET', url: `${BASE}/env`, status: 503, resourceType: 'document' }
+    const down: BrowserEvent = {
+      kind: 'response',
+      method: 'GET',
+      url: `${BASE}/env`,
+      status: 503,
+      resourceType: 'document',
+    }
     const site = new FakeSite({
       '/': [
         { role: 'button', name: 'A', events: [down] },
@@ -303,10 +336,15 @@ describe('explore (deterministic policy)', () => {
     const site = new FakeSite({ '/': [{ role: 'button', name: 'A' }] })
     site.act = async (action) => {
       site.calls.push(action.kind)
-      return action.kind === 'click' ? { ok: false, durationMs: 1, error: 'Timeout' } : { ok: true, durationMs: 1 }
+      return action.kind === 'click'
+        ? { ok: false, durationMs: 1, error: 'Timeout' }
+        : { ok: true, durationMs: 1 }
     }
     const { result } = await run(site)
-    expect(result.notVerified).toContainEqual({ reason: 'action-failed', detail: 'button "A" 클릭: Timeout' })
+    expect(result.notVerified).toContainEqual({
+      reason: 'action-failed',
+      detail: 'button "A" 클릭: Timeout',
+    })
   })
 
   it('returns to a known state that still has untried actions', async () => {
@@ -333,14 +371,17 @@ describe('explore (deterministic policy)', () => {
     })
     // Back never leaves /trap here, so the explorer must navigate.
     const act = site.act.bind(site)
-    site.act = async (action) => (action.kind === 'back' ? { ok: true, durationMs: 1 } : act(action))
+    site.act = async (action) =>
+      action.kind === 'back' ? { ok: true, durationMs: 1 } : act(action)
     await run(site, { candidateOptions: { inputs: [] } })
     expect(site.calls).toContain('navigate /')
     expect(site.calls).toContain('click e2')
   })
 
   it('saves a screenshot per finding and the trace when artifacts are enabled', async () => {
-    const { result, site } = await run(undefined, { artifactPath: (name) => `/runs/r1/artifacts/${name}` })
+    const { result, site } = await run(undefined, {
+      artifactPath: (name) => `/runs/r1/artifacts/${name}`,
+    })
     expect(site.calls).toContain('trace start')
     expect(site.calls).toContain('screenshot /runs/r1/artifacts/F-r1-1.png')
     expect(site.calls).toContain('trace stop /runs/r1/artifacts/trace.zip')
@@ -397,7 +438,9 @@ describe('file store + report', () => {
     expect(journal.at(-1)?.type).toBe('stop')
     expect(await store.loadCheckpoint()).toMatchObject({ step: result.usage.steps })
     expect(JSON.parse(await readFile(join(store.dir, 'run.json'), 'utf8'))).toEqual(result)
-    expect(await store.saveArtifact('../../evil name.png', new Uint8Array([1]))).toBe('artifacts/evil_name.png')
+    expect(await store.saveArtifact('../../evil name.png', new Uint8Array([1]))).toBe(
+      'artifacts/evil_name.png',
+    )
     expect(store.artifactPath('a/b.zip')).toBe(join(store.dir, 'artifacts', 'b.zip'))
 
     const markdown = renderRunMarkdown(result)
@@ -406,7 +449,9 @@ describe('file store + report', () => {
     expect(markdown).toContain('| F-r1-1 | suspected |')
     expect(markdown).toContain('1. link "Cart" 클릭')
     expect(markdown).toContain('- risky-action: button "Delete all"')
-    expect(renderRunMarkdown({ ...result, findings: [], notVerified: [] })).toContain('결함 후보 없음')
+    expect(renderRunMarkdown({ ...result, findings: [], notVerified: [] })).toContain(
+      '결함 후보 없음',
+    )
   })
 
   it('rethrows unreadable checkpoints', async () => {

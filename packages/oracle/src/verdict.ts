@@ -7,7 +7,10 @@ import {
 } from '@aqf/core'
 
 /** Runs every oracle on one transition and validates the results against the core schema. */
-export async function checkAll(oracles: readonly Oracle[], input: OracleInput): Promise<OracleResult[]> {
+export async function checkAll(
+  oracles: readonly Oracle[],
+  input: OracleInput,
+): Promise<OracleResult[]> {
   const results: OracleResult[] = []
   for (const oracle of oracles) {
     for (const result of await oracle.check(input)) results.push(oracleResultSchema.parse(result))

@@ -5,14 +5,24 @@ type Result = Omit<OracleResult, 'environmentError'> & { environmentError?: bool
 const SOURCE = 'generic'
 
 function pass(oracle: string, expected: string): Result {
-  return { oracle, kind: 'generic', passed: true, expected, source: SOURCE, actual: '-', deterministic: true }
+  return {
+    oracle,
+    kind: 'generic',
+    passed: true,
+    expected,
+    source: SOURCE,
+    actual: '-',
+    deterministic: true,
+  }
 }
 
 /** A deterministic generic oracle: `failures` returns what went wrong, nothing means pass. */
 function oracle(
   name: string,
   expected: string,
-  failures: (input: OracleInput) => Omit<Result, 'oracle' | 'kind' | 'expected' | 'source' | 'passed'>[],
+  failures: (
+    input: OracleInput,
+  ) => Omit<Result, 'oracle' | 'kind' | 'expected' | 'source' | 'passed'>[],
 ): Oracle {
   return {
     name,
@@ -70,12 +80,20 @@ export const consoleErrorOracle = oracle('console-error', '콘솔 error 없음',
   ),
 )
 
-export const brokenLinkOracle = oracle('broken-link', '같은 호스트의 문서·리소스가 404가 아님', (input) =>
-  input.after.events.flatMap((event) =>
-    event.kind === 'response' && event.status === 404 && sameHost(input, event.url)
-      ? [{ actual: `${event.method} ${event.url} → 404 (${event.resourceType})`, deterministic: true }]
-      : [],
-  ),
+export const brokenLinkOracle = oracle(
+  'broken-link',
+  '같은 호스트의 문서·리소스가 404가 아님',
+  (input) =>
+    input.after.events.flatMap((event) =>
+      event.kind === 'response' && event.status === 404 && sameHost(input, event.url)
+        ? [
+            {
+              actual: `${event.method} ${event.url} → 404 (${event.resourceType})`,
+              deterministic: true,
+            },
+          ]
+        : [],
+    ),
 )
 
 // Programming values that leaked into the UI. `null` is left out: it is a legitimate word.

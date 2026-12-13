@@ -102,7 +102,10 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
     for (;;) {
       const state = abstractState(observation)
       const newState = !states.has(state)
-      states.set(state, { path: pathOf(observation.url), pending: states.get(state)?.pending ?? true })
+      states.set(state, {
+        path: pathOf(observation.url),
+        pending: states.get(state)?.pending ?? true,
+      })
       history.push(state)
       await journal({
         type: 'observe',
@@ -114,7 +117,12 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
       })
 
       // ---- Oracles judge the transition (ADR-023: they never see why the action was chosen).
-      const results = await judge.check({ before, action: lastAction, outcome: lastOutcome, after: observation })
+      const results = await judge.check({
+        before,
+        action: lastAction,
+        outcome: lastOutcome,
+        after: observation,
+      })
       let newVerdict = false
       let allPassed = true
       for (const result of results) {
@@ -124,7 +132,10 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
         allPassed = false
         if (verdict === 'not-verified') {
           environmentErrors++
-          notVerified.set(`env|${result.actual}`, { reason: 'environment-error', detail: result.actual })
+          notVerified.set(`env|${result.actual}`, {
+            reason: 'environment-error',
+            detail: result.actual,
+          })
           continue
         }
         const key = judge.key(result, state)
@@ -151,7 +162,10 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
       else if (elapsedMs >= budgets.maxWallMinutes * 60_000) {
         stop = { reason: 'max-wall-time', detail: `${Math.round(elapsedMs / 1000)}s` }
       } else if (noProgress >= budgets.noProgressLimit) {
-        stop = { reason: 'no-progress', detail: `${noProgress} steps without a new state or verdict` }
+        stop = {
+          reason: 'no-progress',
+          detail: `${noProgress} steps without a new state or verdict`,
+        }
       }
       if (stop) break
 
@@ -161,10 +175,17 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
       }
 
       // ---- Choose the next action (deterministic policy).
-      const { candidates: all, skipped } = candidates(observation, state, environment, options.candidateOptions)
-      for (const s of skipped) notVerified.set(`${s.reason}|${s.detail}`, { reason: s.reason, detail: s.detail })
+      const { candidates: all, skipped } = candidates(
+        observation,
+        state,
+        environment,
+        options.candidateOptions,
+      )
+      for (const s of skipped)
+        notVerified.set(`${s.reason}|${s.detail}`, { reason: s.reason, detail: s.detail })
       const open = all.filter(
-        (c) => !banned.has(c.signature) && (tried.get(c.signature) ?? 0) < budgets.maxRepeatPerSignature,
+        (c) =>
+          !banned.has(c.signature) && (tried.get(c.signature) ?? 0) < budgets.maxRepeatPerSignature,
       )
       const info = states.get(state) as StateInfo
       info.pending = open.length > 1
@@ -227,7 +248,11 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
     await driver.close()
   }
 
-  async function finding(result: OracleResult, verdict: Verdict, page: Observation): Promise<Finding> {
+  async function finding(
+    result: OracleResult,
+    verdict: Verdict,
+    page: Observation,
+  ): Promise<Finding> {
     const id = `F-${runId}-${findings.size + 1}`
     let screenshot: string | undefined
     if (options.artifactPath) {
@@ -237,7 +262,12 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
     }
     return {
       id,
-      verdict: verdict === 'confirmed' ? 'confirmed' : verdict === 'spec-question' ? 'spec-question' : 'suspected',
+      verdict:
+        verdict === 'confirmed'
+          ? 'confirmed'
+          : verdict === 'spec-question'
+            ? 'spec-question'
+            : 'suspected',
       title: `${result.oracle}: ${result.actual}`.slice(0, 160),
       severity: result.deterministic ? 'sev3' : 'sev4',
       refs: [],
@@ -246,7 +276,10 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
       source: result.source,
       actual: result.actual,
       steps: trail.map((t) => t.step),
-      actions: trail.map((t) => ({ action: t.action, ...(t.locator ? { locator: t.locator } : {}) })),
+      actions: trail.map((t) => ({
+        action: t.action,
+        ...(t.locator ? { locator: t.locator } : {}),
+      })),
       // Replay (B3) fills this in; until then nothing is confirmed (ADR-025).
       reproduction: { attempts: 0, reproduced: 0 },
       evidence: {

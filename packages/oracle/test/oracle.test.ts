@@ -1,4 +1,9 @@
-import { observationSchema, type BrowserEvent, type OracleInput, type OracleResult } from '@aqf/core'
+import {
+  observationSchema,
+  type BrowserEvent,
+  type OracleInput,
+  type OracleResult,
+} from '@aqf/core'
 import { describe, expect, it } from 'vitest'
 import {
   actionTimeoutOracle,
@@ -14,7 +19,13 @@ import {
 } from '../src/index.ts'
 
 const page = (events: BrowserEvent[] = [], snapshot = '- heading "Cart"') =>
-  observationSchema.parse({ url: 'http://127.0.0.1:3100/cart', title: 'Cart', snapshot, elements: [], events })
+  observationSchema.parse({
+    url: 'http://127.0.0.1:3100/cart',
+    title: 'Cart',
+    snapshot,
+    elements: [],
+    events,
+  })
 
 const input = (after = page(), extra: Partial<OracleInput> = {}): OracleInput => ({
   before: null,
@@ -24,7 +35,11 @@ const input = (after = page(), extra: Partial<OracleInput> = {}): OracleInput =>
   ...extra,
 })
 
-const response = (status: number, url = 'http://127.0.0.1:3100/api/cart', resourceType = 'fetch'): BrowserEvent => ({
+const response = (
+  status: number,
+  url = 'http://127.0.0.1:3100/api/cart',
+  resourceType = 'fetch',
+): BrowserEvent => ({
   kind: 'response',
   method: 'GET',
   url,
@@ -59,12 +74,28 @@ describe('generic oracles (docs/blackbox-qa.md §5.2)', () => {
       ),
     )
     expect(results).toEqual([
-      expect.objectContaining({ passed: false, actual: 'GET http://127.0.0.1:3100/api/cart → 500', environmentError: false, deterministic: true }),
-      expect.objectContaining({ actual: 'GET http://127.0.0.1:3100/ → 503', environmentError: true }),
-      expect.objectContaining({ actual: 'GET http://127.0.0.1:3100/api/cart → 503', environmentError: false }),
+      expect.objectContaining({
+        passed: false,
+        actual: 'GET http://127.0.0.1:3100/api/cart → 500',
+        environmentError: false,
+        deterministic: true,
+      }),
+      expect.objectContaining({
+        actual: 'GET http://127.0.0.1:3100/ → 503',
+        environmentError: true,
+      }),
+      expect.objectContaining({
+        actual: 'GET http://127.0.0.1:3100/api/cart → 503',
+        environmentError: false,
+      }),
     ])
     const [first] = results
-    expect(first).toMatchObject({ oracle: 'http-5xx', kind: 'generic', expected: 'HTTP 5xx 응답 없음', source: 'generic' })
+    expect(first).toMatchObject({
+      oracle: 'http-5xx',
+      kind: 'generic',
+      expected: 'HTTP 5xx 응답 없음',
+      source: 'generic',
+    })
   })
 
   it('reports uncaught exceptions as deterministic and console errors as not', async () => {
@@ -74,7 +105,11 @@ describe('generic oracles (docs/blackbox-qa.md §5.2)', () => {
       { kind: 'console', level: 'warning', text: 'meh' },
     ]
     expect(await uncaughtExceptionOracle.check(input(page(events)))).toEqual([
-      expect.objectContaining({ passed: false, actual: 'TypeError: x is undefined', deterministic: true }),
+      expect.objectContaining({
+        passed: false,
+        actual: 'TypeError: x is undefined',
+        deterministic: true,
+      }),
     ])
     expect(await consoleErrorOracle.check(input(page(events)))).toEqual([
       expect.objectContaining({ passed: false, actual: 'boom', deterministic: false }),
@@ -92,7 +127,10 @@ describe('generic oracles (docs/blackbox-qa.md §5.2)', () => {
       ),
     )
     expect(results).toEqual([
-      expect.objectContaining({ passed: false, actual: 'GET http://127.0.0.1:3100/missing → 404 (document)' }),
+      expect.objectContaining({
+        passed: false,
+        actual: 'GET http://127.0.0.1:3100/missing → 404 (document)',
+      }),
     ])
   })
 
@@ -111,20 +149,34 @@ describe('generic oracles (docs/blackbox-qa.md §5.2)', () => {
     )
     const before = page([], '- text: total undefined')
     const results = await rawValueOracle.check(input(after, { before }))
-    expect(results.map((r) => r.actual)).toEqual(['- heading "Total: NaN원"', '- text: "[object Object]"'])
+    expect(results.map((r) => r.actual)).toEqual([
+      '- heading "Total: NaN원"',
+      '- text: "[object Object]"',
+    ])
     expect(results.every((r) => r.deterministic && !r.passed)).toBe(true)
-    expect((await rawValueOracle.check(input(after)))).toHaveLength(3)
+    expect(await rawValueOracle.check(input(after))).toHaveLength(3)
   })
 
   it('treats a timed-out action as a soft failure', async () => {
-    const timedOut = { ok: false, durationMs: 5000, error: 'locator.click: Timeout 5000ms exceeded.' }
+    const timedOut = {
+      ok: false,
+      durationMs: 5000,
+      error: 'locator.click: Timeout 5000ms exceeded.',
+    }
     expect(await actionTimeoutOracle.check(input(page(), { outcome: timedOut }))).toEqual([
       expect.objectContaining({ passed: false, deterministic: false, actual: timedOut.error }),
     ])
     expect(
-      (await actionTimeoutOracle.check(input(page(), { outcome: { ok: false, durationMs: 1, error: 'unknown ref' } })))[0]?.passed,
+      (
+        await actionTimeoutOracle.check(
+          input(page(), { outcome: { ok: false, durationMs: 1, error: 'unknown ref' } }),
+        )
+      )[0]?.passed,
     ).toBe(true)
-    expect((await actionTimeoutOracle.check(input(page(), { outcome: { ok: true, durationMs: 1 } })))[0]?.passed).toBe(true)
+    expect(
+      (await actionTimeoutOracle.check(input(page(), { outcome: { ok: true, durationMs: 1 } })))[0]
+        ?.passed,
+    ).toBe(true)
   })
 })
 

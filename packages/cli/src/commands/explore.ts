@@ -81,7 +81,8 @@ export async function exploreRun(options: ExploreRunOptions): Promise<CommandRes
     if (code !== 0) process.stdout.write(`resetCommand (${when}) exit ${code}\n`)
     return code === 0
   }
-  if (!(await reset('before'))) return refuse([`resetCommand 가 실패했습니다: ${environment.resetCommand}`])
+  if (!(await reset('before')))
+    return refuse([`resetCommand 가 실패했습니다: ${environment.resetCommand}`])
 
   const store = await createFileStore(resolve(options.cwd, options.out ?? config.runsDir, runId))
   const budgets = {

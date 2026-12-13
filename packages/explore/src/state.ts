@@ -25,7 +25,10 @@ export function routePattern(url: string): string {
 
 /** Numbers vary (prices, counts, dates): they do not make a new state. */
 export function normalizeName(name: string): string {
-  return name.replaceAll(/\d+(?:[.,]\d+)*/g, '#').replaceAll(/\s+/g, ' ').trim()
+  return name
+    .replaceAll(/\d+(?:[.,]\d+)*/g, '#')
+    .replaceAll(/\s+/g, ' ')
+    .trim()
 }
 
 const short = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12)

@@ -83,7 +83,10 @@ export function candidates(
         skipped.push({ reason: 'risky-action', detail: `${element.role} "${element.name}"` })
         continue
       }
-      if (element.url !== undefined && !isHostAllowed(environment, resolve(element.url, observation.url))) {
+      if (
+        element.url !== undefined &&
+        !isHostAllowed(environment, resolve(element.url, observation.url))
+      ) {
         skipped.push({ reason: 'foreign-link', detail: element.url })
         continue
       }

@@ -20,18 +20,24 @@ test('qa explore run explores the sample app within its budget', async () => {
     expect(result.exitCode, result.stdout).toBe(0)
 
     const dir = join(cwd, '.qa/explore/e2e')
-    const run = explorationRunSchema.parse(JSON.parse(await readFile(join(dir, 'run.json'), 'utf8')))
+    const run = explorationRunSchema.parse(
+      JSON.parse(await readFile(join(dir, 'run.json'), 'utf8')),
+    )
     expect(['no-candidates', 'no-progress', 'max-steps']).toContain(run.stopReason)
     expect(run.usage.steps).toBeGreaterThan(5)
     expect(run.coverage.transitions).toBeGreaterThan(5)
     // Nothing is confirmed before replay exists (ADR-025), and the clean sample app has no
     // server errors or uncaught exceptions.
     expect(run.verdicts.confirmed).toBe(0)
-    expect(run.findings.filter((f) => ['http-5xx', 'uncaught-exception'].includes(f.oracle))).toEqual([])
+    expect(
+      run.findings.filter((f) => ['http-5xx', 'uncaught-exception'].includes(f.oracle)),
+    ).toEqual([])
 
     const journal = await readFile(join(dir, 'journal.ndjson'), 'utf8')
     expect(journal).toContain('"type":"act"')
-    expect(JSON.parse(await readFile(join(dir, 'checkpoint.json'), 'utf8'))).toHaveProperty('states')
+    expect(JSON.parse(await readFile(join(dir, 'checkpoint.json'), 'utf8'))).toHaveProperty(
+      'states',
+    )
     expect(await readFile(join(dir, 'report.md'), 'utf8')).toContain('## 블랙박스 탐색 e2e')
   } finally {
     await rm(cwd, { recursive: true, force: true })
