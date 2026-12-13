@@ -1,0 +1,102 @@
+# Risk-based auto-merge (docs/qa-strategy.md §5.4).
+# When `ci` passes on a pull request: `qa risk` classifies it. Low risk merges at once; high risk
+# (gate rules, workflows, security, dependencies, deleted tests, large or breaking changes) gets
+# the `risk:high` label and waits for a person. The label `hold` stops auto-merge.
+#
+# Security: runs this repository's default-branch code; the pull request's commits are only diffed,
+# never executed. Fork pull requests are skipped.
+name: auto-merge
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  decide:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.pull_requests[0].number
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      CI_RESULT: ${{ github.event.workflow_run.conclusion }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - name: Pull request state
+        id: pr
+        run: |
+          gh pr view "$PR" --json state,isDraft,headRefOid,baseRefOid,title,labels > "$RUNNER_TEMP/pr.json"
+          node -e '
+            const p = require(process.argv[1]);
+            const out = [
+              `state=${p.state}`, `draft=${p.isDraft}`, `head=${p.headRefOid}`, `base=${p.baseRefOid}`,
+              `labels=${p.labels.map((l) => l.name).join(",")}`,
+            ];
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
+          ' "$RUNNER_TEMP/pr.json"
+          git fetch -q origin "pull/$PR/head"
+      - name: qa risk
+        id: risk
+        if: steps.pr.outputs.state == 'OPEN' && steps.pr.outputs.head == env.HEAD_SHA
+        env:
+          BASE: ${{ steps.pr.outputs.base }}
+          LABELS: ${{ steps.pr.outputs.labels }}
+        run: |
+          title=$(node -e 'console.log(require(process.argv[1]).title)' "$RUNNER_TEMP/pr.json")
+          npm run qa -- risk --base "$BASE" --head "$HEAD_SHA" --title "$title" --labels "$LABELS" --summary "$GITHUB_STEP_SUMMARY"
+          echo "level=$(node -e 'console.log(require("./reports/risk/risk.json").level)')" >> "$GITHUB_OUTPUT"
+      - name: Label
+        if: steps.risk.outputs.level
+        env:
+          LEVEL: ${{ steps.risk.outputs.level }}
+        run: |
+          gh label create risk:high --color B60205 --description "사람 확인 후 머지 (docs/qa-strategy.md §5.4)" --force > /dev/null
+          gh label create risk:low --color 0E8A16 --description "CI 통과 시 자동 머지" --force > /dev/null
+          other=$([ "$LEVEL" = high ] && echo low || echo high)
+          gh pr edit "$PR" --add-label "risk:$LEVEL" --remove-label "risk:$other" > /dev/null
+      - name: Ask a person (high risk)
+        if: steps.risk.outputs.level == 'high'
+        run: |
+          marker='<!-- aqf-risk -->'
+          { echo "$marker"; cat reports/risk/risk.md; echo; echo "CI는 $CI_RESULT 입니다. 위 이유로 자동 머지하지 않습니다. 확인 후 직접 머지해 주세요."; } > "$RUNNER_TEMP/comment.md"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+      - name: Merge (low risk, CI passed)
+        if: >-
+          steps.risk.outputs.level == 'low' && env.CI_RESULT == 'success' &&
+          steps.pr.outputs.draft == 'false' && !contains(format(',{0},', steps.pr.outputs.labels), ',hold,')
+        run: |
+          gh pr merge "$PR" --merge --match-head-commit "$HEAD_SHA"
+          # A merge made with GITHUB_TOKEN starts no push workflow: run main CI explicitly
+          # (Quality Gate on main, then dashboard.yml records it).
+          gh workflow run ci.yml --ref main

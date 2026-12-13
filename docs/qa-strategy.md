@@ -85,6 +85,20 @@
   - 격리는 숨기는 장치가 아니다. G9는 격리된 실패와 현재 격리 중인 개수를 매 실행 Gate 코멘트에 보여 준다.
 - G9의 error 승격(§5.1)은 임계값 변경이므로, nightly 데이터가 쌓인 뒤 별도 PR로 한다.
 
+### 5.4 위험도 기반 자동 머지
+
+2026-12-13 결정: 낮은 위험의 변경은 CI(Quality Gate) 통과 시 자동 머지하고, 높은 위험만 사람이 확인한다. Gate를 신뢰할 수 있는 범위만 자동화하고, Gate 자체를 바꾸는 변경은 사람이 본다.
+
+| 위험도 | 기준 (`qa risk`, 하나라도 해당하면 높음) | 처리 |
+|---|---|---|
+| **높음** | `.github/**`(워크플로·권한), `qa.config.*`(임계값·격리), `CLAUDE.md`, `docs/qa-strategy.md`, `packages/gate/src/**`(판정 규칙), `packages/core/src/config.ts`(기본 임계값), 배포 스크립트 / 의존성 추가·변경·삭제 / 테스트 파일 삭제 / 1,500줄 초과 / 제목에 `!`(호환성 깨짐) / `risk:high` 라벨 | `risk:high` 라벨 + 이유 코멘트. **사람이 확인 후 머지** |
+| **낮음** | 그 외: 버그 수정, 기능 추가·수정, 테스트 추가, 문서, 샘플 앱 | CI 통과 시 `auto-merge.yml`이 **자동 머지** 후 main CI 실행 |
+
+- 기준은 `qa.config`의 `autoMerge`(`highRiskPaths`, `maxChangedLines`)로 바꿀 수 있다. 단 `qa.config` 변경 자체가 높음이라 사람이 본다.
+- `hold` 라벨이 있으면 자동 머지하지 않는다. Draft PR도 머지하지 않는다.
+- 판정은 PR이 아닌 main의 코드로 실행하며 PR 커밋은 diff만 본다. fork PR은 대상이 아니다.
+- **후속 지표**: 자동 머지된 PR 중 이후 장애(INC)·되돌리기로 이어진 비율을 대시보드에 추가하고, 이 비율이 낮게 유지되면 높음 기준을 좁힌다.
+
 ### 5.2 결과 표시
 - GitHub Job Summary(표), PR 스티키 코멘트(규칙별 ✅/⚠️/❌ + 생존 mutant 상위 5개 + 영향 REQ 목록), 체크 이름 `quality-gate`.
 - 코멘트는 `<!-- aqf-quality-gate -->` 표식으로 찾아 **같은 코멘트를 갱신**한다(푸시마다 새 코멘트 X). 포크 PR은 권한이 없어 Job Summary만 남는다.
@@ -103,6 +117,7 @@
 | `qa.yml` | `workflow_call` | 다른 저장소용 재사용 파이프라인 (docs/adoption.md) |
 | `qa-selftest.yml` | PR(qa.yml·번들 설정 변경 시), `workflow_dispatch` | 이 저장소에서 `qa.yml`을 로컬 빌드 CLI로 실행해 검증 |
 | `release.yml` | 태그 `v*`, `workflow_dispatch` | CLI 번들 → GitHub Packages 배포 + GitHub Release |
+| `auto-merge.yml` | `workflow_run`(ci 완료, 같은 저장소 PR) | `qa risk` → 낮음은 자동 머지 + main CI 실행, 높음은 라벨·코멘트 (§5.4) |
 | `dashboard.yml` | `workflow_run`(ci 완료, 같은 저장소만), `workflow_dispatch` | 스냅샷을 `qa-data`에 기록 → 대시보드 빌드 → Pages 배포 |
 
 ### 6.2 `ci.yml` 작업 그래프

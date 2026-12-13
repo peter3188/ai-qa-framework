@@ -52,7 +52,7 @@ docs/             # 설계 문서, ADR
 
 ### Git
 
-- `main`에 직접 push/merge 금지. 항상 `feature/*`, `fix/*`, `docs/*`, `chore/*` 브랜치 → PR.
+- `main`에 직접 push 금지. 항상 `feature/*`, `fix/*`, `docs/*`, `chore/*` 브랜치 → PR. 머지는 PR로만 하며, 위험도 낮음은 `auto-merge.yml`이 CI 통과 후 처리한다.
 - 커밋 메시지: Conventional Commits (`feat(impact): ...`, `test(gate): ...`, `docs: ...`).
 - 한 PR = 한 목적. 리팩터링과 기능 변경을 섞지 않는다.
 
@@ -79,7 +79,7 @@ docs/             # 설계 문서, ADR
 1. 요구사항 문서와 대상 소스를 읽고 **테스트 설계(동등분할·경계값·결정표·상태전이)를 먼저 표로 출력**한다.
 2. 그 다음 테스트 코드를 생성한다. 구현을 보고 기대값을 역산하지 않는다 — 기대값은 요구사항에서 가져온다.
 3. 생성 테스트는 `typecheck → 실행 → (변경 파일) mutation` 을 통과해야 PR에 포함된다.
-4. 생성물은 항상 사람 리뷰 대상이다. 자동 merge 하지 않는다. PR에 `ai-generated` 라벨.
+4. 머지는 위험도 기준을 따른다(`docs/qa-strategy.md` §5.4): 낮음은 CI 통과 시 자동 머지, 높음(판정 규칙·워크플로·보안·의존성·테스트 삭제·대규모·호환성 깨짐)은 사람 확인. AI 생성 테스트 PR에는 `ai-generated` 라벨.
 
 ## 6. 자주 쓰는 명령
 
@@ -101,6 +101,7 @@ npm run qa -- incident new --issue issue.json   # gh issue view --json number,ti
 npm run qa -- incident test --id INC-2026-001   # 장애 회귀 테스트 생성 (open: 실패해야 채택)
 npm run dev --workspace @aqf/dashboard        # QA 대시보드 (데이터: apps/dashboard/README.md)
 npm run qa -- dashboard collect --gate reports/gate/gate.json   # 실행 스냅샷 → reports/dashboard/snapshot.json
+npm run qa -- risk --base origin/main --head HEAD   # PR 위험도 (낮음: 자동 머지 / 높음: 사람 확인)
 npm run qa -- flaky --vitest run1/vitest.json --vitest run2/vitest.json   # 반복 실행 비교 → flaky 목록 (격리: qa.config flaky.quarantine)
 npm run build:cli                            # 배포용 CLI 번들 → packages/cli/dist (docs/adoption.md)
 npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --base origin/main   # Quality Gate

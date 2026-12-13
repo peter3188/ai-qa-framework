@@ -104,6 +104,28 @@ export const flakyConfigSchema = z.object({
   quarantine: z.array(quarantineEntrySchema).default([]),
 })
 
+/**
+ * Risk-based auto-merge (docs/qa-strategy.md §5.4). A pull request is high risk when it touches
+ * one of these paths, changes dependencies, deletes tests, is very large or is marked breaking;
+ * high-risk pull requests wait for a person, everything else merges once CI passes.
+ */
+export const autoMergeConfigSchema = z.object({
+  highRiskPaths: z
+    .array(z.string())
+    .default([
+      '.github/**',
+      'qa.config.*',
+      'CLAUDE.md',
+      'docs/qa-strategy.md',
+      'packages/gate/src/**',
+      'packages/core/src/config.ts',
+      'packages/cli/scripts/**',
+      'packages/cli/vite.bundle.config.ts',
+    ]),
+  /** Added + deleted lines above which a person reviews. */
+  maxChangedLines: z.number().int().positive().default(1500),
+})
+
 export const qaConfigSchema = z.object({
   requirementsDir: z.string().min(1).default('requirements'),
   incidentsDir: z.string().min(1).default('incidents'),
@@ -113,7 +135,10 @@ export const qaConfigSchema = z.object({
   trace: traceConfigSchema.default(() => traceConfigSchema.parse({})),
   testgen: testgenConfigSchema.default(() => testgenConfigSchema.parse({})),
   flaky: flakyConfigSchema.default(() => flakyConfigSchema.parse({})),
+  autoMerge: autoMergeConfigSchema.default(() => autoMergeConfigSchema.parse({})),
 })
+
+export type AutoMergeConfig = z.output<typeof autoMergeConfigSchema>
 
 export type QuarantineEntry = z.output<typeof quarantineEntrySchema>
 

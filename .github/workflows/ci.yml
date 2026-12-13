@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # auto-merge.yml merges with GITHUB_TOKEN, which starts no push run; it dispatches this instead.
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -72,8 +74,11 @@ jobs:
       - run: npm ci
       - name: qa impact
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: npm run qa -- impact --base "$BASE" --head HEAD --summary "$GITHUB_STEP_SUMMARY"
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: |
+          # Dispatched runs on main (after an auto-merge) compare with the previous commit.
+          BASE="${BASE:-$(git rev-parse HEAD~1)}"
+          npm run qa -- impact --base "$BASE" --head HEAD --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: impact
@@ -292,9 +297,10 @@ jobs:
         id: gate
         env:
           NEEDS: ${{ toJSON(needs) }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          BASE="${BASE:-$(git rev-parse HEAD~1)}"
           args=()
           while IFS= read -r f; do args+=(--vitest "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sort)
           while IFS= read -r f; do args+=(--lcov "$f"); done < <(find packages apps -path '*/node_modules' -prune -o -path '*/coverage/lcov.info' -print | sort)

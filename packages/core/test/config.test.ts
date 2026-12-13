@@ -17,6 +17,7 @@ describe('defineQaConfig', () => {
       },
       trace: { testFiles: ['apps/**'] },
       flaky: { quarantine: [] },
+      autoMerge: expect.objectContaining({ maxChangedLines: 1500 }),
       testgen: expect.objectContaining({ provider: 'ollama', baseUrl: 'http://localhost:11434' }),
       impact: expect.objectContaining({
         unitTests: ['test/**/*.test.ts'],
@@ -101,5 +102,17 @@ describe('flaky.quarantine', () => {
     const parsed = qaConfigSchema.safeParse({ flaky: { quarantine: [bad] } })
     expect(parsed.success).toBe(false)
     expect(parsed.error?.issues[0]?.path).toEqual(['flaky', 'quarantine', 0, field])
+  })
+})
+
+describe('autoMerge', () => {
+  it('treats gate, workflows, agent rules and release scripts as high risk by default', () => {
+    expect(defineQaConfig().autoMerge.highRiskPaths).toEqual(
+      expect.arrayContaining(['.github/**', 'qa.config.*', 'CLAUDE.md', 'packages/gate/src/**', 'packages/core/src/config.ts']),
+    )
+  })
+
+  it('rejects a non-positive line limit', () => {
+    expect(qaConfigSchema.safeParse({ autoMerge: { maxChangedLines: 0 } }).success).toBe(false)
   })
 })

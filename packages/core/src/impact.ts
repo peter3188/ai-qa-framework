@@ -16,6 +16,8 @@ export interface GitClient {
   changedFiles(base: string, head: string): Promise<ChangedFile[]>
   /** `git diff -U0` between the merge base of `base` and `head`, and `head`. */
   unifiedDiff(base: string, head: string): Promise<string>
+  /** File content at a commit; undefined when the file does not exist there. */
+  fileAt?(ref: string, path: string): Promise<string | undefined>
 }
 
 export const selectionModeSchema = z.enum(['all', 'selected', 'none'])
