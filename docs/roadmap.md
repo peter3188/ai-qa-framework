@@ -256,6 +256,8 @@ DoD: 경계값·검증 누락·상태 변경 결함이 `confirmed`로, 대조군
 - `explore` 모드: SBTM 차터, 투어 휴리스틱, 오류 추정 카탈로그(+INC 근본 원인)
 - 토큰·호출 예산, 소진 시 결정적 정책 전환, `resume`·`stop`
 
+LLM은 로컬 모델만 사용(`docs/blackbox-qa.md` §14.1). 품질·속도가 기준에 못 미치면 Claude Code·Codex CLI 어댑터를 별도 PR로 검토한다.
+
 DoD: 같은 예산에서 LLM 정책과 결정적 기준선의 지표를 비교해 기록한다. LLM 정책이 기준선보다 탐지율이 높을 때만 기본값으로 둔다. 간헐 결함은 `suspected`, 명세 공백은 `spec-question`으로 분류된다.
 
 ### B5 — 회귀 전환
