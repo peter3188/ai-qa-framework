@@ -465,3 +465,171 @@ export interface ExplorationStore {
   saveArtifact(name: string, data: Uint8Array): Promise<string>
   saveRun(run: ExplorationRun): Promise<void>
 }
+
+// ---------------------------------------------------------------- evaluation (§10)
+
+const validRegex = (value: string) => {
+  try {
+    new RegExp(value)
+    return true
+  } catch {
+    return false
+  }
+}
+const regexString = z.string().min(1).refine(validRegex, 'must be a valid regular expression')
+
+export const faultIdSchema = z.string().regex(/^F\d{2,}$/, 'must look like F01')
+
+/** Kinds of injected faults (docs/blackbox-qa.md §10.2). */
+export const faultKindSchema = z.enum([
+  'server-error',
+  'uncaught-exception',
+  'raw-value',
+  'broken-link',
+  'console-error',
+  'validation',
+  'logic',
+  'state',
+  'consistency',
+  'authorization',
+  'intermittent',
+  'spec-gap',
+])
+
+/**
+ * How a finding is recognised as this fault: one of `oracles` reported it, and the regular
+ * expressions match (`url` against the finding's URL or its symptom, `actual` against the symptom).
+ */
+export const faultSignatureSchema = z.object({
+  oracles: z.array(z.string().min(1)).min(1),
+  url: regexString.optional(),
+  actual: regexString.optional(),
+})
+
+export const faultSchema = z.object({
+  id: faultIdSchema,
+  title: z.string().min(1),
+  /** The requirement the fault breaks: `REQ-008:AC2`, or `REQ-009` for a gap in the spec. */
+  ref: z.string().regex(/^REQ-\d{3,}(:AC\d+)?$/),
+  kind: faultKindSchema,
+  /** The verdict a correct agent gives (§5.3). */
+  expected: z.enum(['confirmed', 'suspected', 'spec-question']),
+  /** Held-out faults are measured but never used to tune the agent (§13). */
+  heldOut: z.boolean().default(false),
+  detect: faultSignatureSchema,
+  note: z.string().optional(),
+})
+
+export const faultCatalogSchema = z.object({
+  version: z.literal(1),
+  target: z.object({
+    /** `qa.config` `blackbox.environments` name of the system under test. */
+    environment: z.string().min(1),
+    /**
+     * Shell command that switches the active faults, run before every exploration.
+     * `{faults}` becomes `F01,F02` (empty for the control run), `{seed}` the repeat number.
+     */
+    apply: z.string().includes('{faults}'),
+    /** The charter of the evaluation may allow irreversible actions (the target is reset). */
+    allowRisky: z.boolean().default(false),
+    maxSteps: z.number().int().positive().default(60),
+  }),
+  faults: z
+    .array(faultSchema)
+    .min(1)
+    .refine(
+      (list) => new Set(list.map((f) => f.id)).size === list.length,
+      'fault ids must be unique',
+    ),
+})
+
+export const CONTROL_SCENARIO = 'control'
+
+/** One exploration of the evaluation: a fault (or the control build) and a repeat. */
+export const evalRunSchema = z.object({
+  scenario: z.union([faultIdSchema, z.literal(CONTROL_SCENARIO)]),
+  repeat: z.number().int().positive(),
+  runId: z.string().regex(/^[\w-]+$/),
+  stopReason: stopReasonSchema,
+  usage: explorationRunSchema.shape.usage,
+  coverage: explorationRunSchema.shape.coverage,
+  findings: z.array(
+    z.object({
+      id: z.string(),
+      verdict: findingSchema.shape.verdict,
+      oracle: z.string(),
+      url: z.string(),
+      actual: z.string(),
+      /** The fault this finding was recognised as, or null (noise, or the control build). */
+      matched: faultIdSchema.nullable(),
+    }),
+  ),
+})
+
+const rate = z.number().min(0).max(1).nullable()
+
+export const evalFaultResultSchema = z.object({
+  id: faultIdSchema,
+  kind: faultKindSchema,
+  expected: faultSchema.shape.expected,
+  heldOut: z.boolean(),
+  repeats: z.number().int().nonnegative(),
+  /** Repeats with at least one matching finding. */
+  detected: z.number().int().nonnegative(),
+  /** Repeats whose matching findings include the expected verdict. */
+  verdictCorrect: z.number().int().nonnegative(),
+})
+
+export const evalMetricsSchema = z.object({
+  /** Detected (fault, repeat) pairs / all fault runs. */
+  recall: rate,
+  recallHeldOut: rate,
+  /** Faults detected in at least one repeat / faults run. */
+  recallAny: rate,
+  /** Matching `confirmed` findings / all `confirmed` findings of fault runs. */
+  confirmedPrecision: rate,
+  /** Findings of fault runs that match no fault / all findings of fault runs. */
+  unmatchedRate: rate,
+  /** Findings per control run (the build without faults): every one is a false positive. */
+  controlFindingsPerRun: z.object({
+    confirmed: z.number().nonnegative().nullable(),
+    suspected: z.number().nonnegative().nullable(),
+    'spec-question': z.number().nonnegative().nullable(),
+  }),
+  /**
+   * Repeats that detected a fault / repeats, over the faults detected at least once. Replay-based
+   * reproduction (§10.3) needs the Replayer of B3; until then this measures re-detection.
+   */
+  redetectionRate: rate,
+  reproductionRate: rate,
+  /** Detected fault runs whose matching findings carry the expected verdict / detected fault runs. */
+  verdictAccuracy: rate,
+  cost: z.object({
+    runs: z.number().int().nonnegative(),
+    steps: z.number().int().nonnegative(),
+    wallMs: z.number().nonnegative(),
+    llmCalls: z.number().int().nonnegative(),
+    tokens: z.number().int().nonnegative(),
+    meanStepsPerRun: z.number().nonnegative().nullable(),
+    stepsPerDetection: z.number().nonnegative().nullable(),
+  }),
+})
+
+/** `reports/explore-eval/eval.json` (docs/blackbox-qa.md §10.3). */
+export const evalReportSchema = z.object({
+  version: z.literal(1),
+  generatedAt: z.string(),
+  environment: z.string(),
+  policy: z.string(),
+  runs: z.array(evalRunSchema),
+  faults: z.array(evalFaultResultSchema),
+  metrics: evalMetricsSchema,
+})
+
+export type FaultSignature = z.output<typeof faultSignatureSchema>
+export type Fault = z.output<typeof faultSchema>
+export type FaultCatalog = z.output<typeof faultCatalogSchema>
+export type EvalRun = z.output<typeof evalRunSchema>
+export type EvalFaultResult = z.output<typeof evalFaultResultSchema>
+export type EvalMetrics = z.output<typeof evalMetricsSchema>
+export type EvalReport = z.output<typeof evalReportSchema>

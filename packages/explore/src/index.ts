@@ -17,3 +17,12 @@ export {
   routePattern,
 } from './state.ts'
 export { renderRunMarkdown } from './report.ts'
+export {
+  evalRunOf,
+  matchesFault,
+  renderEvalMarkdown,
+  scenarios,
+  shard,
+  summarize,
+  type Labels,
+} from './eval.ts'

@@ -40,4 +40,16 @@ export default defineQaConfig({
       },
     },
   ],
+  // Track B evaluation target (docs/blackbox-qa.md §10): apps/sample-shop with SHOP_TEST_API=1,
+  // started by .github/workflows/explore.yml. Mutable because every run resets the shop.
+  blackbox: {
+    environments: [
+      {
+        name: 'sample-shop',
+        baseUrl: 'http://localhost:3200/',
+        dataPolicy: 'mutable',
+        resetCommand: 'node apps/sample-shop/scripts/shop.mjs reset',
+      },
+    ],
+  },
 })

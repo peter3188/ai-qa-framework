@@ -1,0 +1,26 @@
+{
+  "name": "@aqf/sample-shop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fault-injected sample shop for the black-box QA evaluation (docs/blackbox-qa.md §10)",
+  "scripts": {
+    "postinstall": "nuxt prepare",
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "start": "node .output/server/index.mjs",
+    "typecheck": "nuxt typecheck",
+    "test:unit": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:mutation": "stryker run",
+    "shop": "node scripts/shop.mjs"
+  },
+  "dependencies": {
+    "nuxt": "~4.7.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "vue-tsc": "^3.1.0"
+  }
+}

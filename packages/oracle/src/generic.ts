@@ -71,10 +71,13 @@ export const uncaughtExceptionOracle = oracle(
     ),
 )
 
+/** Chromium's console line for an HTTP error status; http-5xx and broken-link judge those. */
+const HTTP_STATUS_MESSAGE = /^Failed to load resource: the server responded with a status of \d+/
+
 /** Console errors are often third-party noise, so they never confirm a defect on their own. */
 export const consoleErrorOracle = oracle('console-error', '콘솔 error 없음', ({ after }) =>
   after.events.flatMap((event) =>
-    event.kind === 'console' && event.level === 'error'
+    event.kind === 'console' && event.level === 'error' && !HTTP_STATUS_MESSAGE.test(event.text)
       ? [{ actual: event.text, deterministic: false }]
       : [],
   ),

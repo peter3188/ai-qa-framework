@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import { platformSchema } from '@aqf/core'
 import { dashboardCollect, dashboardPublish } from './commands/dashboard.ts'
 import { exploreRun } from './commands/explore.ts'
+import { exploreEval, exploreEvalMerge } from './commands/explore-eval.ts'
 import { flaky } from './commands/flaky.ts'
 import { gate } from './commands/gate.ts'
 import { risk } from './commands/risk.ts'
@@ -41,6 +42,9 @@ Usage:
   qa dashboard publish --snapshot <snapshot.json> --data <qa-data dir> [--keep 200]
           [--run-id/--run-url/--sha/--ref/--event/--pr: trusted values that override the snapshot]
   qa explore run --env <name> [--max-steps <n>] [--run-id <id>] [--out .qa/explore] [--summary <file>]
+  qa explore eval --faults <faults.yaml> [--repeat 3] [--only F01,F02] [--no-control] [--shard 1/4]
+          [--max-steps <n>] [--labels-file <labels.yaml>] [--out reports/explore-eval] [--summary <file>]
+  qa explore eval merge <eval.json>... --faults <faults.yaml> [--out reports/explore-eval] [--summary <file>]
 
 Commands:
   req lint       Validate requirement files (frontmatter, acceptance criteria, ids)
@@ -57,6 +61,7 @@ Commands:
   incident test  Generate a regression test (open: must fail now, resolved: must pass)
   dashboard      collect: CI reports → snapshot.json; publish: add it to the qa-data history
   explore run    Black-box exploration of a declared test environment (docs/blackbox-qa.md)
+  explore eval   Detection rate, false positives and cost against a fault-injected target (§10)
 `
 
 const usage = (message: string): CommandResult => ({ exitCode: 1, stdout: `${message}\n\n${HELP}` })
@@ -109,6 +114,12 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       'dry-run': { type: 'boolean', default: false },
       env: { type: 'string' },
       'max-steps': { type: 'string' },
+      faults: { type: 'string' },
+      repeat: { type: 'string', default: '3' },
+      only: { type: 'string' },
+      'no-control': { type: 'boolean', default: false },
+      shard: { type: 'string' },
+      'labels-file': { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
@@ -322,19 +333,55 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     })
   }
 
+  const maxSteps = values['max-steps'] === undefined ? undefined : Number(values['max-steps'])
+  if (
+    command === 'explore' &&
+    maxSteps !== undefined &&
+    !(Number.isInteger(maxSteps) && maxSteps > 0)
+  ) {
+    return usage(`--max-steps must be a positive integer (got ${values['max-steps']})`)
+  }
+  const steps = maxSteps !== undefined ? { maxSteps } : {}
+
   if (command === 'explore' && sub === 'run') {
     if (!values.env)
       return usage('explore run needs --env <name> (qa.config blackbox.environments)')
-    const maxSteps = values['max-steps'] === undefined ? undefined : Number(values['max-steps'])
-    if (maxSteps !== undefined && !(Number.isInteger(maxSteps) && maxSteps > 0)) {
-      return usage(`--max-steps must be a positive integer (got ${values['max-steps']})`)
-    }
     return exploreRun({
       cwd,
       env: values.env,
-      ...(maxSteps !== undefined ? { maxSteps } : {}),
+      ...steps,
       ...(values['run-id'] ? { runId: values['run-id'] } : {}),
       ...(values.out ? { out: values.out } : {}),
+      ...summary,
+    })
+  }
+
+  if (command === 'explore' && sub === 'eval') {
+    if (!values.faults) return usage('explore eval needs --faults <faults.yaml>')
+    const out = values.out ? { out: values.out } : {}
+    if (positionals[2] === 'merge') {
+      return exploreEvalMerge({
+        cwd,
+        faults: values.faults,
+        inputs: positionals.slice(3),
+        ...out,
+        ...summary,
+      })
+    }
+    const repeat = Number(values.repeat)
+    if (!(Number.isInteger(repeat) && repeat > 0)) {
+      return usage(`--repeat must be a positive integer (got ${values.repeat})`)
+    }
+    return exploreEval({
+      cwd,
+      faults: values.faults,
+      repeat,
+      ...steps,
+      ...(values.only ? { only: values.only.split(',').map((id) => id.trim().toUpperCase()) } : {}),
+      ...(values['no-control'] ? { control: false } : {}),
+      ...(values.shard ? { shard: values.shard } : {}),
+      ...(values['labels-file'] ? { labels: values['labels-file'] } : {}),
+      ...out,
       ...summary,
     })
   }

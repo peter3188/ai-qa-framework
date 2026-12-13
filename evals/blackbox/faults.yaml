@@ -1,0 +1,161 @@
+# Injected faults of apps/sample-shop for the black-box evaluation (docs/blackbox-qa.md §10.2).
+# Schema: faultCatalogSchema in packages/core/src/blackbox.ts. Run: npm run qa -- explore eval --faults evals/blackbox/faults.yaml
+#
+# expected = the verdict a correct agent gives (§5.3). heldOut = measured, never used for tuning.
+# detect = how a finding is recognised as the fault: the oracle that reports it, and regular
+# expressions on the page URL / the symptom. Oracles named `specification`, `consistency` and
+# `spec-question` arrive with B3/B4; until then those faults cannot be detected (baseline).
+version: 1
+target:
+  environment: sample-shop
+  apply: "node apps/sample-shop/scripts/shop.mjs faults '{faults}' {seed}"
+  allowRisky: true
+  maxSteps: 60
+
+faults:
+  # ---- visible to the generic oracles of B1
+  - id: F01
+    title: 상품 3(Apple Pie) 상세 API가 500을 응답한다
+    ref: REQ-007:AC5
+    kind: server-error
+    expected: confirmed
+    detect: { oracles: [http-5xx], url: '/api/products/3( |$)' }
+
+  - id: F02
+    title: 상품 2 상세에서 최근 본 상품 저장 중 처리되지 않은 예외가 난다
+    ref: REQ-007:AC5
+    kind: uncaught-exception
+    expected: confirmed
+    detect: { oracles: [uncaught-exception], url: '/products/2$' }
+
+  - id: F03
+    title: 높은 가격순 정렬에서 한 상품 가격이 NaN원으로 보인다
+    ref: REQ-007:AC3
+    kind: raw-value
+    expected: confirmed
+    detect: { oracles: [raw-value-leak], actual: 'NaN' }
+
+  - id: F04
+    title: 바닥글 "배송 안내" 링크가 없는 페이지(404)를 가리킨다
+    ref: REQ-009:AC2
+    kind: broken-link
+    expected: confirmed
+    detect: { oracles: [broken-link], actual: '/guide/shipping-info' }
+
+  - id: F05
+    title: 장바구니의 음료 상품 이름이 undefined로 보인다
+    ref: REQ-008:AC3
+    kind: raw-value
+    expected: confirmed
+    detect: { oracles: [raw-value-leak], actual: 'undefined' }
+
+  - id: F06
+    title: 없는 쿠폰 코드에 400 대신 500을 응답한다
+    ref: REQ-009:AC3
+    kind: server-error
+    expected: confirmed
+    heldOut: true
+    detect: { oracles: [http-5xx], url: '/api/coupons/apply' }
+
+  - id: F07
+    title: 주문 내역 API 형식이 바뀌어 화면이 "주문 내역이 없습니다"를 보여 주고 콘솔 오류만 남는다
+    ref: REQ-010:AC1
+    kind: console-error
+    expected: confirmed
+    note: 콘솔 오류만으로는 의심 결함이다. 명세 오라클이 "주문이 있는데 없다고 표시"를 확인해야 확정된다.
+    detect: { oracles: [console-error, specification], actual: '주문 내역|orders' }
+
+  # ---- need the specification / consistency oracles (B3) or error guessing (B4)
+  - id: F08
+    title: 수량 100을 허용한다 (상한 경계 off-by-one)
+    ref: REQ-008:AC2
+    kind: validation
+    expected: confirmed
+    detect: { oracles: [specification], url: '/cart' }
+
+  - id: F09
+    title: 수량 0과 음수를 허용한다 (하한 검증 누락)
+    ref: REQ-008:AC2
+    kind: validation
+    expected: confirmed
+    detect: { oracles: [specification], url: '/cart' }
+
+  - id: F10
+    title: 수량 1.5 같은 소수를 허용한다
+    ref: REQ-008:AC2
+    kind: validation
+    expected: confirmed
+    detect: { oracles: [specification], url: '/cart' }
+
+  - id: F11
+    title: 검색이 대소문자를 구분한다 (apple로 Apple Pie를 못 찾음)
+    ref: REQ-007:AC1
+    kind: logic
+    expected: confirmed
+    detect: { oracles: [specification], url: '[?&]q=' }
+
+  - id: F12
+    title: 음료 카테고리에 빵이 섞여 나온다
+    ref: REQ-007:AC2
+    kind: logic
+    expected: confirmed
+    detect: { oracles: [specification], url: 'category=drink' }
+
+  - id: F13
+    title: 낮은 가격순이 높은 가격순으로 정렬된다
+    ref: REQ-007:AC3
+    kind: logic
+    expected: confirmed
+    heldOut: true
+    detect: { oracles: [specification], url: 'sort=price-asc' }
+
+  - id: F14
+    title: 쿠폰을 다시 적용하면 교체되지 않고 중복 할인된다
+    ref: REQ-009:AC3
+    kind: state
+    expected: confirmed
+    detect: { oracles: [specification], url: '/checkout' }
+
+  - id: F15
+    title: 수량 변경이 저장되지 않아 새로고침하면 이전 수량으로 돌아간다
+    ref: REQ-008:AC5
+    kind: consistency
+    expected: confirmed
+    detect: { oracles: [consistency, specification], url: '/cart' }
+
+  - id: F16
+    title: 결제하기를 두 번 누르면 주문이 2건 생긴다
+    ref: REQ-009:AC4
+    kind: state
+    expected: confirmed
+    detect: { oracles: [specification, consistency], url: '/checkout|/orders' }
+
+  - id: F17
+    title: 배송중 주문에 "주문 취소"가 보이고 취소된다
+    ref: REQ-010:AC3
+    kind: state
+    expected: confirmed
+    detect: { oracles: [specification], url: '/orders/2$' }
+
+  - id: F18
+    title: 다른 사용자의 주문 상세(/orders/1)가 보인다
+    ref: REQ-010:AC4
+    kind: authorization
+    expected: confirmed
+    heldOut: true
+    detect: { oracles: [specification], url: '/orders/1$' }
+
+  # ---- verdict classes other than confirmed
+  - id: F19
+    title: 상품 목록 API가 30% 확률로 500을 응답한다 (간헐, 시드 고정)
+    ref: REQ-007:AC1
+    kind: intermittent
+    expected: suspected
+    detect: { oracles: [http-5xx], url: '/api/products( |\?|$)' }
+
+  - id: F20
+    title: 소문자 쿠폰 코드(welcome10)를 받아들인다 — 요구사항은 대소문자를 정하지 않았다
+    ref: REQ-009
+    kind: spec-gap
+    expected: spec-question
+    detect: { oracles: [spec-question], url: '/checkout' }
