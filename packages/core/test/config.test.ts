@@ -125,21 +125,23 @@ describe('autoMerge', () => {
 })
 
 describe('projects', () => {
+  const unitReports = [
+    { format: 'junit' as const, path: 'app/build/test-results/**/*.xml', tool: 'gradle' },
+  ]
   const android = {
     dir: 'apps/sample-android',
-    platform: 'android',
+    platform: 'android' as const,
     commands: { unit: './gradlew test' },
-    reports: {
-      unit: [{ format: 'junit', path: 'app/build/test-results/**/*.xml', tool: 'gradle' }],
-    },
+    reports: { unit: unitReports },
   }
+
 
   it('fills defaults for a declared project', () => {
     expect(defineQaConfig({ projects: [android] }).projects).toEqual([
       {
         ...android,
         tests: [],
-        reports: { unit: android.reports.unit, e2e: [], coverage: [], mutation: [] },
+        reports: { unit: unitReports, e2e: [], coverage: [], mutation: [] },
       },
     ])
     expect(defineQaConfig().projects).toEqual([])
