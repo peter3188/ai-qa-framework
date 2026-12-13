@@ -149,51 +149,95 @@ export const platformSchema = z.enum([
   'other',
 ])
 
-export const projectConfigSchema = z.object({
-  /** `<folder>/<name>` like npm workspaces, e.g. `apps/sample-android`. */
-  dir: z.string().regex(/^[^/\s]+\/[^/\s]+$/, 'must be <folder>/<name>, e.g. apps/sample-android'),
-  platform: platformSchema,
-  /** Shell commands run in `dir` by `qa run`. `{tests}` is reserved for selected tests (Phase 11+). */
-  commands: z
+/** Gradle project path such as `:core` or `:feature:login`. */
+export const modulePathSchema = z
+  .string()
+  .regex(/^(?::[A-Za-z0-9_.-]+)+$/, 'must be a Gradle project path such as :core')
+
+const kindCommandsSchema = z.object({
+  unit: z.string().min(1).optional(),
+  e2e: z.string().min(1).optional(),
+  mutation: z.string().min(1).optional(),
+})
+
+/**
+ * Module-level selection inside a declared project (docs/multiplatform.md §4.3). The module graph
+ * is read statically; a changed module selects itself and every module that depends on it.
+ */
+export const projectModulesSchema = z.object({
+  /** `gradle`: `include(...)` in settings.gradle(.kts) and `project(":x")` dependencies. */
+  graph: z.literal('gradle'),
+  /**
+   * What `{modules}` in a command expands to, per module and kind, e.g.
+   * `{ ':core': { unit: ':core:test', mutation: ':core:pitest' } }`. Affected modules without an
+   * entry for the kind add nothing; when none add anything the step is skipped.
+   */
+  tasks: z.record(modulePathSchema, kindCommandsSchema).default({}),
+  /**
+   * Commands without `{modules}` (e.g. an E2E tool) run only when one of these modules is
+   * affected. Without an entry they run whenever anything in the project changed.
+   */
+  triggers: z
     .object({
-      unit: z.string().min(1).optional(),
-      e2e: z.string().min(1).optional(),
-      mutation: z.string().min(1).optional(),
+      unit: z.array(modulePathSchema).optional(),
+      e2e: z.array(modulePathSchema).optional(),
+      mutation: z.array(modulePathSchema).optional(),
     })
     .default({}),
-  /** Test files, so the Quality Gate does not count them as source (G4, G5). */
-  tests: z.array(z.string()).default([]),
-  reports: z
-    .object({
-      unit: z.array(testReportSchema).default([]),
-      e2e: z.array(testReportSchema).default([]),
-      coverage: z
-        .array(
-          z.object({
-            format: z.enum(['lcov', 'jacoco', 'cobertura']),
-            path: z.string().min(1),
-            /** Source folder the report's paths are relative to (relative to `dir`). */
-            sourceRoot: z.string().default('.'),
-            /**
-             * lcov only: checkout path of the machine that wrote the report (GameCI: `/github/workspace/`).
-             * It is removed and the rest is read as repository-relative.
-             */
-            stripPrefix: z.string().optional(),
-          }),
-        )
-        .default([]),
-      mutation: z
-        .array(
-          z.object({
-            format: z.literal('pit'),
-            path: z.string().min(1),
-            sourceRoot: z.string().default('.'),
-          }),
-        )
-        .default([]),
-    })
-    .default(() => ({ unit: [], e2e: [], coverage: [], mutation: [] })),
 })
+
+export const projectConfigSchema = z
+  .object({
+    /** `<folder>/<name>` like npm workspaces, e.g. `apps/sample-android`. */
+    dir: z
+      .string()
+      .regex(/^[^/\s]+\/[^/\s]+$/, 'must be <folder>/<name>, e.g. apps/sample-android'),
+    platform: platformSchema,
+    /**
+     * Shell commands run in `dir` by `qa run`. `{modules}` expands to the `modules.tasks` of the
+     * affected modules; `{tests}` is reserved for selected tests and currently removed.
+     */
+    commands: kindCommandsSchema.default({}),
+    modules: projectModulesSchema.optional(),
+    /** Test files, so the Quality Gate does not count them as source (G4, G5). */
+    tests: z.array(z.string()).default([]),
+    reports: z
+      .object({
+        unit: z.array(testReportSchema).default([]),
+        e2e: z.array(testReportSchema).default([]),
+        coverage: z
+          .array(
+            z.object({
+              format: z.enum(['lcov', 'jacoco', 'cobertura']),
+              path: z.string().min(1),
+              /** Source folder the report's paths are relative to (relative to `dir`). */
+              sourceRoot: z.string().default('.'),
+              /**
+               * lcov only: checkout path of the machine that wrote the report (GameCI: `/github/workspace/`).
+               * It is removed and the rest is read as repository-relative.
+               */
+              stripPrefix: z.string().optional(),
+            }),
+          )
+          .default([]),
+        mutation: z
+          .array(
+            z.object({
+              format: z.literal('pit'),
+              path: z.string().min(1),
+              sourceRoot: z.string().default('.'),
+            }),
+          )
+          .default([]),
+      })
+      .default(() => ({ unit: [], e2e: [], coverage: [], mutation: [] })),
+  })
+  .refine(
+    (project) =>
+      project.modules !== undefined ||
+      !Object.values(project.commands).some((command) => command?.includes('{modules}')),
+    { message: 'a command uses {modules}, so the project needs `modules`', path: ['modules'] },
+  )
 
 export const qaConfigSchema = z.object({
   requirementsDir: z.string().min(1).default('requirements'),

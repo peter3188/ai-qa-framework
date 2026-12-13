@@ -106,9 +106,29 @@ export default {
 - Unity는 `*.asmdef`(JSON)의 `name`·`references`를 읽는다. asmdef 밖의 `Assets/` 변경은 `Assembly-CSharp` 전체로 본다.
 - 빌드 설정(`build.gradle`, `Package.swift`, `ProjectSettings/`, `Packages/manifest.json`) 변경은 전체 실행 대상이다.
 
-현재 구현(Phase 11): `qa.config`의 `projects` 폴더 안 변경은 "워크스페이스 밖 파일" 전체 실행 규칙에서 빠지고,
-그 프로젝트의 명령만 실행 대상이 된다(프로젝트 전체 단위). 프로젝트 폴더 밖으로 옮겨진 파일은 기존처럼 전체 실행이다.
-모듈 단위 판단은 Phase 11b.
+현재 구현:
+- `qa.config` `projects` 폴더 안 변경은 "워크스페이스 밖 파일" 전체 실행 규칙에서 빠지고, 그 프로젝트의 명령만 실행 대상이 된다. 프로젝트 폴더 밖으로 옮겨진 파일은 기존처럼 전체 실행이다(11a).
+- Gradle 모듈 단위(11b): 프로젝트에 `modules: { graph: 'gradle', tasks, triggers }`를 선언하면 `qa run`이 그래프를 읽어 고른다.
+
+```ts
+commands: { unit: './gradlew --no-daemon {modules}', e2e: 'maestro test …', mutation: './gradlew --no-daemon {modules}' },
+modules: {
+  graph: 'gradle',
+  tasks: { ':core': { unit: ':core:test :core:jacocoTestReport', mutation: ':core:pitest' } },  // {modules}가 펼쳐지는 내용
+  triggers: { e2e: [':app'] },   // {modules}가 없는 명령: 이 모듈이 영향받을 때만 실행
+},
+```
+
+| 바뀐 것 | 선택 |
+|---|---|
+| 모듈 X의 소스 | X + X에 (간접) 의존하는 모듈 |
+| 모듈 X의 테스트(`tests` glob) | X만 |
+| `settings.gradle*`, `build.gradle*`, `gradle.properties`, `gradle/**`(wrapper·버전 카탈로그), `buildSrc`, `includeBuild` 폴더 | 전체 모듈 |
+| 어느 모듈에도 속하지 않는 파일(예: `.maestro/`) | 전체 모듈 |
+| `impact.ignore`(문서 등) | 실행 안 함 |
+| shadow 모드, mutation `--scope all`, 저장소 전체 실행 사유, 그래프 해석 실패(계산된 `include`, 사용자 지정 `projectDir`, 알 수 없는 `project(...)`) | 전체 모듈 |
+
+선택 결과는 `qa run … --dry-run`과 실행 라벨(`unit: apps/sample-android (android) [:app :core]`)에 나온다.
 
 ### 4.4 CI
 

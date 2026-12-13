@@ -45,4 +45,5 @@ CI는 `gradle/actions/wrapper-validation`으로 `gradle-wrapper.jar`가 공식 G
 ## 범위 밖 (의도적)
 
 - `:app`의 Kotlin은 JaCoCo 대상이 아닙니다(UI는 Maestro로 검증). 그래서 G5 diff coverage에서 `MainActivity.kt` 변경 라인은 측정 대상에서 빠집니다.
-- 모듈 단위 변경 영향 분석(`settings.gradle.kts`의 `include` 해석)은 Phase 11b입니다. 지금은 이 폴더 안의 변경이 있으면 프로젝트 전체를 실행합니다.
+- 모듈 단위 선택(`docs/multiplatform.md` §4.3): `:core` 변경 → `:core` 단위·PIT + `:app` E2E, `:core` 테스트만 변경 → `:core`만,
+  `:app`만 변경 → E2E만, Gradle 설정·`.maestro/` 변경 → 전체. `.maestro/` 흐름만 바뀌어도 단위 테스트까지 도는 것은 의도된 보수적 동작입니다.
