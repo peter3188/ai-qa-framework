@@ -11,13 +11,17 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:unit": "vitest run --coverage",
     "test:mutation": "stryker run",
-    "build": "vite build -c vite.bundle.config.ts && node scripts/pack.mjs"
+    "build": "vite build -c vite.bundle.config.ts && node scripts/pack.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@aqf/browser": "0.0.0",
     "@aqf/core": "0.0.0",
+    "@aqf/explore": "0.0.0",
     "@aqf/gate": "0.0.0",
     "@aqf/impact": "0.0.0",
     "@aqf/incidents": "0.0.0",
+    "@aqf/oracle": "0.0.0",
     "@aqf/requirements": "0.0.0",
     "@aqf/runner": "0.0.0",
     "@aqf/testgen": "0.0.0"

@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import { platformSchema } from '@aqf/core'
 import { dashboardCollect, dashboardPublish } from './commands/dashboard.ts'
+import { exploreRun } from './commands/explore.ts'
 import { flaky } from './commands/flaky.ts'
 import { gate } from './commands/gate.ts'
 import { risk } from './commands/risk.ts'
@@ -39,6 +40,7 @@ Usage:
           [--sha <sha>] [--ref <branch>] [--event <name>] [--pr <n>] [--out reports/dashboard]
   qa dashboard publish --snapshot <snapshot.json> --data <qa-data dir> [--keep 200]
           [--run-id/--run-url/--sha/--ref/--event/--pr: trusted values that override the snapshot]
+  qa explore run --env <name> [--max-steps <n>] [--run-id <id>] [--out .qa/explore] [--summary <file>]
 
 Commands:
   req lint       Validate requirement files (frontmatter, acceptance criteria, ids)
@@ -54,6 +56,7 @@ Commands:
   incident lint  Validate incidents; resolved incidents must keep a regression test
   incident test  Generate a regression test (open: must fail now, resolved: must pass)
   dashboard      collect: CI reports → snapshot.json; publish: add it to the qa-data history
+  explore run    Black-box exploration of a declared test environment (docs/blackbox-qa.md)
 `
 
 const usage = (message: string): CommandResult => ({ exitCode: 1, stdout: `${message}\n\n${HELP}` })
@@ -104,6 +107,8 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       mode: { type: 'string', default: 'shadow' },
       platform: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
+      env: { type: 'string' },
+      'max-steps': { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
@@ -313,6 +318,22 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       out: values.out ?? 'reports/flaky',
       failOnFlaky: values['fail-on-flaky'],
       ...(values['run-url'] ? { runUrl: values['run-url'] } : {}),
+      ...summary,
+    })
+  }
+
+  if (command === 'explore' && sub === 'run') {
+    if (!values.env) return usage('explore run needs --env <name> (qa.config blackbox.environments)')
+    const maxSteps = values['max-steps'] === undefined ? undefined : Number(values['max-steps'])
+    if (maxSteps !== undefined && !(Number.isInteger(maxSteps) && maxSteps > 0)) {
+      return usage(`--max-steps must be a positive integer (got ${values['max-steps']})`)
+    }
+    return exploreRun({
+      cwd,
+      env: values.env,
+      ...(maxSteps !== undefined ? { maxSteps } : {}),
+      ...(values['run-id'] ? { runId: values['run-id'] } : {}),
+      ...(values.out ? { out: values.out } : {}),
       ...summary,
     })
   }
