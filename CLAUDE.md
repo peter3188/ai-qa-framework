@@ -111,6 +111,7 @@ npm run qa -- risk --base origin/main --head HEAD   # PR 위험도 (낮음: 자�
 npm run qa -- flaky --vitest run1/vitest.json --vitest run2/vitest.json   # 반복 실행 비교 → flaky 목록 (격리: qa.config flaky.quarantine)
 npm run build:cli                            # 배포용 CLI 번들 → packages/cli/dist (docs/adoption.md)
 npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --base origin/main   # Quality Gate
+npm run qa -- explore run --env <name> --max-steps 60   # (트랙 B) 선언된 테스트 환경 블랙박스 탐색 → .qa/explore/<run>/
 ```
 
 ## 7. 하지 말 것

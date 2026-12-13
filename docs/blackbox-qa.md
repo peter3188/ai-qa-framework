@@ -430,6 +430,12 @@ blackbox: {
 
 ---
 
+## 10.5 구현 상태
+
+| 단계 | 상태 | 비고 |
+|---|---|---|
+| B1 | 구현 (PR #24·#27·B1-3) | core 스키마·안전 함수, Playwright 드라이버·네트워크 가드, 결정적 정책·상태 모델·예산·저널, 일반 오라클 6종, `qa explore run`. 결함 후보는 재실행 전까지 `suspected` |
+
 ## 11. 패키지·코드 배치
 
 ```
@@ -450,7 +456,8 @@ Replayer는 explore에 두고 `BrowserDriver`만 사용한다. 회귀 스펙 템
 CLI:
 
 ```bash
-qa explore run --env local-sample --req REQ-001 --mode design      # 명세 기반
+qa explore run --env local-sample [--max-steps 60]                 # B1: 결정적 정책 + 일반 오라클
+qa explore run --env local-sample --req REQ-001 --mode design      # 명세 기반 (B3)
 qa explore run --env local-sample --charter charters/checkout.md   # 탐색적
 qa explore resume <run-id> | stop <run-id>
 qa explore replay --finding F-…                                    # 결정적 재실행
