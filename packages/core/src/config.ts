@@ -185,54 +185,58 @@ export const projectModulesSchema = z.object({
     .default({}),
 })
 
-export const projectConfigSchema = z.object({
-  /** `<folder>/<name>` like npm workspaces, e.g. `apps/sample-android`. */
-  dir: z.string().regex(/^[^/\s]+\/[^/\s]+$/, 'must be <folder>/<name>, e.g. apps/sample-android'),
-  platform: platformSchema,
-  /**
-   * Shell commands run in `dir` by `qa run`. `{modules}` expands to the `modules.tasks` of the
-   * affected modules; `{tests}` is reserved for selected tests and currently removed.
-   */
-  commands: kindCommandsSchema.default({}),
-  modules: projectModulesSchema.optional(),
-  /** Test files, so the Quality Gate does not count them as source (G4, G5). */
-  tests: z.array(z.string()).default([]),
-  reports: z
-    .object({
-      unit: z.array(testReportSchema).default([]),
-      e2e: z.array(testReportSchema).default([]),
-      coverage: z
-        .array(
-          z.object({
-            format: z.enum(['lcov', 'jacoco', 'cobertura']),
-            path: z.string().min(1),
-            /** Source folder the report's paths are relative to (relative to `dir`). */
-            sourceRoot: z.string().default('.'),
-            /**
-             * lcov only: checkout path of the machine that wrote the report (GameCI: `/github/workspace/`).
-             * It is removed and the rest is read as repository-relative.
-             */
-            stripPrefix: z.string().optional(),
-          }),
-        )
-        .default([]),
-      mutation: z
-        .array(
-          z.object({
-            format: z.literal('pit'),
-            path: z.string().min(1),
-            sourceRoot: z.string().default('.'),
-          }),
-        )
-        .default([]),
-    })
-    .default(() => ({ unit: [], e2e: [], coverage: [], mutation: [] })),
-}).refine(
-  (project) =>
-    project.modules !== undefined ||
-    !Object.values(project.commands).some((command) => command?.includes('{modules}')),
-  { message: 'a command uses {modules}, so the project needs `modules`', path: ['modules'] },
-)
+export const projectConfigSchema = z
+  .object({
+    /** `<folder>/<name>` like npm workspaces, e.g. `apps/sample-android`. */
+    dir: z
+      .string()
+      .regex(/^[^/\s]+\/[^/\s]+$/, 'must be <folder>/<name>, e.g. apps/sample-android'),
+    platform: platformSchema,
+    /**
+     * Shell commands run in `dir` by `qa run`. `{modules}` expands to the `modules.tasks` of the
+     * affected modules; `{tests}` is reserved for selected tests and currently removed.
+     */
+    commands: kindCommandsSchema.default({}),
+    modules: projectModulesSchema.optional(),
+    /** Test files, so the Quality Gate does not count them as source (G4, G5). */
+    tests: z.array(z.string()).default([]),
+    reports: z
+      .object({
+        unit: z.array(testReportSchema).default([]),
+        e2e: z.array(testReportSchema).default([]),
+        coverage: z
+          .array(
+            z.object({
+              format: z.enum(['lcov', 'jacoco', 'cobertura']),
+              path: z.string().min(1),
+              /** Source folder the report's paths are relative to (relative to `dir`). */
+              sourceRoot: z.string().default('.'),
+              /**
+               * lcov only: checkout path of the machine that wrote the report (GameCI: `/github/workspace/`).
+               * It is removed and the rest is read as repository-relative.
+               */
+              stripPrefix: z.string().optional(),
+            }),
+          )
+          .default([]),
+        mutation: z
+          .array(
+            z.object({
+              format: z.literal('pit'),
+              path: z.string().min(1),
+              sourceRoot: z.string().default('.'),
+            }),
+          )
+          .default([]),
+      })
+      .default(() => ({ unit: [], e2e: [], coverage: [], mutation: [] })),
+  })
+  .refine(
+    (project) =>
+      project.modules !== undefined ||
+      !Object.values(project.commands).some((command) => command?.includes('{modules}')),
+    { message: 'a command uses {modules}, so the project needs `modules`', path: ['modules'] },
+  )
 
 export const qaConfigSchema = z.object({
   requirementsDir: z.string().min(1).default('requirements'),

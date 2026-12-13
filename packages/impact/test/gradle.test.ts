@@ -186,9 +186,9 @@ describe('selectModules', () => {
   })
 
   it('counts both sides of a move', () => {
-    expect(select({ path: 'tool/src/main/kotlin/A.kt', oldPath: 'core/src/main/kotlin/A.kt' })).toEqual(
-      { all: false, modules: [':app', ':core', ':feature:login', ':tool'] },
-    )
+    expect(
+      select({ path: 'tool/src/main/kotlin/A.kt', oldPath: 'core/src/main/kotlin/A.kt' }),
+    ).toEqual({ all: false, modules: [':app', ':core', ':feature:login', ':tool'] })
   })
 
   it('selects every module for build configuration or files outside the modules', () => {

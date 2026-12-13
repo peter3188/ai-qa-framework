@@ -70,7 +70,10 @@ function literals(args: string, what: string): string[] {
 const normalize = (name: string) => (name.startsWith(':') ? name : `:${name}`)
 
 /** Module paths from a settings script. Including `:a:b` also makes `:a` a project. */
-export function parseGradleSettings(source: string): { modules: string[]; includedBuilds: string[] } {
+export function parseGradleSettings(source: string): {
+  modules: string[]
+  includedBuilds: string[]
+} {
   const code = stripComments(source)
   if (/\bprojectDir\b/.test(code)) {
     throw new Error('settings: custom projectDir is not supported by the static module graph')
