@@ -44,9 +44,9 @@
 apps/sample-app   # 프레임워크 검증용 Nuxt 앱(SUT). 실제 서비스 기능 X
 apps/dashboard    # QA 대시보드 (Nuxt, 정적 생성)
 apps/sample-android | sample-ios | sample-unity   # Phase 11–13 플랫폼별 검증 앱 (docs/multiplatform.md)
-apps/sample-shop  # (트랙 B2 예정) 결함 주입 블랙박스 평가용 SUT
-packages/browser · explore · oracle   # (트랙 B1 예정) 블랙박스 QA. 서로 import 금지, 조립은 cli
-evals/blackbox · specs · charters      # (트랙 B 예정) 결함 카탈로그, 기획서, 탐색 차터
+apps/sample-shop  # (트랙 B2) 결함 주입 블랙박스 평가용 SUT. 결함은 evals/blackbox/faults.yaml, 기본은 모두 꺼짐
+packages/browser · explore · oracle   # (트랙 B1) 블랙박스 QA. 서로 import 금지, 조립은 cli
+evals/blackbox     # (트랙 B2) 결함 카탈로그·라벨. specs · charters 는 B3–B4 예정(기획서, 탐색 차터)
 packages/*        # core, requirements, impact, testgen, runner, gate, incidents, cli
 requirements/     # REQ-xxx.md
 incidents/        # INC-YYYY-NNN.md
@@ -112,6 +112,7 @@ npm run qa -- flaky --vitest run1/vitest.json --vitest run2/vitest.json   # 반�
 npm run build:cli                            # 배포용 CLI 번들 → packages/cli/dist (docs/adoption.md)
 npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --base origin/main   # Quality Gate
 npm run qa -- explore run --env <name> --max-steps 60   # (트랙 B) 선언된 테스트 환경 블랙박스 탐색 → .qa/explore/<run>/
+npm run qa -- explore eval --faults evals/blackbox/faults.yaml --repeat 3   # (트랙 B) 결함 주입 sample-shop 평가 → reports/explore-eval/ (shop을 SHOP_TEST_API=1 로 먼저 실행, explore.yml 참고)
 ```
 
 ## 7. 하지 말 것
