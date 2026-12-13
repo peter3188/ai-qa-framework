@@ -13,10 +13,20 @@ import { loadQaConfig } from '../config.ts'
 import { formatIssues, type CommandResult } from './req-lint.ts'
 import { testgen, type TestgenOptions } from './testgen.ts'
 
+/** Requirements are optional here: a project may track incidents without requirement files. */
+async function loadRequirements(dir: string, cwd: string) {
+  try {
+    return lintRequirements(await loadRequirementFiles(dir, cwd)).requirements
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+}
+
 /** Lints incidents against requirements and the test files in the trace scope. */
 async function lintAll(cwd: string, requirementsDir: string): Promise<IncidentLintResult> {
   const config = await loadQaConfig(cwd)
-  const { requirements } = lintRequirements(await loadRequirementFiles(requirementsDir, cwd))
+  const requirements = await loadRequirements(requirementsDir, cwd)
   const projects = await discoverProjects(cwd)
   const testGlobs = [...config.impact.unitTests, ...config.impact.e2eTests]
   const testPaths = projects.flatMap((p) =>
@@ -92,7 +102,7 @@ export async function incidentTest(
   // Sources: the incident's components, else the components of its requirements.
   let components = incident.components
   if (components.length === 0) {
-    const { requirements } = lintRequirements(await loadRequirementFiles(options.dir, options.cwd))
+    const requirements = await loadRequirements(options.dir, options.cwd)
     components = requirements
       .filter((r) => incident.requirements.includes(r.id))
       .flatMap((r) => r.components)

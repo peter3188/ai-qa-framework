@@ -21,7 +21,8 @@
     "qa": "node --disable-warning=ExperimentalWarning packages/cli/src/main.ts",
     "req:lint": "npm run qa -- req lint",
     "incident:lint": "npm run qa -- incident lint",
-    "test:mutation": "npm run test:mutation --workspaces --if-present"
+    "test:mutation": "npm run test:mutation --workspaces --if-present",
+    "build:cli": "npm run build --workspace @aqf/cli"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
@@ -36,6 +37,7 @@
     "prettier": "^3.6.2",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.0",
+    "vite": "~8.4.2",
     "vitest": "~4.1.0",
     "vue-eslint-parser": "^10.2.0"
   }

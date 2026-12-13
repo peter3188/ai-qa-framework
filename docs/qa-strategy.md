@@ -90,6 +90,9 @@
 | `nightly.yml` | `schedule` (매일 03:00 KST) | 전체 unit, E2E 3브라우저, 전체 mutation, flaky 감지(`--repeat-each`), 영향 분석 누락률 계산 |
 | `ai-testgen.yml` | PR 라벨 `ai:generate-tests`, `workflow_dispatch` | testgen → 검증 → 대상 브랜치로 별도 PR |
 | `incident.yml` | Issue 라벨 `incident`, `workflow_dispatch`(issue 번호) | INC 문서 + 재현 테스트 초안 → 리뷰 브랜치 + Issue 코멘트 |
+| `qa.yml` | `workflow_call` | 다른 저장소용 재사용 파이프라인 (docs/adoption.md) |
+| `qa-selftest.yml` | PR(qa.yml·번들 설정 변경 시), `workflow_dispatch` | 이 저장소에서 `qa.yml`을 로컬 빌드 CLI로 실행해 검증 |
+| `release.yml` | 태그 `v*`, `workflow_dispatch` | CLI 번들 → GitHub Packages 배포 + GitHub Release |
 | `dashboard.yml` | `workflow_run`(ci 완료, 같은 저장소만), `workflow_dispatch` | 스냅샷을 `qa-data`에 기록 → 대시보드 빌드 → Pages 배포 |
 
 ### 6.2 `ci.yml` 작업 그래프

@@ -97,6 +97,24 @@ describe('qa incident lint', () => {
     expect(result.stdout).toContain('2 incident(s), 0 error(s), 1 warning(s)')
   })
 
+  it('works in a project without a requirements folder', async () => {
+    await rm(join(cwd, 'requirements'), { recursive: true })
+    await write(
+      'incidents/INC-2026-001.md',
+      incident('INC-2026-001', 'resolved').replace('requirements: [REQ-001]', 'requirements: []'),
+    )
+    const result = await run(['incident', 'lint'], cwd)
+
+    expect(result.stdout).toContain('1 incident(s), 0 error(s), 0 warning(s)')
+    expect(result.exitCode).toBe(0)
+  })
+
+  it('still fails on other errors reading requirements', async () => {
+    await rm(join(cwd, 'requirements'), { recursive: true })
+    await write('requirements', 'not a folder')
+    await expect(run(['incident', 'lint'], cwd)).rejects.toThrow(/ENOTDIR/)
+  })
+
   it('ignores references outside the trace scope (framework packages use ids as data)', async () => {
     await write('qa.config.mjs', "export default { trace: { testFiles: ['apps/other/**'] } }\n")
     expect((await run(['incident', 'lint'], cwd)).exitCode).toBe(1)

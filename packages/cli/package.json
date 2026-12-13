@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:unit": "vitest run --coverage",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "build": "vite build -c vite.bundle.config.ts && node scripts/pack.mjs"
   },
   "dependencies": {
     "@aqf/core": "0.0.0",

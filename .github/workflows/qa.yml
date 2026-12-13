@@ -1,0 +1,409 @@
+# Reusable QA pipeline (docs/adoption.md, ADR-019). Another repository adopts it with:
+#
+#   jobs:
+#     qa:
+#       uses: peter3188/ai-qa-framework/.github/workflows/qa.yml@v0.1.0
+#       permissions: { contents: read, pull-requests: write, packages: read }
+#
+# It runs the same graph as this repository's ci.yml (impact → unit/e2e/mutation → trace → gate)
+# with the published CLI (`@peter3188/aqf` on GitHub Packages, read with the caller's GITHUB_TOKEN).
+# Job ids match ci.yml because the Quality Gate reads job results by name (G0, G1).
+name: qa (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      cli-version:
+        description: Version of @peter3188/aqf to use ("local" builds it from this checkout; framework self-test only)
+        type: string
+        default: latest
+      cli-scope:
+        description: npm scope of the CLI package on GitHub Packages
+        type: string
+        default: '@peter3188'
+      node-version:
+        type: string
+        default: '22'
+      static-command:
+        description: Your lint / typecheck command (G1). Requirements and incidents are linted when their folders exist
+        type: string
+        default: npm run lint --if-present && npm run typecheck --if-present
+      impact-mode:
+        description: shadow (run everything, measure the selection) or enforce (run only the selection)
+        type: string
+        default: shadow
+      e2e:
+        description: Run Playwright specs (needs @playwright/test in the workspaces that have e2e/)
+        type: boolean
+        default: true
+      mutation:
+        description: Run StrykerJS on changed files (PR) or everything (push)
+        type: boolean
+        default: true
+      comment:
+        description: Keep a sticky Quality Gate comment on the pull request
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CLI: ${{ inputs.cli-version }}
+  CLI_SCOPE: ${{ inputs.cli-scope }}
+  IMPACT_MODE: ${{ github.event_name == 'pull_request' && inputs.impact-mode || 'shadow' }}
+
+jobs:
+  static:
+    name: static (lint · typecheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug)
+        run: npm install -g npm@11
+      - run: npm ci
+      - &install-cli
+        name: Install the qa CLI
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$CLI" = "local" ]; then
+            npm run build:cli
+            npm install --no-save --no-audit --no-fund --ignore-scripts ./packages/cli/dist
+          else
+            printf '%s:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n' "$CLI_SCOPE" > "$RUNNER_TEMP/qa.npmrc"
+            NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/qa.npmrc" npm install --no-save --no-audit --no-fund --ignore-scripts "$CLI_SCOPE/aqf@$CLI"
+          fi
+          npx --no-install qa --help > /dev/null
+      - name: Lint and typecheck
+        env:
+          STATIC: ${{ inputs.static-command }}
+        run: bash -c "$STATIC"
+      - name: Requirements and incidents
+        run: |
+          [ -d requirements ] && npx --no-install qa req lint
+          [ -d incidents ] && npx --no-install qa incident lint
+          true
+
+  impact:
+    name: impact (change analysis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug)
+        run: npm install -g npm@11
+      # Scripts must run: e.g. `nuxt prepare` generates the auto-import maps the analysis reads.
+      - run: npm ci
+      - *install-cli
+      - name: qa impact
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: npx --no-install qa impact --base "$BASE" --head HEAD --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: impact
+          path: reports/impact/
+          retention-days: 14
+
+  unit:
+    name: unit
+    needs: impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug)
+        run: npm install -g npm@11
+      - run: npm ci
+      - *install-cli
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - run: npx --no-install qa run unit --mode "$IMPACT_MODE"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-reports
+          path: |
+            package.json
+            **/coverage/lcov.info
+            **/coverage/coverage-summary.json
+            **/reports/vitest.json
+            !**/node_modules/**
+          retention-days: 14
+
+  e2e:
+    name: e2e (chromium)
+    if: inputs.e2e
+    needs: impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug)
+        run: npm install -g npm@11
+      - run: npm ci
+      - *install-cli
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - run: npx --no-install qa run e2e --mode "$IMPACT_MODE"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reports
+          path: |
+            package.json
+            **/reports/e2e.json
+            !**/node_modules/**
+          retention-days: 14
+
+  mutation:
+    name: mutation (stryker)
+    if: inputs.mutation
+    needs: impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug)
+        run: npm install -g npm@11
+      - run: npm ci
+      - *install-cli
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - name: qa run mutation
+        run: npx --no-install qa run mutation --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-reports
+          path: |
+            package.json
+            **/reports/mutation/mutation.json
+            !**/node_modules/**
+          retention-days: 14
+
+  trace:
+    name: trace (requirements)
+    if: always() && needs.unit.result != 'skipped'
+    needs: [impact, unit, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - *install-cli
+      - name: Download unit reports
+        uses: actions/download-artifact@v4
+        with:
+          name: unit-reports
+          path: .
+      - name: Download E2E reports
+        if: inputs.e2e
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-reports
+          path: .
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - name: qa impact verify (selection vs. full run)
+        if: env.IMPACT_MODE == 'shadow'
+        run: |
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find . -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sed 's#^\./##' | sort)
+          while IFS= read -r f; do args+=(--playwright "$f"); done < <(find . -path '*/node_modules' -prune -o -path '*/reports/e2e.json' -print | sed 's#^\./##' | sort)
+          npx --no-install qa impact verify "${args[@]}" --summary "$GITHUB_STEP_SUMMARY"
+      - name: qa trace
+        run: |
+          if [ ! -d requirements ]; then echo "no requirements/ folder: traceability skipped"; exit 0; fi
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find . -path '*/node_modules' -prune -o -path '*/reports/vitest.json' -print | sed 's#^\./##' | sort)
+          while IFS= read -r f; do args+=(--playwright "$f"); done < <(find . -path '*/node_modules' -prune -o -path '*/reports/e2e.json' -print | sed 's#^\./##' | sort)
+          npx --no-install qa trace "${args[@]}" --strict --summary "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trace
+          path: reports/trace/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  quality-gate:
+    name: quality-gate
+    if: always()
+    needs: [static, impact, unit, e2e, mutation, trace]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - *install-cli
+      # Reports may be missing when a job failed early; the gate reports that instead.
+      - name: Download unit reports
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: unit-reports
+          path: .
+      - name: Download E2E reports
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-reports
+          path: .
+      - name: Download mutation reports
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: mutation-reports
+          path: .
+      - name: Download trace
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: trace
+          path: reports/trace
+      - name: Download impact
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - name: qa gate
+        id: gate
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          list() { find . -path '*/node_modules' -prune -o -path "$1" -print | sed 's#^\./##' | sort; }
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(list '*/reports/vitest.json')
+          while IFS= read -r f; do args+=(--lcov "$f"); done < <(list '*/coverage/lcov.info')
+          while IFS= read -r f; do args+=(--mutation "$f"); done < <(list '*/reports/mutation/mutation.json')
+          while IFS= read -r f; do args+=(--playwright "$f"); done < <(list '*/reports/e2e.json')
+          [ -f reports/trace/trace.json ] && args+=(--trace reports/trace/trace.json)
+          [ -f reports/impact/impact.json ] && args+=(--impact reports/impact/impact.json)
+          set +e
+          npx --no-install qa gate "${args[@]}" --jobs "$NEEDS" --base "$BASE" --head HEAD \
+            --run-url "$RUN_URL" --summary "$GITHUB_STEP_SUMMARY"
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+      - name: Update PR comment
+        if: always() && inputs.comment && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          [ -f reports/gate/comment.md ] || exit 0
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- aqf-quality-gate -->")) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@reports/gate/comment.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@reports/gate/comment.md > /dev/null
+          fi
+      - name: qa dashboard collect
+        if: always()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REF: ${{ github.head_ref || github.ref_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          list() { find . -path '*/node_modules' -prune -o -path "$1" -print | sed 's#^\./##' | sort; }
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(list '*/reports/vitest.json')
+          while IFS= read -r f; do args+=(--mutation "$f"); done < <(list '*/reports/mutation/mutation.json')
+          while IFS= read -r f; do args+=(--playwright "$f"); done < <(list '*/reports/e2e.json')
+          [ -f reports/gate/gate.json ] && args+=(--gate reports/gate/gate.json)
+          [ -f reports/trace/trace.json ] && args+=(--trace reports/trace/trace.json)
+          [ -f reports/impact/impact.json ] && args+=(--impact reports/impact/impact.json)
+          [ -n "$PR" ] && args+=(--pr "$PR")
+          npx --no-install qa dashboard collect "${args[@]}" --sha "$SHA" --ref "$REF" \
+            --event "$GITHUB_EVENT_NAME" --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --run-url "$RUN_URL"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-reports
+          path: |
+            reports/gate/
+            reports/dashboard/
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Enforce gate result
+        if: always()
+        run: exit "${{ steps.gate.outputs.exit || 1 }}"
