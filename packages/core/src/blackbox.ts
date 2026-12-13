@@ -1,0 +1,433 @@
+import { z } from 'zod'
+
+/*
+ * Autonomous Black-box QA (docs/blackbox-qa.md, track B). Schemas, interfaces and the safety rules
+ * every driver must apply (§9). No Node APIs here: the dashboard bundles @aqf/core.
+ */
+
+// ---------------------------------------------------------------- configuration (qa.config)
+
+/** Environment variable name that holds a secret (never the value itself). */
+const envName = z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'must be an environment variable name')
+
+export const testAccountSchema = z.object({
+  role: z.string().min(1),
+  /** Names of the environment variables with the user name and password. */
+  user: envName,
+  password: envName,
+})
+
+/** `POST /api/login`, `PUT /api/cart/*` — `*` matches any characters within the path. */
+const mutationRule = z
+  .string()
+  .regex(/^(POST|PUT|PATCH|DELETE) \/\S*$/, 'must look like "POST /api/login"')
+
+export const blackboxEnvironmentSchema = z.object({
+  /** Referenced by `qa explore run --env <name>`. */
+  name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'must be a lowercase slug, e.g. local-sample'),
+  baseUrl: z.url({ protocol: /^https?$/ }),
+  /** `host[:port]` the browser may talk to. Default: the host of `baseUrl`. */
+  allowedHosts: z.array(z.string().min(1)).default([]),
+  /** `read-only` blocks every POST/PUT/PATCH/DELETE except `allowMutations`. */
+  dataPolicy: z.enum(['read-only', 'mutable']).default('read-only'),
+  allowMutations: z.array(mutationRule).default([]),
+  /** Shell command that resets the test data before and after a run. */
+  resetCommand: z.string().min(1).optional(),
+  /** A production environment is never explored (there is no override). */
+  production: z.boolean().default(false),
+  accounts: z.array(testAccountSchema).default([]),
+})
+
+/** Budgets of one exploration run (docs/blackbox-qa.md §4.5). */
+export const blackboxBudgetsSchema = z.object({
+  maxSteps: z.number().int().positive().default(200),
+  maxLlmCalls: z.number().int().nonnegative().default(100),
+  maxTokens: z.number().int().nonnegative().default(400_000),
+  maxWallMinutes: z.number().positive().default(30),
+  maxRepeatPerSignature: z.number().int().positive().default(1),
+  /** Stop after this many steps without a new state or a new verdict. */
+  noProgressLimit: z.number().int().positive().default(25),
+  maxReplayAttempts: z.number().int().positive().default(3),
+})
+
+export const blackboxConfigSchema = z.object({
+  environments: z
+    .array(blackboxEnvironmentSchema)
+    .default([])
+    .refine(
+      (list) => new Set(list.map((e) => e.name)).size === list.length,
+      'environment names must be unique',
+    ),
+  /** Hosts that are never explored, whatever an environment says. `*` matches any characters. */
+  denyHostPatterns: z.array(z.string().min(1)).default(['*.prod.*', 'prod.*', 'www.*']),
+  budgets: blackboxBudgetsSchema.default(() => blackboxBudgetsSchema.parse({})),
+  /** Where promoted regression specs are written (§8). */
+  regressionDir: z.string().min(1).default('e2e/blackbox'),
+  /** Where runs are stored: `<runsDir>/<run-id>/`. */
+  runsDir: z.string().min(1).default('.qa/explore'),
+})
+
+export type TestAccount = z.output<typeof testAccountSchema>
+export type BlackboxEnvironment = z.output<typeof blackboxEnvironmentSchema>
+export type BlackboxBudgets = z.output<typeof blackboxBudgetsSchema>
+export type BlackboxConfig = z.output<typeof blackboxConfigSchema>
+
+// ---------------------------------------------------------------- safety (§9)
+
+/** `host[:port]` of a URL, lower-case; `null` when it is not an absolute http(s) URL. */
+export function hostOf(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? parsed.host.toLowerCase()
+      : null
+  } catch {
+    return null
+  }
+}
+
+function wildcard(pattern: string): RegExp {
+  const escaped = pattern
+    .toLowerCase()
+    .split('*')
+    .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, '\\$&'))
+  return new RegExp(`^${escaped.join('.*')}$`)
+}
+
+/** Whether `host` (with or without port) matches a `*` pattern. */
+export function hostMatches(host: string, pattern: string): boolean {
+  const re = wildcard(pattern)
+  const name = host.toLowerCase().replace(/:\d+$/, '')
+  return re.test(host.toLowerCase()) || re.test(name)
+}
+
+/** The environment with its defaults resolved: `allowedHosts` always contains the base host. */
+export interface ResolvedEnvironment extends BlackboxEnvironment {
+  allowedHosts: string[]
+}
+
+export type SafetyCheck = { ok: true; environment: ResolvedEnvironment } | { ok: false; reasons: string[] }
+
+/**
+ * Decides whether an environment may be explored at all. A refusal lists every reason; there is
+ * deliberately no way to override it (docs/blackbox-qa.md §9.1, CLAUDE.md §7).
+ */
+export function checkEnvironment(
+  environment: BlackboxEnvironment,
+  config: Pick<BlackboxConfig, 'denyHostPatterns'>,
+): SafetyCheck {
+  const reasons: string[] = []
+  const base = hostOf(environment.baseUrl)
+  if (environment.production) reasons.push(`${environment.name}: production 환경은 탐색하지 않습니다`)
+  if (base === null) {
+    reasons.push(`${environment.name}: baseUrl이 http(s) URL이 아닙니다`)
+  } else {
+    const url = new URL(environment.baseUrl)
+    if (url.username || url.password) {
+      reasons.push(`${environment.name}: baseUrl에 계정 정보를 넣을 수 없습니다 (accounts 사용)`)
+    }
+  }
+  const allowedHosts = [
+    ...new Set([...(base ? [base] : []), ...environment.allowedHosts.map((h) => h.toLowerCase())]),
+  ]
+  for (const host of allowedHosts) {
+    const pattern = config.denyHostPatterns.find((p) => hostMatches(host, p))
+    if (pattern) reasons.push(`${environment.name}: ${host} 은(는) 거부 목록(${pattern})에 있습니다`)
+  }
+  return reasons.length > 0
+    ? { ok: false, reasons }
+    : { ok: true, environment: { ...environment, allowedHosts } }
+}
+
+/** Whether the browser may be on this URL (navigation or redirect target). */
+export function isHostAllowed(environment: ResolvedEnvironment, url: string): boolean {
+  const host = hostOf(url)
+  return host !== null && environment.allowedHosts.includes(host)
+}
+
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+/** Resource types that may be fetched from other hosts (CDN fonts, images …), read-only. */
+const STATIC_TYPES = new Set(['image', 'font', 'stylesheet', 'script', 'media'])
+
+export interface RequestInfo {
+  method: string
+  url: string
+  /** Playwright `request.resourceType()`: document, xhr, fetch, image, script … */
+  resourceType: string
+}
+
+export type RequestDecision = { allow: true } | { allow: false; reason: string }
+
+function mutationAllowed(rules: readonly string[], method: string, path: string): boolean {
+  return rules.some((rule) => {
+    const [ruleMethod, rulePath = ''] = rule.split(' ')
+    return ruleMethod === method && wildcard(rulePath).test(path.toLowerCase())
+  })
+}
+
+/** The network guard every driver applies to every request (docs/blackbox-qa.md §9.2). */
+export function decideRequest(environment: ResolvedEnvironment, request: RequestInfo): RequestDecision {
+  const method = request.method.toUpperCase()
+  if (!/^https?:/i.test(request.url)) {
+    // data:, blob: and about: URLs never leave the browser.
+    return { allow: true }
+  }
+  if (!isHostAllowed(environment, request.url)) {
+    return (method === 'GET' || method === 'HEAD') && STATIC_TYPES.has(request.resourceType)
+      ? { allow: true }
+      : { allow: false, reason: `허용 목록 밖 호스트: ${hostOf(request.url) ?? request.url}` }
+  }
+  if (environment.dataPolicy === 'read-only' && MUTATING.has(method)) {
+    const path = new URL(request.url).pathname
+    return mutationAllowed(environment.allowMutations, method, path)
+      ? { allow: true }
+      : { allow: false, reason: `읽기 전용 환경의 변경 요청: ${method} ${path}` }
+  }
+  return { allow: true }
+}
+
+const RISKY =
+  /(pay|purchase|checkout|order|delete|remove|withdraw|unsubscribe|send|submit payment|결제|구매|주문|삭제|탈퇴|해지|송금|전송|발송)/i
+
+/** Actions whose name suggests an irreversible change; only explored when a charter allows it. */
+export function isRiskyActionName(name: string): boolean {
+  return RISKY.test(name)
+}
+
+// ---------------------------------------------------------------- observation and actions
+
+/** An interactive element of the accessibility snapshot. `ref` is stable within one observation. */
+export const pageElementSchema = z.object({
+  ref: z.string().min(1),
+  role: z.string().min(1),
+  name: z.string(),
+  disabled: z.boolean().default(false),
+  /** Current value of inputs (masked for password fields). */
+  value: z.string().optional(),
+})
+
+export const browserEventSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('response'),
+    method: z.string(),
+    url: z.string(),
+    status: z.number().int(),
+    resourceType: z.string(),
+  }),
+  z.object({ kind: z.literal('blocked'), method: z.string(), url: z.string(), reason: z.string() }),
+  z.object({ kind: z.literal('console'), level: z.enum(['error', 'warning']), text: z.string() }),
+  z.object({ kind: z.literal('page-error'), message: z.string() }),
+  z.object({ kind: z.literal('dialog'), type: z.string(), message: z.string() }),
+  z.object({ kind: z.literal('navigation'), url: z.string() }),
+])
+
+export const observationSchema = z.object({
+  url: z.string(),
+  title: z.string(),
+  /** Playwright aria snapshot (YAML text) of the page. */
+  snapshot: z.string(),
+  elements: z.array(pageElementSchema),
+  /** Events since the previous observation. */
+  events: z.array(browserEventSchema).default([]),
+  /** Repository-relative path inside the run folder, when one was taken. */
+  screenshot: z.string().optional(),
+})
+
+/** A literal, or a reference to an environment variable whose value is typed but never stored. */
+export const inputValueSchema = z.union([z.string(), z.strictObject({ secret: envName })])
+
+export const browserActionSchema = z.discriminatedUnion('kind', [
+  /** Relative to the environment's baseUrl; absolute URLs are not accepted. */
+  z.object({ kind: z.literal('navigate'), path: z.string().regex(/^\/(?!\/)/) }),
+  z.object({ kind: z.literal('click'), ref: z.string().min(1) }),
+  z.object({ kind: z.literal('hover'), ref: z.string().min(1) }),
+  z.object({ kind: z.literal('fill'), ref: z.string().min(1), value: inputValueSchema }),
+  z.object({ kind: z.literal('select'), ref: z.string().min(1), option: z.string() }),
+  z.object({ kind: z.literal('press'), key: z.enum(['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp']) }),
+  z.object({ kind: z.literal('back') }),
+  z.object({ kind: z.literal('reload') }),
+  z.object({ kind: z.literal('wait'), for: z.enum(['network-idle', 'dialog']) }),
+])
+
+/** How an action is stored for replay: the element as role + accessible name, not a ref. */
+export const locatorSchema = z.object({ role: z.string().min(1), name: z.string(), nth: z.number().int().nonnegative().default(0) })
+
+export const actionOutcomeSchema = z.object({
+  ok: z.boolean(),
+  durationMs: z.number().nonnegative(),
+  error: z.string().optional(),
+  /** Set when the driver stopped the run (left the allowed hosts, …). */
+  stop: z.string().optional(),
+})
+
+export type PageElement = z.output<typeof pageElementSchema>
+export type BrowserEvent = z.output<typeof browserEventSchema>
+export type Observation = z.output<typeof observationSchema>
+export type InputValue = z.output<typeof inputValueSchema>
+export type BrowserAction = z.output<typeof browserActionSchema>
+export type Locator = z.output<typeof locatorSchema>
+export type ActionOutcome = z.output<typeof actionOutcomeSchema>
+
+/** Browser behind an interface (CLAUDE.md §5; docs/blackbox-qa.md §6.2, ADR-022). */
+export interface BrowserDriver {
+  readonly name: string
+  open(environment: ResolvedEnvironment): Promise<void>
+  observe(options?: { screenshot?: string }): Promise<Observation>
+  act(action: BrowserAction): Promise<ActionOutcome>
+  /** The replayable form of an element ref of the latest observation. */
+  locatorOf(ref: string): Locator | undefined
+  startTrace(): Promise<void>
+  /** Writes the trace and returns its path. */
+  stopTrace(path: string): Promise<string>
+  close(): Promise<void>
+}
+
+// ---------------------------------------------------------------- verdicts and findings
+
+export const verdictSchema = z.enum(['confirmed', 'suspected', 'spec-question', 'pass', 'not-verified'])
+
+export const oracleKindSchema = z.enum(['generic', 'specification', 'consistency', 'judgment'])
+
+/** One oracle result for a transition `before --action--> after`. */
+export const oracleResultSchema = z.object({
+  oracle: z.string().min(1),
+  kind: oracleKindSchema,
+  passed: z.boolean(),
+  /** Expected behaviour and where it comes from (AC text or the generic rule). */
+  expected: z.string(),
+  source: z.string(),
+  actual: z.string(),
+  /** Deterministic oracles may confirm a defect; judgment oracles never do (ADR-025). */
+  deterministic: z.boolean(),
+  /** The target service as a whole failed (5xx everywhere, network down): not a defect. */
+  environmentError: z.boolean().default(false),
+})
+
+export interface OracleInput {
+  before: Observation | null
+  action: BrowserAction | null
+  after: Observation
+}
+
+/** Judges transitions without seeing the explorer's reasoning (ADR-023). */
+export interface Oracle {
+  readonly name: string
+  check(input: OracleInput): Promise<z.input<typeof oracleResultSchema>[]>
+}
+
+export const findingSchema = z.object({
+  id: z.string().regex(/^F-[\w-]+-\d+$/),
+  verdict: z.enum(['confirmed', 'suspected', 'spec-question']),
+  title: z.string().min(1),
+  severity: z.enum(['sev1', 'sev2', 'sev3', 'sev4']),
+  refs: z.array(z.string()).default([]),
+  oracle: z.string(),
+  expected: z.string(),
+  source: z.string(),
+  actual: z.string(),
+  /** Human-readable reproduction steps and the same steps in replayable form. */
+  steps: z.array(z.string()),
+  actions: z.array(
+    z.object({ action: browserActionSchema, locator: locatorSchema.optional() }),
+  ),
+  reproduction: z.object({
+    attempts: z.number().int().nonnegative(),
+    reproduced: z.number().int().nonnegative(),
+  }),
+  evidence: z.object({
+    screenshots: z.array(z.string()).default([]),
+    trace: z.string().optional(),
+    events: z.array(browserEventSchema).default([]),
+  }),
+  url: z.string(),
+})
+
+export const notVerifiedSchema = z.object({ reason: z.string().min(1), detail: z.string() })
+
+export const stopReasonSchema = z.enum([
+  'goal-reached',
+  'max-steps',
+  'max-wall-time',
+  'no-progress',
+  'no-candidates',
+  'safety-stop',
+  'environment-error',
+  'stopped-by-user',
+])
+
+/** `run.json`: the summary of one exploration run. */
+export const explorationRunSchema = z.object({
+  id: z.string().regex(/^[\w-]+$/),
+  environment: z.string(),
+  baseUrl: z.string(),
+  mode: z.enum(['explore', 'design']),
+  policy: z.string(),
+  startedAt: z.string(),
+  finishedAt: z.string(),
+  stopReason: stopReasonSchema,
+  usage: z.object({
+    steps: z.number().int().nonnegative(),
+    llmCalls: z.number().int().nonnegative(),
+    tokens: z.number().int().nonnegative(),
+    wallMs: z.number().nonnegative(),
+  }),
+  coverage: z.object({
+    states: z.number().int().nonnegative(),
+    transitions: z.number().int().nonnegative(),
+  }),
+  verdicts: z.object({
+    confirmed: z.number().int().nonnegative(),
+    suspected: z.number().int().nonnegative(),
+    'spec-question': z.number().int().nonnegative(),
+    pass: z.number().int().nonnegative(),
+    'not-verified': z.number().int().nonnegative(),
+  }),
+  notVerified: z.array(notVerifiedSchema).default([]),
+  findings: z.array(findingSchema).default([]),
+})
+
+/** One line of `journal.ndjson` (append-only, docs/blackbox-qa.md §4.5). */
+export const journalEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('start'), at: z.string(), runId: z.string(), environment: z.string() }),
+  z.object({
+    type: z.literal('observe'),
+    at: z.string(),
+    step: z.number().int().nonnegative(),
+    url: z.string(),
+    state: z.string(),
+    elements: z.number().int().nonnegative(),
+  }),
+  z.object({
+    type: z.literal('act'),
+    at: z.string(),
+    step: z.number().int().nonnegative(),
+    action: browserActionSchema,
+    locator: locatorSchema.optional(),
+    signature: z.string(),
+    outcome: actionOutcomeSchema,
+  }),
+  z.object({
+    type: z.literal('oracle'),
+    at: z.string(),
+    step: z.number().int().nonnegative(),
+    result: oracleResultSchema,
+  }),
+  z.object({ type: z.literal('stop'), at: z.string(), reason: stopReasonSchema, detail: z.string() }),
+])
+
+export type Verdict = z.output<typeof verdictSchema>
+export type OracleResult = z.output<typeof oracleResultSchema>
+export type Finding = z.output<typeof findingSchema>
+export type StopReason = z.output<typeof stopReasonSchema>
+export type ExplorationRun = z.output<typeof explorationRunSchema>
+export type JournalEvent = z.output<typeof journalEventSchema>
+
+/** Persistence of a run (journal + checkpoint), behind an interface so tests can keep it in memory. */
+export interface ExplorationStore {
+  append(event: JournalEvent): Promise<void>
+  saveCheckpoint(data: unknown): Promise<void>
+  loadCheckpoint(): Promise<unknown | undefined>
+  /** Saves a binary artifact and returns its path relative to the run folder. */
+  saveArtifact(name: string, data: Uint8Array): Promise<string>
+  saveRun(run: ExplorationRun): Promise<void>
+}
