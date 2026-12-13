@@ -1,27 +1,46 @@
 # 개발 로드맵 — AI-QA Framework
 
-> 상태: 초안 v0.1 (2026-12-12) · 기간은 1인 기준 추정치
+> 상태: v0.3 (2026-12-13) · 기간은 1인 기준 추정치 · 진행 상태는 이 표가 기준
 
 ## 한눈에 보기
 
-| Phase | 이름 | 핵심 산출물 | 추정 | 의존 |
-|---|---|---|---|---|
-| 0 | 분석·설계 (이번 PR) | CLAUDE.md, architecture / roadmap / qa-strategy | 완료 | — |
-| 1 | 기반 구축 | 모노레포, sample-app, Vitest·Playwright, 기본 CI | 1주 | 0 |
-| 2 | 요구사항·추적성 | REQ 형식, 파서, 추적성 매트릭스 | 1주 | 1 |
-| 3 | 변경 영향 분석 | `qa impact` L1~L3, 선택 실행 | 1.5주 | 1 |
-| 4 | 결과 정규화 + Quality Gate v1 | CTRF 정규화, diff coverage, PR 코멘트 | 1주 | 1, 3 |
-| 5 | Mutation Testing | Stryker incremental, Gate v2 | 1주 | 4 |
-| 6 | AI 테스트 생성 | `qa testgen`, 생성→검증 루프, AI 워크플로 | 2주 | 2, 5 |
-| 7 | 장애 기반 회귀 | INC 형식, Issue→PR 자동화, 보호 규칙 | 1주 | 4, 6 |
-| 8 | QA 대시보드 | Nuxt SSG 대시보드, `qa-data` 이력 | 1.5주 | 4 |
-| 9 | 재사용·안정화 | 템플릿 저장소, Reusable Workflow, npm 배포, Flaky 관리 | 1.5주 | 전부 |
+두 트랙으로 진행한다. **트랙 A**(플랫폼 확장)와 **트랙 B**(Autonomous Black-box QA)는 서로 다른 패키지·워크플로를 쓰므로 순서와 관계없이 병행할 수 있다.
 
-총 약 12주. Phase 3·8은 Phase 4 이후 병렬 진행 가능.
+### 기반 + 트랙 A
+
+| Phase | 이름 | 핵심 산출물 | 상태 |
+|---|---|---|---|
+| 0 | 분석·설계 | CLAUDE.md, architecture / roadmap / qa-strategy | 완료 |
+| 1 | 기반 구축 | 모노레포, sample-app, Vitest·Playwright, 기본 CI | 완료 |
+| 2 | 요구사항·추적성 | REQ 형식, 파서, 추적성 매트릭스 | 완료 |
+| 3 | 변경 영향 분석 | `qa impact` L1~L3, 선택 실행(shadow) | 완료 |
+| 4 | 결과 정규화 + Quality Gate v1 | 정규화, diff coverage, PR 코멘트 | 완료 |
+| 5 | Mutation Testing | Stryker incremental, Gate v2 | 완료 |
+| 6 | AI 테스트 생성 | `qa testgen`(로컬 LLM), 생성→검증 루프 | 완료 |
+| 7 | 장애 기반 회귀 | INC 형식, Issue→PR 자동화, 보호 규칙 | 완료 |
+| 8 | QA 대시보드 | Nuxt SPA 대시보드, `qa-data` 이력, GitHub Pages | 완료 |
+| 9 | 재사용·안정화 | CLI 번들 v0.1.0, `qa.yml`, flaky 격리, Node 24, 위험도 기반 자동 머지 | 완료 (Vitest 5 전환은 별도 PR 대기) |
+| 10 | 멀티 플랫폼 공통 기반 | JUnit·NUnit·PIT·JaCoCo·Cobertura 어댑터, `qa.config projects` | 완료 |
+| 11 | Android | 샘플 앱, `android` CI 잡, `qa run --platform` | 11a 완료 · 11b 예정 |
+| 12 | iOS | SwiftPM·SwiftUI 샘플, `ios` 잡 | 예정 |
+| 13 | Unity | Unity 6 샘플, GameCI | 예정 (Secrets 필요) |
+| 14 | Electron · React Native | 두 샘플 | 예정 |
+
+### 트랙 B — Autonomous Black-box QA (설계: `docs/blackbox-qa.md`)
+
+| Phase | 이름 | 핵심 산출물 | 추정 | 의존 | 상태 |
+|---|---|---|---|---|---|
+| B0 | 설계 | `docs/blackbox-qa.md`, ADR-021~027 | — | — | 이 PR |
+| B1 | 브라우저 기반·안전 | core 스키마·인터페이스, `packages/browser`(in-process), 환경 허용·요청 차단, 저널·체크포인트, 일반 오라클, 결정적 정책 | 2주 | B0 | 예정 |
+| B2 | 평가 샘플 | `apps/sample-shop`, 결함 카탈로그 20개, `qa explore eval`(기준선) | 1.5주 | B1 | 예정 |
+| B3 | 명세 기반 테스트 | `design` 모드, 기법별 후보 생성, 명세·일관성 오라클, 판정 5종, Replayer·최소화 | 2주 | B2 | 예정 |
+| B4 | LLM 탐색 | LLM 정책, `explore` 모드(차터·투어·오류 추정), 토큰 예산, resume | 2주 | B3 | 예정 |
+| B5 | 회귀 전환 | `promote`(INC 초안·Playwright 회귀 스펙·기획 확인 Issue), 판정 → `TestRunResult` → 추적성 | 1.5주 | B3 | 예정 |
+| B6 | 운영 연동 | `explore.yml` nightly, 대시보드 섹션, Playwright MCP 어댑터, G11·G12(warn) | 1.5주 | B4, B5 | 예정 |
 
 ---
 
-## Phase 0 — 분석·설계 (현재)
+## Phase 0 — 분석·설계
 - 저장소 분석(Unity 프로젝트로 확인), 아키텍처·ADR, 버전 조사, QA·CI 설계.
 - 저장소 배치: 신규 저장소 `ai-qa-framework`로 결정.
 - Nuxt 4 채택 승인 (2026-12-12).
@@ -190,6 +209,71 @@ DoD: 두 샘플이 REQ-001을 구현하고, 추적성 매트릭스에 웹·Andro
 
 후속(Phase 15 후보): 언어별 AI 테스트 생성 프로필(Kotlin·Swift·C#), Apartment_survival 저장소에 재사용 워크플로 도입.
 
+## 트랙 B — Autonomous Black-box QA
+
+설계·ADR은 `docs/blackbox-qa.md`. 각 Phase는 이전 Phase의 평가 지표(§10)가 나빠지지 않아야 완료로 본다.
+
+### 트랙 A와 독립성
+
+| 트랙 B가 바꾸는 곳 | 트랙 A와 겹치는가 |
+|---|---|
+| `packages/core/src/blackbox.ts`(새 파일), `index.ts` export 한 줄 | 새 파일만 추가. 기존 스키마는 바꾸지 않음(대시보드 스냅샷의 `blackbox`는 선택 필드) |
+| `packages/browser`·`explore`·`oracle`(신규), `apps/sample-shop`(신규), `evals/`, `specs/`, `charters/` | 겹치지 않음 |
+| `packages/cli`: `explore` 명령 파일 추가, `cli.ts`에 분기 추가 | `cli.ts` 한 곳만 공유 → 충돌 시 단순 병합 |
+| `qa.config` `blackbox` 섹션(core 스키마 추가) | `projects`와 별도 키 |
+| `.github/workflows/explore.yml`(신규) | `ci.yml`은 B6의 G11 연동 PR에서만 변경 |
+
+### B1 — 브라우저 기반·안전
+
+- core: `Observation`, `BrowserAction`, `ExplorationRun`, `Finding`, `Verdict`, `BlackboxConfig` 스키마, `BrowserDriver`·`Oracle`·`ExplorationStore` 인터페이스
+- `packages/browser`: Playwright in-process 어댑터(aria 스냅샷 → 요소 ref, ref → `getByRole` 로케이터), 네트워크 가드(허용 호스트·읽기 전용 모드), 비밀값 참조 입력·마스킹
+- `packages/explore`: 상태 추상화·행동 서명·중복 제거, 결정적 정책, 예산(단계·시간), 저널·체크포인트
+- `packages/oracle`: 일반 오라클(5xx·예외·콘솔·`NaN` 노출·axe)
+- `qa explore run --env <name>` (결정적 정책만)
+
+DoD: `sample-app`을 대상으로 탐색이 끝까지 돌고 상태 그래프·저널이 남는다. 단위 테스트로 증명: production·거부 호스트에서 시작 거부, 읽기 전용 환경에서 POST 차단, 허용 목록 밖 리디렉션 시 중단, 비밀값이 저널·리포트에 없음, 같은 행동 서명 반복 없음.
+
+### B2 — 평가 샘플
+
+- `apps/sample-shop`(Nuxt 4 + Nitro + 메모리 DB, 초기화 API), 기능 5영역(`docs/blackbox-qa.md` §10.1)과 REQ 문서
+- `evals/blackbox/faults.yaml` 결함 20개(기대 판정 포함), `SHOP_FAULTS` 활성화, 대조군
+- `qa explore eval`: 탐지율·확정 정확도·오탐률·재현율·판정 정확도·비용 → `eval.json`(core 스키마)
+
+DoD: 결정적 정책 기준선 지표가 3회 반복 평균·범위로 나온다. 결함을 하나도 켜지 않은 빌드에서 sample-shop 자체의 Vitest·Playwright가 통과한다.
+
+### B3 — 명세 기반 테스트
+
+- `design` 모드: REQ → 설계표(`design.md`) → 행마다 목표 지향 실행
+- 후보 생성: 동등분할·경계값(결정적)·결정표(pairwise)·상태전이(0/1-switch)
+- 명세 오라클(기대 검사 `textVisible`·`valueEquals`·`noChange` 등)·일관성 오라클, 판정 5종
+- Replayer(결정적 재실행)와 재현 절차 최소화, `findings.json`·`report.md`
+
+DoD: 경계값·검증 누락·상태 변경 결함이 `confirmed`로, 대조군에서 `confirmed` 0. 재현율 ≥ 95%.
+
+### B4 — LLM 탐색
+
+- LLM 정책(후보 id 선택 스키마), 판단 오라클(단독으로는 `suspected`까지), `LlmProvider` 사용량 확장(`completeWithUsage`)
+- `explore` 모드: SBTM 차터, 투어 휴리스틱, 오류 추정 카탈로그(+INC 근본 원인)
+- 토큰·호출 예산, 소진 시 결정적 정책 전환, `resume`·`stop`
+
+DoD: 같은 예산에서 LLM 정책과 결정적 기준선의 지표를 비교해 기록한다. LLM 정책이 기준선보다 탐지율이 높을 때만 기본값으로 둔다. 간헐 결함은 `suspected`, 명세 공백은 `spec-question`으로 분류된다.
+
+### B5 — 회귀 전환
+
+- `qa explore promote`: 재확인 → INC 초안 → Playwright 회귀 스펙(`@INC-…`, 템플릿 생성, 실패 시에만 testgen 루프) / `--issue` / `--question`
+- 판정 → `TestRunResult` 내보내기 → 추적성 매트릭스에 `explore` 결과 표시
+
+DoD: 주입 결함 1개를 탐지 → INC → 회귀 스펙 → (open이면 실패, 수정 후 통과) → G3 보호까지 한 번에 확인한다.
+
+### B6 — 운영 연동
+
+- `explore.yml`(수동 + nightly, sample-shop 평가), 대시보드 "블랙박스" 섹션(결함·평가 추세)
+- `playwright-mcp` 어댑터(재현 확인은 in-process로)
+- G11(확정 결함 0)·G12(승격 대기 결함) **warn** — 별도 PR, `docs/qa-strategy.md` 갱신과 함께
+- (사용자 결정 후) 스테이징 대상 연결, GitHub Environment 보호 규칙
+
+DoD: nightly 평가가 2주 연속 `docs/blackbox-qa.md` §10.4 기준을 만족한다.
+
 ## 리스크와 대응
 
 | 리스크 | 영향 | 대응 |
@@ -199,3 +283,4 @@ DoD: 두 샘플이 REQ-001을 구현하고, 추적성 매트릭스에 웹·Andro
 | LLM 비용 | 예산 초과 | 기본은 수동 트리거, 상한 설정, 로컬 모델 옵션 |
 | 도구 메이저 업그레이드 분기(Vitest 5, Nuxt 5) | 호환성 깨짐 | 버전 고정 + Renovate 그룹 PR + 매트릭스 검증 |
 | CI 시간 증가 | 피드백 지연 | 영향 기반 선택, shard, 캐시, mutation incremental |
+| 블랙박스 에이전트 오탐·운영 데이터 변경 | 신뢰 하락·사고 | 확정은 결정적 재현만, 환경 허용 목록·요청 차단 (`docs/blackbox-qa.md` §9, §13) |
