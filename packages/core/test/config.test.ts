@@ -19,6 +19,7 @@ describe('defineQaConfig', () => {
       flaky: { quarantine: [] },
       autoMerge: expect.objectContaining({ maxChangedLines: 1500 }),
       projects: [],
+      blackbox: expect.objectContaining({ environments: [], regressionDir: 'e2e/blackbox' }),
       testgen: expect.objectContaining({ provider: 'ollama', baseUrl: 'http://localhost:11434' }),
       impact: expect.objectContaining({
         unitTests: ['test/**/*.test.ts'],
