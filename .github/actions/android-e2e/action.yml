@@ -1,0 +1,43 @@
+# Maestro E2E of apps/sample-android on an emulator, shared by ci.yml and nightly.yml.
+# Expects Java, the Gradle setup and `npm ci` (for the qa CLI) to be done by the caller.
+name: android-e2e
+description: Build the debug APK and run `qa run e2e --platform android` on an Android emulator
+
+inputs:
+  mode:
+    description: qa run mode (enforce = only when the impact report selects it, shadow = always)
+    default: enforce
+  maestro-version:
+    description: Maestro CLI version
+    required: true
+  api-level:
+    description: Emulator API level
+    default: '34'
+
+runs:
+  using: composite
+  steps:
+    - name: Build the debug APK
+      shell: bash
+      working-directory: apps/sample-android
+      run: ./gradlew --no-daemon :app:assembleDebug
+    - name: Enable KVM (hardware-accelerated emulator)
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Install Maestro CLI
+      shell: bash
+      env:
+        MAESTRO_VERSION: ${{ inputs.maestro-version }}
+      run: |
+        curl -fsSL "https://get.maestro.mobile.dev" | bash
+        echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+    - name: qa run e2e (Maestro on an emulator)
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: ${{ inputs.api-level }}
+        arch: x86_64
+        disable-animations: true
+        script: adb install -r apps/sample-android/app/build/outputs/apk/debug/app-debug.apk && npm run qa -- run e2e --platform android --mode ${{ inputs.mode }}

@@ -9,9 +9,9 @@ export default defineQaConfig({
       dir: 'apps/sample-android',
       platform: 'android',
       commands: {
-        unit: 'gradle --no-daemon :core:test :core:jacocoTestReport',
+        unit: './gradlew --no-daemon :core:test :core:jacocoTestReport',
         e2e: 'mkdir -p build/maestro && maestro test --format junit --output build/maestro/report.xml .maestro/',
-        mutation: 'gradle --no-daemon :core:pitest',
+        mutation: './gradlew --no-daemon :core:pitest',
       },
       tests: ['core/src/test/**', '.maestro/**'],
       reports: {

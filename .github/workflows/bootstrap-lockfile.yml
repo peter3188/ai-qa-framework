@@ -1,5 +1,7 @@
 # Generates package-lock.json on a feature branch when it is missing or stale
 # (e.g. when dependencies were edited in an environment without registry access).
+# Also adds the Gradle wrapper to Gradle projects under apps/ that do not have one yet
+# (the wrapper jar is a download, which such environments cannot do either).
 # Pushes made with GITHUB_TOKEN do not trigger other workflows, so this cannot loop.
 name: bootstrap-lockfile
 
@@ -15,6 +17,8 @@ on:
     paths:
       - '**/package.json'
       - '.github/workflows/bootstrap-lockfile.yml'
+      - 'apps/*/settings.gradle.kts'
+      - 'apps/*/settings.gradle'
 
 permissions:
   contents: write
@@ -24,8 +28,44 @@ jobs:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Gradle version of new wrappers; later upgrades go through Renovate (CLAUDE.md §3).
+      GRADLE_VERSION: 9.9.1
     steps:
       - uses: actions/checkout@v5
+      - name: Find Gradle projects without a wrapper
+        id: wrapper
+        run: |
+          missing=$(for s in apps/*/settings.gradle.kts apps/*/settings.gradle; do
+            if [ -f "$s" ] && [ ! -f "$(dirname "$s")/gradlew" ]; then dirname "$s"; fi
+          done | sort -u | tr '\n' ' ')
+          echo "missing=$missing" >> "$GITHUB_OUTPUT"
+          echo "Gradle projects without a wrapper: ${missing:-none}"
+      - if: steps.wrapper.outputs.missing != ''
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: steps.wrapper.outputs.missing != ''
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Generate Gradle wrappers
+        if: steps.wrapper.outputs.missing != ''
+        env:
+          MISSING: ${{ steps.wrapper.outputs.missing }}
+        run: |
+          # Generated in an empty build so the project itself is not configured (no AGP download).
+          tmp=$(mktemp -d)
+          touch "$tmp/settings.gradle.kts"
+          (cd "$tmp" && gradle --no-daemon wrapper --gradle-version "$GRADLE_VERSION" --distribution-type bin)
+          for dir in $MISSING; do
+            mkdir -p "$dir/gradle/wrapper"
+            cp "$tmp/gradlew" "$tmp/gradlew.bat" "$dir/"
+            cp "$tmp/gradle/wrapper/gradle-wrapper.jar" "$tmp/gradle/wrapper/gradle-wrapper.properties" "$dir/gradle/wrapper/"
+            chmod +x "$dir/gradlew"
+            git add --chmod=+x "$dir/gradlew"
+          done
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -59,7 +99,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(deps): update package-lock.json and normalize formatting"
+          git commit -m "chore(deps): update package-lock.json, Gradle wrappers and formatting"
           git push
       - name: Verify (lint · format · typecheck · unit)
         run: |
