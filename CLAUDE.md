@@ -40,6 +40,7 @@
 ```
 apps/sample-app   # 프레임워크 검증용 Nuxt 앱(SUT). 실제 서비스 기능 X
 apps/dashboard    # QA 대시보드 (Nuxt, 정적 생성)
+apps/sample-android | sample-ios | sample-unity   # Phase 11–13 플랫폼별 검증 앱 (docs/multiplatform.md)
 packages/*        # core, requirements, impact, testgen, runner, gate, incidents, cli
 requirements/     # REQ-xxx.md
 incidents/        # INC-YYYY-NNN.md
@@ -60,7 +61,8 @@ docs/             # 설계 문서, ADR
 - 새 의존성 추가 전 확인: (1) 오픈소스/무료인가 (2) 최근 6개월 내 릴리스가 있는가 (3) Node 22와 호환되는가.
   결과를 PR 본문에 적는다. 유료 SaaS 의존성은 금지(선택적 어댑터로만 허용).
 - 패키지 간 의존 방향: `cli → (gate, runner, impact, testgen, incidents, requirements) → core`. 역방향 import 금지.
-- 외부 도구(git, vitest, playwright, stryker, LLM)는 반드시 `core`의 인터페이스 뒤에 숨긴다 → 교체·모킹 가능해야 함.
+- 외부 도구(git, vitest, playwright, stryker, LLM, gradle, xcodebuild, Unity)는 반드시 `core`의 인터페이스 뒤에 숨긴다 → 교체·모킹 가능해야 함.
+- 새 플랫폼은 판정 로직(gate·trace)을 바꾸지 않고 **결과 어댑터 + `qa.config` 프로젝트 선언**으로 추가한다 (`docs/multiplatform.md`).
 - 모든 리포트는 `packages/core`의 스키마(zod)로 검증한 뒤 저장한다.
 
 ### 테스트
