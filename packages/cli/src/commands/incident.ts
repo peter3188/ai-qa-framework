@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, matchesGlob, resolve } from 'node:path'
+import { inTraceScope } from '@aqf/core'
 import { discoverProjects } from '@aqf/impact'
 import {
   incidentFromIssue,
@@ -33,7 +34,7 @@ async function lintAll(cwd: string, requirementsDir: string): Promise<IncidentLi
     p.files.filter(
       (f) =>
         testGlobs.some((g) => matchesGlob(f.slice(p.dir.length + 1), g)) &&
-        config.trace.testFiles.some((g) => matchesGlob(f, g)),
+        inTraceScope(f, config.trace.testFiles, matchesGlob),
     ),
   )
   const tests = await Promise.all(
