@@ -1,7 +1,14 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { isAbsolute, join, matchesGlob, posix as posixPath, relative, sep } from 'node:path'
 import type { MutationRun, ProjectConfig, TestRunResult } from '@aqf/core'
-import { coberturaToLcov, fromJUnitXml, fromNUnitXml, fromPitXml, fromStrykerJson, jacocoToLcov } from '@aqf/runner'
+import {
+  coberturaToLcov,
+  fromJUnitXml,
+  fromNUnitXml,
+  fromPitXml,
+  fromStrykerJson,
+  jacocoToLcov,
+} from '@aqf/runner'
 
 /**
  * Reports of the projects declared in qa.config (Android, iOS, Unity …; docs/multiplatform.md §4.2),

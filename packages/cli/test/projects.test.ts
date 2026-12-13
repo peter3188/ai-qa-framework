@@ -173,9 +173,9 @@ describe('loadDeclaredReports', () => {
     )
     expect(reports.mutation).toHaveLength(1)
     expect(reports.mutation[0]?.tool).toBe('stryker')
-    expect(reports.mutation[0]?.files.map((f) => [f.path, f.mutants.map((m) => m.status)])).toEqual([
-      ['apps/rn/src/quantity.ts', ['Killed', 'Survived']],
-    ])
+    expect(reports.mutation[0]?.files.map((f) => [f.path, f.mutants.map((m) => m.status)])).toEqual(
+      [['apps/rn/src/quantity.ts', ['Killed', 'Survived']]],
+    )
   })
 
   it('labels tests <platform>/<tool>, rebases coverage and reads mutation results', async () => {

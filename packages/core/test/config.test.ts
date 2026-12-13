@@ -181,7 +181,13 @@ describe('projects', () => {
     })
     expect(
       qaConfigSchema.safeParse({
-        projects: [{ dir: 'apps/rn', platform: 'react-native', reports: { mutation: [{ format: 'muter', path: 'm' }] } }],
+        projects: [
+          {
+            dir: 'apps/rn',
+            platform: 'react-native',
+            reports: { mutation: [{ format: 'muter', path: 'm' }] },
+          },
+        ],
       }).success,
     ).toBe(false)
   })
