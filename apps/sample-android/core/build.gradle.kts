@@ -41,5 +41,8 @@ pitest {
     outputFormats.set(listOf("XML", "HTML"))
     // build/reports/pitest/mutations.xml → qa.config.ts reports.mutation (pit)
     timestampedReports.set(false)
+    // Kotlin's compiler-inserted null checks (Intrinsics.checkNotNullParameter) are not behaviour:
+    // removing them gives equivalent mutants that no test can kill.
+    avoidCallsTo.set(listOf("kotlin.jvm.internal"))
     threads.set(2)
 }
