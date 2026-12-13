@@ -1,15 +1,27 @@
 {
   "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "vitest",
-  "plugins": ["@stryker-mutator/vitest-runner"],
+  "plugins": [
+    "@stryker-mutator/vitest-runner"
+  ],
+  "buildCommand": "npx nuxt prepare",
   "vitest": {
     "configFile": "vitest.config.ts"
   },
-  "mutate": ["shared/**/*.ts", "server/lib/store.ts", "server/lib/faults.ts"],
+  "mutate": [
+    "shared/**/*.ts",
+    "server/lib/store.ts",
+    "server/lib/faults.ts"
+  ],
   "coverageAnalysis": "perTest",
   "incremental": true,
   "incrementalFile": "reports/mutation/stryker-incremental.json",
-  "reporters": ["clear-text", "progress", "json", "html"],
+  "reporters": [
+    "clear-text",
+    "progress",
+    "json",
+    "html"
+  ],
   "jsonReporter": {
     "fileName": "reports/mutation/mutation.json"
   },
