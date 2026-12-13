@@ -27,6 +27,7 @@ import {
   strykerWorkspaceOf,
 } from '@aqf/runner'
 import { loadQaConfig } from '../config.ts'
+import { loadDeclaredReports } from '../reports.ts'
 import type { CommandResult } from './req-lint.ts'
 
 export interface SnapshotInput {
@@ -206,6 +207,11 @@ export async function dashboardCollect(options: CollectOptions): Promise<Command
     )
     if (run) mutation.push(run)
   }
+
+  const declared = await loadDeclaredReports(cwd, config.projects)
+  runs.push(...declared.unit, ...declared.e2e)
+  mutation.push(...declared.mutation)
+  notes.push(...declared.notes)
 
   const { incidents } = lintIncidents({
     files: await loadIncidentFiles(config.incidentsDir, cwd),

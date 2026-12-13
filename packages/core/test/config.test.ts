@@ -18,6 +18,7 @@ describe('defineQaConfig', () => {
       trace: { testFiles: ['apps/**'] },
       flaky: { quarantine: [] },
       autoMerge: expect.objectContaining({ maxChangedLines: 1500 }),
+      projects: [],
       testgen: expect.objectContaining({ provider: 'ollama', baseUrl: 'http://localhost:11434' }),
       impact: expect.objectContaining({
         unitTests: ['test/**/*.test.ts'],
@@ -120,5 +121,67 @@ describe('autoMerge', () => {
 
   it('rejects a non-positive line limit', () => {
     expect(qaConfigSchema.safeParse({ autoMerge: { maxChangedLines: 0 } }).success).toBe(false)
+  })
+})
+
+describe('projects', () => {
+  const unitReports = [
+    { format: 'junit' as const, path: 'app/build/test-results/**/*.xml', tool: 'gradle' },
+  ]
+  const android = {
+    dir: 'apps/sample-android',
+    platform: 'android' as const,
+    commands: { unit: './gradlew test' },
+    reports: { unit: unitReports },
+  }
+
+  it('fills defaults for a declared project', () => {
+    expect(defineQaConfig({ projects: [android] }).projects).toEqual([
+      {
+        ...android,
+        tests: [],
+        reports: { unit: unitReports, e2e: [], coverage: [], mutation: [] },
+      },
+    ])
+    expect(defineQaConfig().projects).toEqual([])
+  })
+
+  it('defaults coverage and mutation source roots to the project folder', () => {
+    const [project] = defineQaConfig({
+      projects: [
+        {
+          dir: 'apps/x',
+          platform: 'ios',
+          reports: {
+            coverage: [{ format: 'cobertura', path: 'c.xml' }],
+            mutation: [{ format: 'pit', path: 'm.xml' }],
+          },
+        },
+      ],
+    }).projects
+    expect(project?.reports.coverage[0]?.sourceRoot).toBe('.')
+    expect(project?.reports.mutation[0]?.sourceRoot).toBe('.')
+  })
+
+  it.each(['sample-android', 'apps/a/b', 'apps/my app', ''])(
+    'requires <folder>/<name> dirs: %j',
+    (dir) => {
+      expect(qaConfigSchema.safeParse({ projects: [{ ...android, dir }] }).success).toBe(false)
+    },
+  )
+
+  it('rejects unknown platforms or formats and duplicate dirs', () => {
+    expect(
+      qaConfigSchema.safeParse({ projects: [{ ...android, platform: 'symbian' }] }).success,
+    ).toBe(false)
+    expect(
+      qaConfigSchema.safeParse({
+        projects: [{ ...android, reports: { unit: [{ format: 'trx', path: 'x' }] } }],
+      }).success,
+    ).toBe(false)
+    const duplicate = qaConfigSchema.safeParse({
+      projects: [android, { ...android, platform: 'ios' }],
+    })
+    expect(duplicate.error?.issues[0]?.message).toBe('project dirs must be unique')
   })
 })

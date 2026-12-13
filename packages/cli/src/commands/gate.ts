@@ -26,6 +26,7 @@ import {
   strykerWorkspaceOf,
 } from '@aqf/runner'
 import { loadQaConfig } from '../config.ts'
+import { loadDeclaredReports, projectTestGlobs } from '../reports.ts'
 import type { CommandResult } from './req-lint.ts'
 
 export interface GateOptions {
@@ -74,25 +75,36 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
   const runs: TestRunResult[] = []
   for (const path of options.vitest) runs.push(fromVitestJson(await json(path), { cwd }))
   for (const path of options.playwright) runs.push(fromPlaywrightJson(await json(path), { cwd }))
+  // Android, iOS, Unity … projects declared in qa.config (docs/multiplatform.md §4.2).
+  const declared = await loadDeclaredReports(cwd, config.projects)
+  runs.push(...declared.unit, ...declared.e2e)
 
+  const lcovReports = [
+    ...(await Promise.all(
+      options.lcov.map(async (path) => ({
+        text: await text(path),
+        workspaceDir: workspaceOf(path),
+      })),
+    )),
+    ...declared.lcov,
+  ]
   const coverage =
-    options.lcov.length === 0
+    lcovReports.length === 0
       ? undefined
       : mergeCoverage(
-          await Promise.all(
-            options.lcov.map(async (path) =>
-              parseLcov(await text(path), { repoRoot: cwd, workspaceDir: workspaceOf(path) }),
-            ),
+          lcovReports.map((report) =>
+            parseLcov(report.text, { repoRoot: cwd, workspaceDir: report.workspaceDir }),
           ),
         )
+  const coverageWorkspaces = [...options.lcov.map(workspaceOf), ...declared.coverageDirs]
 
-  const mutation: MutationRun[] = []
+  const mutation: MutationRun[] = [...declared.mutation]
   for (const path of options.mutation ?? []) {
     mutation.push(fromStrykerJson(await json(path), { workspaceDir: strykerWorkspaceOf(path) }))
   }
 
   let diff: FileDiff[] | undefined
-  const notes: string[] = []
+  const notes: string[] = [...declared.notes]
   if (options.base && !NO_BASE.test(options.base)) {
     try {
       const git = options.git ?? createGitClient(cwd)
@@ -131,12 +143,16 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
   const report = evaluateGate(
     {
       thresholds: config.gate,
-      impactConfig: config.impact,
+      // Declared projects' test globs (Kotlin, Swift, C# tests) are test files too.
+      impactConfig: {
+        ...config.impact,
+        unitTests: [...config.impact.unitTests, ...projectTestGlobs(config.projects)],
+      },
       traceTestFiles: config.trace.testFiles,
       quarantine: config.flaky.quarantine,
       jobs: parseJobs(options.jobs),
       runs,
-      ...(coverage ? { coverage, coverageWorkspaces: options.lcov.map(workspaceOf) } : {}),
+      ...(coverage ? { coverage, coverageWorkspaces } : {}),
       ...(diff ? { diff } : {}),
       ...(mutation.length > 0 ? { mutation } : {}),
       ...(trace ? { trace } : {}),

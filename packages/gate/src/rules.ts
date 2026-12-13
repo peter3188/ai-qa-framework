@@ -257,8 +257,9 @@ export function diffCoverage(diff: readonly FileDiff[], coverage: LineCoverage) 
   return { ...ratio(covered, total), uncovered }
 }
 
-const SOURCE = /\.(?:[cm]?[jt]sx?|vue)$/
-const CONFIG = /(?:^|\/)[^/]*\.config\.[cm]?[jt]s$|\.d\.ts$/
+// Web and the native platforms of docs/multiplatform.md (Kotlin/Java, Swift, C#).
+const SOURCE = /\.(?:[cm]?[jt]sx?|vue|kt|java|swift|cs)$/
+const CONFIG = /(?:^|\/)[^/]*\.config\.[cm]?[jt]s$|\.d\.ts$|(?:^|\/)Package\.swift$/
 
 /**
  * Changed source files in a workspace that produced no coverage report at all — e.g. Vitest

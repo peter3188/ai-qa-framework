@@ -292,6 +292,35 @@ describe('G5: diff coverage', () => {
     expect(rule(covered, 'G5').status).toBe('passed')
   })
 
+  it('also notices Kotlin, Java, Swift and C# sources of projects without coverage', () => {
+    const diff = parseUnifiedDiff(
+      [
+        added(SRC, { 1: 'a' }),
+        added('apps/android/app/src/main/java/Cart.kt', { 1: 'class Cart' }),
+        added('apps/android/app/src/main/java/Legacy.java', { 1: 'class Legacy {}' }),
+        added('apps/ios/Sources/Cart/Cart.swift', { 1: 'struct Cart {}' }),
+        added('apps/ios/Package.swift', { 1: '// swift-tools-version:6.0' }),
+        added('apps/unity/Assets/Scripts/Inventory.cs', { 1: 'class Inventory {}' }),
+        added('apps/android/app/src/test/java/CartTest.kt', { 1: 'class CartTest' }),
+      ].join('\n'),
+    )
+    const ctx = context({
+      diff,
+      coverage: coverageOf({ [SRC]: { 1: 1 } }),
+      coverageWorkspaces: ['apps/web'],
+      impactConfig: {
+        ...config.impact,
+        unitTests: [...config.impact.unitTests, 'app/src/test/**/*.kt'],
+      },
+    })
+    expect(rule(ctx, 'G5').details).toEqual([
+      'apps/android/app/src/main/java/Cart.kt: 이 워크스페이스의 coverage/lcov.info 없음',
+      'apps/android/app/src/main/java/Legacy.java: 이 워크스페이스의 coverage/lcov.info 없음',
+      'apps/ios/Sources/Cart/Cart.swift: 이 워크스페이스의 coverage/lcov.info 없음',
+      'apps/unity/Assets/Scripts/Inventory.cs: 이 워크스페이스의 coverage/lcov.info 없음',
+    ])
+  })
+
   it('fails without a coverage report and is skipped without a diff', () => {
     expect(rule(context({ coverage: undefined }), 'G5').status).toBe('failed')
     expect(rule(context({ diff: undefined }), 'G5').status).toBe('skipped')

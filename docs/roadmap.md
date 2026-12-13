@@ -143,6 +143,8 @@ DoD: 모바일 화면에서 핵심 지표 확인 가능, Lighthouse 접근성 �
 
 DoD: 각 형식의 실제 도구 출력 샘플(픽스처)로 어댑터를 검증하고, 수동 선언한 가짜 프로젝트로 Gate·추적성·대시보드가 동작함.
 
+결과(2026-12-13): 10a 어댑터(#18), 10b `qa.config` `projects`(실행 명령·리포트 선언 → gate·trace·dashboard 자동 반영, `<platform>/<tool>` 표시, G5가 Kotlin·Java·Swift·C# 소스도 검사). 모듈 단위 영향 분석은 각 플랫폼 Phase에서 구현.
+
 ## Phase 11 — Android
 
 - `apps/sample-android`: Kotlin, 화면 1개, REQ-001 수량 규칙
