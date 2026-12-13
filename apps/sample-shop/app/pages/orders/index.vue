@@ -46,7 +46,7 @@ watch(
     <ul v-else>
       <li v-for="row in rows" :key="row.id" data-testid="order-row">
         <NuxtLink :to="`/orders/${row.id}`">주문 #{{ row.id }}</NuxtLink>
-        {{ row.date }} · <span data-testid="order-status">{{ row.status }}</span> · {{ row.total }}
+        {{ row.date }} · <span data-testid="order-row-status">{{ row.status }}</span> · {{ row.total }}
       </li>
     </ul>
   </section>

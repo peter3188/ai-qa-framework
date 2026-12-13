@@ -191,6 +191,7 @@ test.describe('REQ-010 orders', () => {
         '주문 #2',
       ])
       await page.getByRole('link', { name: '주문 #2' }).click()
+      await expect(page.getByRole('heading', { name: '주문 #2' })).toBeVisible()
       await expect(page.getByTestId('order-status')).toHaveText('배송중')
       await expect(page.getByRole('button', { name: '주문 취소' })).toHaveCount(0)
 
