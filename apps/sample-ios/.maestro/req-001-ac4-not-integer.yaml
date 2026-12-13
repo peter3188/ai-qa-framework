@@ -1,0 +1,15 @@
+# [REQ-001:AC4] 정수가 아니면 오류를 표시하고 수량을 유지한다
+appId: dev.aqf.sample.ios
+name: '[REQ-001:AC4] 정수가 아니면 오류를 표시하고 수량을 유지한다'
+tags:
+  - REQ-001:AC4
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: 'quantity_input'
+- inputText: '1.5'
+- tapOn:
+    id: 'apply'
+- assertVisible: '수량은 정수여야 합니다'
+- assertVisible: '수량: 1'

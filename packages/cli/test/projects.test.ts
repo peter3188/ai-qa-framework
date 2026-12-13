@@ -486,4 +486,19 @@ describe('readModuleGraphs', () => {
     ])
     expect(graphs.get('apps/broken')).toBeInstanceOf(Error)
   })
+
+  it('reads the SwiftPM target graph with the swiftpm reader', async () => {
+    await put(
+      'apps/ios/Package.swift',
+      'let package = Package(name: "P", targets: [\n  .target(name: "Core"),\n  .testTarget(name: "CoreTests", dependencies: ["Core"]),\n])\n',
+    )
+    const projects = defineQaConfig({
+      projects: [{ dir: 'apps/ios', platform: 'ios', modules: { graph: 'swiftpm' } }],
+    }).projects
+    const graphs = await readModuleGraphs(cwd, projects)
+    expect((graphs.get('apps/ios') as ModuleGraph).modules).toEqual([
+      { path: 'Core', dir: 'Sources/Core', dependsOn: [] },
+      { path: 'CoreTests', dir: 'Tests/CoreTests', dependsOn: ['Core'] },
+    ])
+  })
 })

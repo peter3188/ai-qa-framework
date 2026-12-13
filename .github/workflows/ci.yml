@@ -266,11 +266,76 @@ jobs:
             apps/sample-android/build/maestro/
           retention-days: 14
 
+  # iOS sample app (docs/multiplatform.md §5, Phase 12). Same pattern as android: unit tests
+  # (Swift Testing + llvm-cov) follow the impact mode, the simulator E2E only the enforce selection.
+  # No mutation tool for Swift (G7 "해당 없음").
+  ios:
+    name: ios (swift · maestro)
+    needs: impact
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      MAESTRO_VERSION: 2.13.0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - name: Plan (qa run --dry-run)
+        id: plan
+        run: |
+          steps() {
+            local out
+            out=$(npm run -s qa -- run "$@" --platform ios --dry-run)
+            printf '%s\n' "$out" >> "$RUNNER_TEMP/plan.txt"
+            [[ "${out%%$'\n'*}" == *' 0 step(s)' ]] && echo false || echo true
+          }
+          {
+            echo "unit=$(steps unit --mode "$IMPACT_MODE")"
+            echo "e2e=$(steps e2e --mode enforce)"
+          } >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/plan.txt"
+      - name: Toolchain versions
+        if: steps.plan.outputs.unit == 'true' || steps.plan.outputs.e2e == 'true'
+        run: xcodebuild -version && swift --version
+      - name: qa run unit (Swift Testing + llvm-cov)
+        if: steps.plan.outputs.unit == 'true'
+        run: npm run qa -- run unit --platform ios --mode "$IMPACT_MODE"
+      - if: steps.plan.outputs.e2e == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: qa run e2e (Maestro on an iOS simulator)
+        if: steps.plan.outputs.e2e == 'true'
+        uses: ./.github/actions/ios-e2e
+        with:
+          mode: enforce
+          maestro-version: ${{ env.MAESTRO_VERSION }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-reports
+          # Package.swift keeps the artifact root at apps/sample-ios.
+          path: |
+            apps/sample-ios/Package.swift
+            apps/sample-ios/build/reports/
+            apps/sample-ios/build/maestro/
+          retention-days: 14
+
   trace:
     name: trace (requirements)
     # Still report traceability when tests fail; skip only if a test job never ran.
     if: always() && needs.unit.result != 'skipped' && needs.e2e.result != 'skipped'
-    needs: [impact, unit, e2e, android]
+    needs: [impact, unit, e2e, android, ios]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -296,6 +361,11 @@ jobs:
         with:
           name: android-reports
           path: apps/sample-android
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ios-reports
+          path: apps/sample-ios
       - uses: actions/download-artifact@v4
         with:
           name: impact
@@ -325,7 +395,7 @@ jobs:
   quality-gate:
     name: quality-gate
     if: always()
-    needs: [static, impact, unit, e2e, mutation, android, trace]
+    needs: [static, impact, unit, e2e, mutation, android, ios, trace]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -358,6 +428,11 @@ jobs:
         with:
           name: android-reports
           path: apps/sample-android
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ios-reports
+          path: apps/sample-ios
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:

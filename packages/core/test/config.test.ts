@@ -203,6 +203,23 @@ describe('projects', () => {
     })
   })
 
+  it('accepts SwiftPM target names for a swiftpm graph', () => {
+    const [project] = defineQaConfig({
+      projects: [
+        {
+          ...android,
+          platform: 'ios',
+          modules: { graph: 'swiftpm', triggers: { unit: ['CartCore', 'CartCoreTests'] } },
+        },
+      ],
+    }).projects
+    expect(project?.modules).toEqual({
+      graph: 'swiftpm',
+      tasks: {},
+      triggers: { unit: ['CartCore', 'CartCoreTests'] },
+    })
+  })
+
   it('requires modules when a command uses {modules}, and Gradle paths as module names', () => {
     const missing = qaConfigSchema.safeParse({
       projects: [{ ...android, commands: { unit: './gradlew {modules}' } }],
@@ -214,6 +231,7 @@ describe('projects', () => {
       { graph: 'gradle', tasks: { core: { unit: ':core:test' } } },
       { graph: 'gradle', triggers: { e2e: ['app'] } },
       { graph: 'maven' },
+      { graph: 'swiftpm', triggers: { e2e: [':core'] } },
     ]) {
       expect(qaConfigSchema.safeParse({ projects: [{ ...android, modules }] }).success).toBe(false)
     }
