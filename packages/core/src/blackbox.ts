@@ -106,7 +106,8 @@ export interface ResolvedEnvironment extends BlackboxEnvironment {
   allowedHosts: string[]
 }
 
-export type SafetyCheck = { ok: true; environment: ResolvedEnvironment } | { ok: false; reasons: string[] }
+export type SafetyCheck =
+  { ok: true; environment: ResolvedEnvironment } | { ok: false; reasons: string[] }
 
 /**
  * Decides whether an environment may be explored at all. A refusal lists every reason; there is
@@ -118,7 +119,8 @@ export function checkEnvironment(
 ): SafetyCheck {
   const reasons: string[] = []
   const base = hostOf(environment.baseUrl)
-  if (environment.production) reasons.push(`${environment.name}: production 환경은 탐색하지 않습니다`)
+  if (environment.production)
+    reasons.push(`${environment.name}: production 환경은 탐색하지 않습니다`)
   if (base === null) {
     reasons.push(`${environment.name}: baseUrl이 http(s) URL이 아닙니다`)
   } else {
@@ -132,7 +134,8 @@ export function checkEnvironment(
   ]
   for (const host of allowedHosts) {
     const pattern = config.denyHostPatterns.find((p) => hostMatches(host, p))
-    if (pattern) reasons.push(`${environment.name}: ${host} 은(는) 거부 목록(${pattern})에 있습니다`)
+    if (pattern)
+      reasons.push(`${environment.name}: ${host} 은(는) 거부 목록(${pattern})에 있습니다`)
   }
   return reasons.length > 0
     ? { ok: false, reasons }
@@ -166,7 +169,10 @@ function mutationAllowed(rules: readonly string[], method: string, path: string)
 }
 
 /** The network guard every driver applies to every request (docs/blackbox-qa.md §9.2). */
-export function decideRequest(environment: ResolvedEnvironment, request: RequestInfo): RequestDecision {
+export function decideRequest(
+  environment: ResolvedEnvironment,
+  request: RequestInfo,
+): RequestDecision {
   const method = request.method.toUpperCase()
   if (!/^https?:/i.test(request.url)) {
     // data:, blob: and about: URLs never leave the browser.
@@ -243,14 +249,21 @@ export const browserActionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('hover'), ref: z.string().min(1) }),
   z.object({ kind: z.literal('fill'), ref: z.string().min(1), value: inputValueSchema }),
   z.object({ kind: z.literal('select'), ref: z.string().min(1), option: z.string() }),
-  z.object({ kind: z.literal('press'), key: z.enum(['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp']) }),
+  z.object({
+    kind: z.literal('press'),
+    key: z.enum(['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp']),
+  }),
   z.object({ kind: z.literal('back') }),
   z.object({ kind: z.literal('reload') }),
   z.object({ kind: z.literal('wait'), for: z.enum(['network-idle', 'dialog']) }),
 ])
 
 /** How an action is stored for replay: the element as role + accessible name, not a ref. */
-export const locatorSchema = z.object({ role: z.string().min(1), name: z.string(), nth: z.number().int().nonnegative().default(0) })
+export const locatorSchema = z.object({
+  role: z.string().min(1),
+  name: z.string(),
+  nth: z.number().int().nonnegative().default(0),
+})
 
 export const actionOutcomeSchema = z.object({
   ok: z.boolean(),
@@ -284,7 +297,13 @@ export interface BrowserDriver {
 
 // ---------------------------------------------------------------- verdicts and findings
 
-export const verdictSchema = z.enum(['confirmed', 'suspected', 'spec-question', 'pass', 'not-verified'])
+export const verdictSchema = z.enum([
+  'confirmed',
+  'suspected',
+  'spec-question',
+  'pass',
+  'not-verified',
+])
 
 export const oracleKindSchema = z.enum(['generic', 'specification', 'consistency', 'judgment'])
 
@@ -327,9 +346,7 @@ export const findingSchema = z.object({
   actual: z.string(),
   /** Human-readable reproduction steps and the same steps in replayable form. */
   steps: z.array(z.string()),
-  actions: z.array(
-    z.object({ action: browserActionSchema, locator: locatorSchema.optional() }),
-  ),
+  actions: z.array(z.object({ action: browserActionSchema, locator: locatorSchema.optional() })),
   reproduction: z.object({
     attempts: z.number().int().nonnegative(),
     reproduced: z.number().int().nonnegative(),
@@ -388,7 +405,12 @@ export const explorationRunSchema = z.object({
 
 /** One line of `journal.ndjson` (append-only, docs/blackbox-qa.md §4.5). */
 export const journalEventSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('start'), at: z.string(), runId: z.string(), environment: z.string() }),
+  z.object({
+    type: z.literal('start'),
+    at: z.string(),
+    runId: z.string(),
+    environment: z.string(),
+  }),
   z.object({
     type: z.literal('observe'),
     at: z.string(),
@@ -412,7 +434,12 @@ export const journalEventSchema = z.discriminatedUnion('type', [
     step: z.number().int().nonnegative(),
     result: oracleResultSchema,
   }),
-  z.object({ type: z.literal('stop'), at: z.string(), reason: stopReasonSchema, detail: z.string() }),
+  z.object({
+    type: z.literal('stop'),
+    at: z.string(),
+    reason: stopReasonSchema,
+    detail: z.string(),
+  }),
 ])
 
 export type Verdict = z.output<typeof verdictSchema>

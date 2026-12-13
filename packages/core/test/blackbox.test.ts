@@ -113,7 +113,11 @@ describe('checkEnvironment (docs/blackbox-qa.md §9.1)', () => {
 
   it('refuses production, denied hosts and credentials in the URL, listing every reason', () => {
     const check = checkEnvironment(
-      env({ production: true, baseUrl: 'https://user:pw@www.example.com', allowedHosts: ['x.prod.y'] }),
+      env({
+        production: true,
+        baseUrl: 'https://user:pw@www.example.com',
+        allowedHosts: ['x.prod.y'],
+      }),
       { denyHostPatterns: DENY },
     )
     expect(check.ok).toBe(false)
@@ -149,13 +153,21 @@ describe('isHostAllowed', () => {
 })
 
 describe('decideRequest (docs/blackbox-qa.md §9.2)', () => {
-  const req = (method: string, url: string, resourceType = 'fetch') => ({ method, url, resourceType })
+  const req = (method: string, url: string, resourceType = 'fetch') => ({
+    method,
+    url,
+    resourceType,
+  })
 
   it('blocks mutating requests in a read-only environment unless explicitly allowed', () => {
     const e = resolved({ allowMutations: ['POST /api/login', 'PUT /api/cart/*'] })
     expect(decideRequest(e, req('GET', 'http://127.0.0.1:3100/api/items'))).toEqual({ allow: true })
-    expect(decideRequest(e, req('post', 'http://127.0.0.1:3100/api/login'))).toEqual({ allow: true })
-    expect(decideRequest(e, req('PUT', 'http://127.0.0.1:3100/api/cart/7'))).toEqual({ allow: true })
+    expect(decideRequest(e, req('post', 'http://127.0.0.1:3100/api/login'))).toEqual({
+      allow: true,
+    })
+    expect(decideRequest(e, req('PUT', 'http://127.0.0.1:3100/api/cart/7'))).toEqual({
+      allow: true,
+    })
     expect(decideRequest(e, req('POST', 'http://127.0.0.1:3100/api/login/extra'))).toEqual({
       allow: false,
       reason: '읽기 전용 환경의 변경 요청: POST /api/login/extra',
@@ -180,7 +192,9 @@ describe('decideRequest (docs/blackbox-qa.md §9.2)', () => {
   it('lets other hosts serve static GET resources only', () => {
     const e = resolved({ dataPolicy: 'mutable' })
     for (const type of ['image', 'font', 'stylesheet', 'script', 'media']) {
-      expect(decideRequest(e, req('GET', 'https://cdn.test/a', type)), type).toEqual({ allow: true })
+      expect(decideRequest(e, req('GET', 'https://cdn.test/a', type)), type).toEqual({
+        allow: true,
+      })
     }
     expect(decideRequest(e, req('HEAD', 'https://cdn.test/a', 'image'))).toEqual({ allow: true })
     expect(decideRequest(e, req('GET', 'https://api.test/a', 'fetch'))).toEqual({
@@ -205,7 +219,15 @@ describe('decideRequest (docs/blackbox-qa.md §9.2)', () => {
 
 describe('isRiskyActionName', () => {
   it('flags irreversible actions in English and Korean', () => {
-    for (const name of ['Pay now', '결제하기', '회원 탈퇴', 'Delete item', '주문', 'Send', '삭제']) {
+    for (const name of [
+      'Pay now',
+      '결제하기',
+      '회원 탈퇴',
+      'Delete item',
+      '주문',
+      'Send',
+      '삭제',
+    ]) {
       expect(isRiskyActionName(name), name).toBe(true)
     }
     for (const name of ['장바구니 보기', 'Search', '수량 변경', 'Next']) {
