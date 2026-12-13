@@ -4,5 +4,25 @@
 Mutation Testing, Quality Gate, 운영 장애 기반 회귀 테스트, 통합 QA 대시보드를 묶는
 재사용 가능한 QA 자동화 프레임워크입니다.
 
-- Stack: Nuxt 4 · Vue 3 · TypeScript · Node.js 22 LTS · Vitest · Playwright · StrykerJS · GitHub Actions · npm
-- 현재 단계: Phase 0 (설계). 자세한 내용은 [`docs/`](docs/)와 [`CLAUDE.md`](CLAUDE.md)를 참고하세요.
+- Stack: Nuxt 4 · Vue 3 · TypeScript · Node.js 24 LTS(22 병행) · Vitest 4 · Playwright · StrykerJS · GitHub Actions · npm
+- QA 대시보드: https://peter3188.github.io/ai-qa-framework/
+- 다른 저장소에서 쓰기: [`docs/adoption.md`](docs/adoption.md) (CLI `@peter3188/aqf` v0.1.0, 재사용 워크플로 `qa.yml`)
+
+## 진행 상태 (2026-12-13)
+
+| 구분 | 상태 |
+|---|---|
+| Phase 0–10 | 완료: 요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, Mutation, 로컬 LLM 테스트 생성, 장애 회귀, 대시보드, CLI 배포, 위험도 기반 자동 머지, 멀티 플랫폼 결과 어댑터 |
+| 트랙 A (플랫폼 확장) | Phase 11a Android 완료 → 11b, iOS(12), Unity(13), Electron·React Native(14) 예정 |
+| 트랙 B (Autonomous Black-box QA) | 설계 완료(B0) → B1–B6 예정. 소스 없이 URL·요구사항·테스트 계정으로 브라우저를 조작하며 기능·탐색 테스트를 하는 에이전트 |
+
+자세한 진행 상태는 [`docs/roadmap.md`](docs/roadmap.md)의 "한눈에 보기" 표가 기준입니다.
+
+## 문서
+
+- 아키텍처·ADR: [`docs/architecture.md`](docs/architecture.md)
+- QA 전략·CI/CD·Quality Gate: [`docs/qa-strategy.md`](docs/qa-strategy.md)
+- AI 테스트 생성: [`docs/testgen.md`](docs/testgen.md)
+- 멀티 플랫폼: [`docs/multiplatform.md`](docs/multiplatform.md)
+- Autonomous Black-box QA: [`docs/blackbox-qa.md`](docs/blackbox-qa.md)
+- 기여 규칙(사람·AI 공통): [`CLAUDE.md`](CLAUDE.md)

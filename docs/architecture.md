@@ -179,6 +179,11 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 - 차트: 직접 그린 SVG(라이브러리 없음, ADR-018). 각 차트에 `aria-label` 요약과 값 표를 함께 둔다.
 - 테스트: Vitest(유틸·컴포넌트·페이지, `registerEndpoint`), Playwright(route mock) + axe(WCAG 2.1 AA, 모바일·다크 모드).
 
+#### Autonomous Black-box QA (트랙 B, 설계 단계)
+- 소스 없이 URL·요구사항·기획서·테스트 계정으로 브라우저를 조작하며 기능·탐색 테스트를 수행하는 에이전트. 설계 전체는 `docs/blackbox-qa.md`.
+- 새 패키지: `browser`(BrowserDriver 구현·안전 가드), `explore`(상태 모델·후보 생성·정책·예산·재실행), `oracle`(판정). 조립은 `cli`의 `qa explore`.
+- 재사용: `requirements`(입력·기대값), `testgen`(설계표 스키마·보정 루프), `incidents`(결함 → INC), `runner`(판정 → `TestRunResult`), `gate`·`dashboard`(규칙·섹션 추가).
+
 ### 3.4 데이터 흐름 (PR 1회)
 
 1. PR 생성/업데이트 → `ci.yml` 시작
@@ -210,6 +215,13 @@ Nuxt 특이점: 컴포넌트·composable **auto-import**는 정적 import가 없
 | ADR-018 | 대시보드는 **SPA + 실행 시 데이터 로드**, 차트는 **직접 그린 SVG**. 스냅샷은 신뢰하지 않는 데이터로 취급 | 필요한 차트가 꺾은선 4개뿐이라 ECharts(약 1MB) 대신 수십 줄 SVG로 충분하고 접근성(값 표·aria)을 직접 통제. 데이터와 빌드를 분리해 CI마다 앱을 바꿀 필요가 없음. PR 실행의 스냅샷은 PR 코드가 만든 것이므로 같은 저장소 실행만 기록, 실행 정보는 workflow_run 이벤트 값으로 덮어쓰고, 스키마 검증·https 링크만 허용 | ECharts/vue-echarts: 번들 크기·의존성 대비 이득 적음(이전 설계에서 변경). SSR 사전 렌더링: 데이터가 바뀔 때마다 재빌드 필요 |
 | ADR-019 | 재사용은 **번들된 CLI 하나(`@<owner>/aqf`, GitHub Packages) + Reusable Workflow(`qa.yml`)** | 저장소 안에서는 TS 소스를 Node 타입 스트리핑으로 바로 실행(ADR-011)하지만, Node는 node_modules 안의 `.ts`를 실행하지 않으므로 배포본은 JS여야 함. 내부 패키지 8개를 각각 배포하면 스코프 변경·버전 동기화 부담이 커서 Vite(이미 설치됨)로 zod·yaml까지 한 파일로 묶어 의존성 0개로 배포. 워크플로는 `cli-version: local` 자체 테스트(`qa-selftest.yml`)로 PR마다 검증 | 패키지별 배포: 이름 변경·버전 관리 비용. npm 공개 레지스트리: 계정·토큰 관리 필요(사용자 결정으로 GitHub Packages). 워크플로가 프레임워크 저장소를 직접 체크아웃: 버전 고정·캐시가 어려움 |
 | ADR-020 | 런타임 기준선을 **Node 24 LTS**(≥24.15)로 승격, 22는 EOL까지 병행. Vitest 5는 별도 PR, Nuxt 5는 출시 후 재검토 | Node 22는 2027-04-30 EOL, 24는 2028-04 말까지 지원. Nuxt 최신 릴리스가 24.15+를 요구. Vitest 5는 생태계(test-utils 4.5, Stryker)가 준비됐지만 파괴적 변경(설정 탐색, 리포트 경로, `toThrow('')`)이 있어 "한 PR = 한 목적"에 따라 분리. Nuxt 5는 2026-12 기준 미출시(npm latest 4.7.1) | 22 즉시 제거: Node 22 사용자의 도입을 막음. Vitest 5 동시 적용: 원인 분리가 어려움 |
+| ADR-021 | **Autonomous Black-box QA를 트랙 B로 추가**: 소스 없이 URL·REQ·기획서·테스트 계정으로 동작하는 탐색 에이전트. 새 패키지 `browser`·`explore`·`oracle`, 조립은 cli (`docs/blackbox-qa.md`) | 기존 기능은 모두 소스 기반이라 배포된 서비스의 기능·탐색 테스트를 못 함. 기능 패키지끼리 import 금지(ADR-012)를 지키려면 조립 지점이 cli여야 함 | 기존 testgen 확장: 소스·Vitest 검증 루프에 묶여 있음. 패키지 하나로 통합: 에이전트가 판정까지 맡게 되어 ADR-023 위반 |
+| ADR-022 | 브라우저는 core `BrowserDriver` 인터페이스 뒤에 두고, **기준 구현은 in-process Playwright**, Playwright MCP는 선택 어댑터 | 안전 장치(요청 차단)와 확정 판정(LLM 없는 결정적 재실행)을 같은 프로세스에서 통제해야 함. Playwright는 이미 의존성(1.65)이고 trace·aria 스냅샷 제공 | Playwright MCP 기본: 브라우저가 별도 프로세스라 차단·재실행 통제가 간접적. Stagehand·browser-use: 자체 LLM 루프가 Explorer·Oracle과 중복, browser-use는 Python. 비전 기반(Skyvern 등): 비용·재현성 |
+| ADR-023 | **Test Oracle을 에이전트와 분리**. Oracle은 관찰·행동·기대값만 받고 에이전트의 추론을 받지 않음. 기대값은 REQ·기획서·일반 규칙에서만 | 행동을 고른 모델이 결과까지 채점하면 확증 편향과 기대값 역산이 생김(CLAUDE.md 원칙과 동일) | 에이전트가 판정까지: 구현이 단순하지만 오탐·미탐을 설명할 수 없음 |
+| ADR-024 | **LLM은 후보 중 선택만**. 후보(요소 ref + 결정적 입력값)는 코드가 만들고, LLM 출력은 `{candidateId, reason}` 스키마로 제한. LLM 없이 도는 결정적 정책을 항상 기준선으로 유지 | 환각 행동 제거, 페이지 텍스트 프롬프트 인젝션 완화, 소형 로컬 모델(ADR-016)로도 동작, 비용 0 기준선과 비교 가능 | 자유 행동 생성: 표현력은 크지만 안전 통제·재현·평가가 어려움 |
+| ADR-025 | **확정 결함 = 결정적 오라클 실패 + LLM 없는 재실행에서 전부 재현**. LLM 판단만으로는 `suspected`까지. 판정은 확정·의심·기획 확인·정상·미검증 5종 | 자율 에이전트의 가장 큰 비용은 오탐. 확정 기준을 재현 가능성에 묶어 신뢰를 지킴 | 신뢰도 점수 하나: 사람이 행동을 정하기 어렵고 임계값 조정이 자의적 |
+| ADR-026 | **안전은 드라이버 계층에서 강제**: 이름 있는 환경만 실행, production·거부 호스트 시작 거부, 읽기 전용 환경의 변경 요청 차단, 위험 행동 분류, 비밀값은 참조만 | 프롬프트·정책 계층의 안전은 우회될 수 있음. 요청 자체를 막아야 운영 데이터가 보호됨 | 프롬프트 지시만: 모델 오류·인젝션에 취약 |
+| ADR-027 | 에이전트 성능은 **결함 주입 샘플(`apps/sample-shop`) + 대조군**으로 매 실행 측정(탐지율·확정 정확도·오탐률·재현율·비용). Gate 연동은 기준을 2주 유지한 뒤 warn부터 | impact의 shadow 모드(ADR-014)와 같은 접근: 측정 없이 자동화를 신뢰하지 않음. 기존 `sample-app`은 플랫폼 트랙의 비교 기준이라 분리 | 실제 서비스로만 평가: 정답(심은 결함)이 없어 탐지율을 계산할 수 없음 |
 | ADR-010 | 의존성 업데이트 = Renovate(무료 GitHub App) | 그룹 업데이트, 버전 고정 정책 지원 | Dependabot: 가능하나 그룹·스케줄 제어가 약함(동등 대안) |
 
 ## 5. 비기능 요구사항

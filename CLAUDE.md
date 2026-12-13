@@ -13,10 +13,13 @@
 - 아키텍처: `docs/architecture.md`
 - 로드맵: `docs/roadmap.md`
 - QA 전략 / CI·CD / Quality Gate: `docs/qa-strategy.md`
+- 멀티 플랫폼(트랙 A): `docs/multiplatform.md` · Autonomous Black-box QA(트랙 B): `docs/blackbox-qa.md`
 
 ## 2. 저장소 상태
 
-- Phase 0(설계 문서)만 있는 그린필드 저장소다. 실행 코드는 Phase 1부터 추가한다.
+- 진행 상태의 기준은 `docs/roadmap.md` "한눈에 보기" 표다. 2026-12-13 기준:
+  - 완료: Phase 0–10(요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, mutation, 로컬 LLM testgen, 장애 회귀, 대시보드, CLI v0.1.0·`qa.yml`, 위험도 기반 자동 머지, 멀티 플랫폼 어댑터), Phase 11a(Android 샘플·CI 잡)
+  - 진행 예정: 트랙 A Phase 11b–14(Android 모듈 그래프 → iOS → Unity → Electron·RN), 트랙 B B1–B6(블랙박스 QA, 지금은 설계만 있음)
 - 기존 Unity 게임 저장소(`Apartment_survival`)와는 분리되어 있다(`docs/architecture.md` §1.3 결정 A).
   그 저장소의 파일은 이 프레임워크 작업에서 수정하지 않는다.
 
@@ -41,6 +44,9 @@
 apps/sample-app   # 프레임워크 검증용 Nuxt 앱(SUT). 실제 서비스 기능 X
 apps/dashboard    # QA 대시보드 (Nuxt, 정적 생성)
 apps/sample-android | sample-ios | sample-unity   # Phase 11–13 플랫폼별 검증 앱 (docs/multiplatform.md)
+apps/sample-shop  # (트랙 B2 예정) 결함 주입 블랙박스 평가용 SUT
+packages/browser · explore · oracle   # (트랙 B1 예정) 블랙박스 QA. 서로 import 금지, 조립은 cli
+evals/blackbox · specs · charters      # (트랙 B 예정) 결함 카탈로그, 기획서, 탐색 차터
 packages/*        # core, requirements, impact, testgen, runner, gate, incidents, cli
 requirements/     # REQ-xxx.md
 incidents/        # INC-YYYY-NNN.md
@@ -60,7 +66,7 @@ docs/             # 설계 문서, ADR
 
 - 새 의존성 추가 전 확인: (1) 오픈소스/무료인가 (2) 최근 6개월 내 릴리스가 있는가 (3) Node 22·24와 호환되는가.
   결과를 PR 본문에 적는다. 유료 SaaS 의존성은 금지(선택적 어댑터로만 허용).
-- 패키지 간 의존 방향: `cli → (gate, runner, impact, testgen, incidents, requirements) → core`. 역방향 import 금지.
+- 패키지 간 의존 방향: `cli → (gate, runner, impact, testgen, incidents, requirements, browser, explore, oracle) → core`. 역방향·기능 패키지 간 import 금지.
 - 외부 도구(git, vitest, playwright, stryker, LLM, gradle, xcodebuild, Unity)는 반드시 `core`의 인터페이스 뒤에 숨긴다 → 교체·모킹 가능해야 함.
 - 새 플랫폼은 판정 로직(gate·trace)을 바꾸지 않고 **결과 어댑터 + `qa.config` 프로젝트 선언**으로 추가한다 (`docs/multiplatform.md`).
 - 모든 리포트는 `packages/core`의 스키마(zod)로 검증한 뒤 저장한다.
@@ -112,3 +118,5 @@ npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --b
 - 비밀값(API 키, 토큰)을 코드·로그·리포트·테스트 픽스처에 남기지 않는다. GitHub Secrets만 사용.
 - Quality Gate 임계값을 PR 안에서 몰래 낮추지 않는다. 변경 시 `docs/qa-strategy.md`와 함께 별도 PR.
 - 커버리지를 맞추기 위한 assertion 없는 테스트를 만들지 않는다(Mutation Testing이 잡아낸다).
+- (트랙 B) 블랙박스 탐색을 `qa.config` `blackbox.environments`에 선언되지 않은 URL, 운영 환경, 실제 사용자 계정에 대해 실행하지 않는다. 안전 장치(`docs/blackbox-qa.md` §9)를 끄는 옵션을 만들지 않는다.
+- (트랙 B) LLM 판단만으로 결함을 "확정"으로 분류하지 않는다. 확정은 결정적 오라클 + LLM 없는 재실행 재현이 필요하다(ADR-025).
