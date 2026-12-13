@@ -1,6 +1,12 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page,
+} from '@playwright/test'
 
 // REQ-001 on the Electron window. Each test launches the built app (npm run build → dist/).
 const main = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'main.js')

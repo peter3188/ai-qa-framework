@@ -43,12 +43,15 @@ describe('CartLine', () => {
     ['0', QUANTITY_ERRORS.belowMin],
     ['100', QUANTITY_ERRORS.aboveMax],
     ['1.5', QUANTITY_ERRORS.notInteger],
-  ])('[REQ-001:AC2] [REQ-001:AC3] [REQ-001:AC4] %s keeps the quantity and shows the error', (input, message) => {
-    const line = new CartLine(3)
-    line.change(input)
-    expect(line.quantity).toBe(3)
-    expect(line.error).toBe(message)
-  })
+  ])(
+    '[REQ-001:AC2] [REQ-001:AC3] [REQ-001:AC4] %s keeps the quantity and shows the error',
+    (input, message) => {
+      const line = new CartLine(3)
+      line.change(input)
+      expect(line.quantity).toBe(3)
+      expect(line.error).toBe(message)
+    },
+  )
 
   it('[REQ-001:AC5] a valid value clears the error', () => {
     const line = new CartLine()
