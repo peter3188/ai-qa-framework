@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises'
-import { isAbsolute, join, matchesGlob, posix, relative, sep } from 'node:path'
+import { isAbsolute, join, matchesGlob, posix as posixPath, relative, sep } from 'node:path'
 import type { MutationRun, ProjectConfig, TestRunResult } from '@aqf/core'
 import { coberturaToLcov, fromJUnitXml, fromNUnitXml, fromPitXml, jacocoToLcov } from '@aqf/runner'
 
@@ -160,5 +160,5 @@ export function repoRelative(file: string, dir: string, cwd: string): string {
     return at >= 0 ? path.slice(at + 1) : dir
   }
   if (path === dir || path.startsWith(`${dir}/`)) return path
-  return posix.join(dir, path)
+  return posixPath.join(dir, path)
 }
