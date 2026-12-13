@@ -308,7 +308,10 @@ describe('G5: diff coverage', () => {
       diff,
       coverage: coverageOf({ [SRC]: { 1: 1 } }),
       coverageWorkspaces: ['apps/web'],
-      impactConfig: { ...config.impact, unitTests: [...config.impact.unitTests, 'app/src/test/**/*.kt'] },
+      impactConfig: {
+        ...config.impact,
+        unitTests: [...config.impact.unitTests, 'app/src/test/**/*.kt'],
+      },
     })
     expect(rule(ctx, 'G5').details).toEqual([
       'apps/android/app/src/main/java/Cart.kt: 이 워크스페이스의 coverage/lcov.info 없음',

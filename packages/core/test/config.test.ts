@@ -129,7 +129,9 @@ describe('projects', () => {
     dir: 'apps/sample-android',
     platform: 'android',
     commands: { unit: './gradlew test' },
-    reports: { unit: [{ format: 'junit', path: 'app/build/test-results/**/*.xml', tool: 'gradle' }] },
+    reports: {
+      unit: [{ format: 'junit', path: 'app/build/test-results/**/*.xml', tool: 'gradle' }],
+    },
   }
 
   it('fills defaults for a declared project', () => {
@@ -145,22 +147,40 @@ describe('projects', () => {
 
   it('defaults coverage and mutation source roots to the project folder', () => {
     const [project] = defineQaConfig({
-      projects: [{ dir: 'apps/x', platform: 'ios', reports: { coverage: [{ format: 'cobertura', path: 'c.xml' }], mutation: [{ format: 'pit', path: 'm.xml' }] } }],
+      projects: [
+        {
+          dir: 'apps/x',
+          platform: 'ios',
+          reports: {
+            coverage: [{ format: 'cobertura', path: 'c.xml' }],
+            mutation: [{ format: 'pit', path: 'm.xml' }],
+          },
+        },
+      ],
     }).projects
     expect(project?.reports.coverage[0]?.sourceRoot).toBe('.')
     expect(project?.reports.mutation[0]?.sourceRoot).toBe('.')
   })
 
-  it.each(['sample-android', 'apps/a/b', 'apps/my app', ''])('requires <folder>/<name> dirs: %j', (dir) => {
-    expect(qaConfigSchema.safeParse({ projects: [{ ...android, dir }] }).success).toBe(false)
-  })
+  it.each(['sample-android', 'apps/a/b', 'apps/my app', ''])(
+    'requires <folder>/<name> dirs: %j',
+    (dir) => {
+      expect(qaConfigSchema.safeParse({ projects: [{ ...android, dir }] }).success).toBe(false)
+    },
+  )
 
   it('rejects unknown platforms or formats and duplicate dirs', () => {
-    expect(qaConfigSchema.safeParse({ projects: [{ ...android, platform: 'symbian' }] }).success).toBe(false)
     expect(
-      qaConfigSchema.safeParse({ projects: [{ ...android, reports: { unit: [{ format: 'trx', path: 'x' }] } }] }).success,
+      qaConfigSchema.safeParse({ projects: [{ ...android, platform: 'symbian' }] }).success,
     ).toBe(false)
-    const duplicate = qaConfigSchema.safeParse({ projects: [android, { ...android, platform: 'ios' }] })
+    expect(
+      qaConfigSchema.safeParse({
+        projects: [{ ...android, reports: { unit: [{ format: 'trx', path: 'x' }] } }],
+      }).success,
+    ).toBe(false)
+    const duplicate = qaConfigSchema.safeParse({
+      projects: [android, { ...android, platform: 'ios' }],
+    })
     expect(duplicate.error?.issues[0]?.message).toBe('project dirs must be unique')
   })
 })

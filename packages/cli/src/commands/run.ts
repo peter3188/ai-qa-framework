@@ -44,9 +44,10 @@ export function declaredSteps(
 ): Step[] {
   const changedIn = (dir: string) =>
     report.fullRunReasons.length > 0 ||
-    report.changedFiles.some((f) => f.path.startsWith(`${dir}/`) || f.oldPath?.startsWith(`${dir}/`))
-  const runAll =
-    options.kind === 'mutation' ? options.scope === 'all' : options.mode === 'shadow'
+    report.changedFiles.some(
+      (f) => f.path.startsWith(`${dir}/`) || f.oldPath?.startsWith(`${dir}/`),
+    )
+  const runAll = options.kind === 'mutation' ? options.scope === 'all' : options.mode === 'shadow'
   return projects
     .filter((p) => p.commands[options.kind] !== undefined && (runAll || changedIn(p.dir)))
     .map((p) => ({

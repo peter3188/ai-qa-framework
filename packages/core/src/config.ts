@@ -207,7 +207,10 @@ export const qaConfigSchema = z.object({
   projects: z
     .array(projectConfigSchema)
     .default([])
-    .refine((list) => new Set(list.map((p) => p.dir)).size === list.length, 'project dirs must be unique'),
+    .refine(
+      (list) => new Set(list.map((p) => p.dir)).size === list.length,
+      'project dirs must be unique',
+    ),
 })
 
 export type ProjectConfig = z.output<typeof projectConfigSchema>

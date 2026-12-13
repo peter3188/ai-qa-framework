@@ -57,7 +57,14 @@ export async function loadDeclaredReports(
   cwd: string,
   projects: readonly ProjectConfig[],
 ): Promise<DeclaredReports> {
-  const out: DeclaredReports = { unit: [], e2e: [], lcov: [], mutation: [], coverageDirs: [], notes: [] }
+  const out: DeclaredReports = {
+    unit: [],
+    e2e: [],
+    lcov: [],
+    mutation: [],
+    coverageDirs: [],
+    notes: [],
+  }
   const read = (path: string) => readFile(join(cwd, path), 'utf8')
 
   for (const project of projects) {
@@ -80,7 +87,9 @@ export async function loadDeclaredReports(
         const tool = `${project.platform}/${spec.tool ?? spec.format}`
         await each(spec.path, (_path, text) => {
           const options = { tool, defaultFilePath: project.dir }
-          out[kind].push(spec.format === 'junit' ? fromJUnitXml(text, options) : fromNUnitXml(text, options))
+          out[kind].push(
+            spec.format === 'junit' ? fromJUnitXml(text, options) : fromNUnitXml(text, options),
+          )
         })
       }
     }
@@ -117,5 +126,6 @@ export async function loadDeclaredReports(
 }
 
 /** Test globs of declared projects (relative to each project, like workspace test globs). */
-export const projectTestGlobs = (projects: readonly ProjectConfig[]) =>
-  [...new Set(projects.flatMap((p) => p.tests))]
+export const projectTestGlobs = (projects: readonly ProjectConfig[]) => [
+  ...new Set(projects.flatMap((p) => p.tests)),
+]

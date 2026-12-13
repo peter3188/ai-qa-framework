@@ -81,7 +81,10 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
 
   const lcovReports = [
     ...(await Promise.all(
-      options.lcov.map(async (path) => ({ text: await text(path), workspaceDir: workspaceOf(path) })),
+      options.lcov.map(async (path) => ({
+        text: await text(path),
+        workspaceDir: workspaceOf(path),
+      })),
     )),
     ...declared.lcov,
   ]

@@ -23,8 +23,12 @@ const PROJECTS = [
     reports: {
       unit: [{ format: 'junit', path: 'app/build/test-results/**/*.xml', tool: 'gradle' }],
       e2e: [{ format: 'junit', path: 'build/maestro.xml', tool: 'maestro' }],
-      coverage: [{ format: 'jacoco', path: 'app/build/jacoco.xml', sourceRoot: 'app/src/main/java' }],
-      mutation: [{ format: 'pit', path: 'app/build/pit/mutations.xml', sourceRoot: 'app/src/main/java' }],
+      coverage: [
+        { format: 'jacoco', path: 'app/build/jacoco.xml', sourceRoot: 'app/src/main/java' },
+      ],
+      mutation: [
+        { format: 'pit', path: 'app/build/pit/mutations.xml', sourceRoot: 'app/src/main/java' },
+      ],
     },
   },
   {
@@ -36,7 +40,11 @@ const PROJECTS = [
       coverage: [{ format: 'lcov', path: 'coverage/lcov.info', stripPrefix: '/github/workspace/' }],
     },
   },
-  { dir: 'apps/ios', platform: 'ios', reports: { unit: [{ format: 'junit', path: 'build/junit.xml' }] } },
+  {
+    dir: 'apps/ios',
+    platform: 'ios',
+    reports: { unit: [{ format: 'junit', path: 'build/junit.xml' }] },
+  },
 ]
 
 let cwd: string
@@ -52,12 +60,18 @@ const copy = async (fixture: string, path: string) => {
 beforeEach(async () => {
   cwd = await mkdtemp(join(tmpdir(), 'aqf-projects-'))
   await put('qa.config.mjs', `export default ${JSON.stringify({ projects: PROJECTS })}\n`)
-  await copy('gradle-junit.xml', 'apps/android/app/build/test-results/testDebugUnitTest/TEST-CartTest.xml')
+  await copy(
+    'gradle-junit.xml',
+    'apps/android/app/build/test-results/testDebugUnitTest/TEST-CartTest.xml',
+  )
   await copy('maestro-junit.xml', 'apps/android/build/maestro.xml')
   await copy('jacoco.xml', 'apps/android/app/build/jacoco.xml')
   await copy('pit-mutations.xml', 'apps/android/app/build/pit/mutations.xml')
   await copy('unity-nunit.xml', 'apps/unity/results/editmode.xml')
-  await put('apps/unity/coverage/lcov.info', 'SF:/github/workspace/apps/unity/Assets/Scripts/Inventory.cs\nDA:3,1\nDA:4,0\nend_of_record\n')
+  await put(
+    'apps/unity/coverage/lcov.info',
+    'SF:/github/workspace/apps/unity/Assets/Scripts/Inventory.cs\nDA:3,1\nDA:4,0\nend_of_record\n',
+  )
   await put('package.json', JSON.stringify({ workspaces: ['apps/*'] }))
 })
 afterEach(() => rm(cwd, { recursive: true, force: true }))
@@ -74,7 +88,9 @@ describe('globFiles', () => {
   })
 
   it('handles exact paths and missing folders', async () => {
-    expect(await globFiles(join(cwd, 'apps/android'), 'build/maestro.xml')).toEqual(['build/maestro.xml'])
+    expect(await globFiles(join(cwd, 'apps/android'), 'build/maestro.xml')).toEqual([
+      'build/maestro.xml',
+    ])
     expect(await globFiles(join(cwd, 'apps/android'), 'build/nope.xml')).toEqual([])
     expect(await globFiles(join(cwd, 'apps/missing'), 'out/**/*.xml')).toEqual([])
   })
@@ -91,11 +107,19 @@ describe('loadDeclaredReports', () => {
     expect(reports.e2e.map((r) => r.results.tool.name)).toEqual(['android/maestro'])
     expect(reports.unit[0]?.results.tests[0]?.filePath).toBe('apps/android')
     expect(reports.lcov).toEqual([
-      { text: expect.stringContaining('SF:apps/android/app/src/main/java/com/example/cart/Cart.kt'), workspaceDir: '' },
-      { text: 'SF:apps/unity/Assets/Scripts/Inventory.cs\nDA:3,1\nDA:4,0\nend_of_record\n', workspaceDir: '' },
+      {
+        text: expect.stringContaining('SF:apps/android/app/src/main/java/com/example/cart/Cart.kt'),
+        workspaceDir: '',
+      },
+      {
+        text: 'SF:apps/unity/Assets/Scripts/Inventory.cs\nDA:3,1\nDA:4,0\nend_of_record\n',
+        workspaceDir: '',
+      },
     ])
     expect(reports.coverageDirs).toEqual(['apps/android', 'apps/unity'])
-    expect(reports.mutation[0]?.files[0]?.path).toBe('apps/android/app/src/main/java/com/example/cart/Cart.kt')
+    expect(reports.mutation[0]?.files[0]?.path).toBe(
+      'apps/android/app/src/main/java/com/example/cart/Cart.kt',
+    )
     expect(reports.notes).toEqual(['apps/ios: 리포트 없음 (build/junit.xml)'])
   })
 
@@ -103,15 +127,36 @@ describe('loadDeclaredReports', () => {
     await put('apps/ios/build/junit.xml', '<not-junit/>')
     const reports = await loadDeclaredReports(cwd, [
       ...config().projects.filter((p) => p.dir === 'apps/ios'),
-      defineQaConfig({ projects: [{ dir: 'apps/web2', platform: 'web', reports: { coverage: [{ format: 'lcov', path: 'lcov.info', sourceRoot: 'src' }] } }] }).projects[0]!,
+      defineQaConfig({
+        projects: [
+          {
+            dir: 'apps/web2',
+            platform: 'web',
+            reports: { coverage: [{ format: 'lcov', path: 'lcov.info', sourceRoot: 'src' }] },
+          },
+        ],
+      }).projects[0]!,
     ])
     expect(reports.notes).toEqual([
       'apps/ios/build/junit.xml: 읽지 못함 (not a JUnit XML report (no <testsuites> or <testsuite>))',
       'apps/web2: 리포트 없음 (lcov.info)',
     ])
     await put('apps/web2/lcov.info', 'SF:a.ts\nDA:1,1\nend_of_record\n')
-    const web = await loadDeclaredReports(cwd, defineQaConfig({ projects: [{ dir: 'apps/web2', platform: 'web', reports: { coverage: [{ format: 'lcov', path: 'lcov.info', sourceRoot: 'src' }] } }] }).projects)
-    expect(web.lcov).toEqual([{ text: 'SF:a.ts\nDA:1,1\nend_of_record\n', workspaceDir: 'apps/web2/src' }])
+    const web = await loadDeclaredReports(
+      cwd,
+      defineQaConfig({
+        projects: [
+          {
+            dir: 'apps/web2',
+            platform: 'web',
+            reports: { coverage: [{ format: 'lcov', path: 'lcov.info', sourceRoot: 'src' }] },
+          },
+        ],
+      }).projects,
+    )
+    expect(web.lcov).toEqual([
+      { text: 'SF:a.ts\nDA:1,1\nend_of_record\n', workspaceDir: 'apps/web2/src' },
+    ])
   })
 })
 
@@ -169,7 +214,14 @@ describe('qa trace with declared projects', () => {
       'requirements/REQ-001.md',
       '---\nid: REQ-001\ntitle: Quantity\npriority: high\ncomponents:\n  - apps/android/app/src/main/java/com/example/cart/Cart.kt\n---\n\n## 수용 기준\n\n- AC1: accepts 1 to 99\n- AC4: rejects decimals\n- AC5: clears errors\n',
     )
-    const result = await trace({ cwd, dir: 'requirements', vitest: [], playwright: [], out: 'reports/trace', strict: false })
+    const result = await trace({
+      cwd,
+      dir: 'requirements',
+      vitest: [],
+      playwright: [],
+      out: 'reports/trace',
+      strict: false,
+    })
     const md = await readFile(join(cwd, 'reports/trace/trace.md'), 'utf8')
     expect(md).toContain('android/gradle: [REQ-001:AC1] accepts 1 to 99()')
     expect(md).toContain('unity/nunit: Inventory.InventoryTests.AcceptsOneToNinetyNine')
@@ -187,9 +239,17 @@ describe('qa dashboard collect with declared projects', () => {
       playwright: [],
       mutation: [],
       out: 'reports/dashboard',
-      run: { id: '1-1', sha: 'abcdef1', ref: 'main', event: 'push', createdAt: '2026-12-13T00:00:00.000Z' },
+      run: {
+        id: '1-1',
+        sha: 'abcdef1',
+        ref: 'main',
+        event: 'push',
+        createdAt: '2026-12-13T00:00:00.000Z',
+      },
     })
-    const snapshot = JSON.parse(await readFile(join(cwd, 'reports/dashboard/snapshot.json'), 'utf8'))
+    const snapshot = JSON.parse(
+      await readFile(join(cwd, 'reports/dashboard/snapshot.json'), 'utf8'),
+    )
     expect(snapshot.metrics).toMatchObject({ tests: 10, failedTests: 3 })
     expect(snapshot.mutation.map((m: { path: string }) => m.path)).toContain(
       'apps/android/app/src/main/java/com/example/cart/Cart.kt',
@@ -207,23 +267,50 @@ describe('declaredSteps (qa run)', () => {
 
   it('runs every declared command in shadow mode, without the {tests} placeholder', () => {
     expect(declaredSteps(projects(), report([]), { kind: 'unit', mode: 'shadow' })).toEqual([
-      { command: 'sh', args: ['-c', './gradlew test'], cwd: 'apps/android', label: 'unit: apps/android (android)' },
-      { command: 'sh', args: ['-c', 'unity test'], cwd: 'apps/unity', label: 'unit: apps/unity (unity)' },
+      {
+        command: 'sh',
+        args: ['-c', './gradlew test'],
+        cwd: 'apps/android',
+        label: 'unit: apps/android (android)',
+      },
+      {
+        command: 'sh',
+        args: ['-c', 'unity test'],
+        cwd: 'apps/unity',
+        label: 'unit: apps/unity (unity)',
+      },
     ])
   })
 
   it('runs only changed projects in enforce mode, unless a full run is required', () => {
     const changed = report(['apps/unity/Assets/Scripts/Inventory.cs', 'docs/a.md'])
-    expect(declaredSteps(projects(), changed, { kind: 'unit', mode: 'enforce' }).map((s) => s.cwd)).toEqual(['apps/unity'])
-    const renamed = { ...report([]), changedFiles: [{ path: 'x.kt', status: 'renamed', oldPath: 'apps/android/x.kt' }] } as unknown as ImpactReport
-    expect(declaredSteps(projects(), renamed, { kind: 'unit', mode: 'enforce' }).map((s) => s.cwd)).toEqual(['apps/android'])
-    expect(declaredSteps(projects(), report([], ['package.json']), { kind: 'unit', mode: 'enforce' })).toHaveLength(2)
-    expect(declaredSteps(projects(), report(['apps/androidx/a.kt']), { kind: 'unit', mode: 'enforce' })).toEqual([])
+    expect(
+      declaredSteps(projects(), changed, { kind: 'unit', mode: 'enforce' }).map((s) => s.cwd),
+    ).toEqual(['apps/unity'])
+    const renamed = {
+      ...report([]),
+      changedFiles: [{ path: 'x.kt', status: 'renamed', oldPath: 'apps/android/x.kt' }],
+    } as unknown as ImpactReport
+    expect(
+      declaredSteps(projects(), renamed, { kind: 'unit', mode: 'enforce' }).map((s) => s.cwd),
+    ).toEqual(['apps/android'])
+    expect(
+      declaredSteps(projects(), report([], ['package.json']), { kind: 'unit', mode: 'enforce' }),
+    ).toHaveLength(2)
+    expect(
+      declaredSteps(projects(), report(['apps/androidx/a.kt']), { kind: 'unit', mode: 'enforce' }),
+    ).toEqual([])
   })
 
   it('mutates all projects with scope all, changed ones otherwise, and skips projects without the command', () => {
-    expect(declaredSteps(projects(), report([]), { kind: 'mutation', mode: 'shadow', scope: 'all' }).map((s) => s.cwd)).toEqual(['apps/android'])
-    expect(declaredSteps(projects(), report([]), { kind: 'mutation', mode: 'shadow', scope: 'changed' })).toEqual([])
+    expect(
+      declaredSteps(projects(), report([]), { kind: 'mutation', mode: 'shadow', scope: 'all' }).map(
+        (s) => s.cwd,
+      ),
+    ).toEqual(['apps/android'])
+    expect(
+      declaredSteps(projects(), report([]), { kind: 'mutation', mode: 'shadow', scope: 'changed' }),
+    ).toEqual([])
     expect(declaredSteps(projects(), report([]), { kind: 'e2e', mode: 'shadow' })).toEqual([])
   })
 })
