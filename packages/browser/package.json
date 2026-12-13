@@ -1,0 +1,20 @@
+{
+  "name": "@aqf/browser",
+  "version": "0.0.0",
+  "private": true,
+  "description": "BrowserDriver implementations for black-box QA (docs/blackbox-qa.md §6)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:mutation": "stryker run"
+  },
+  "dependencies": {
+    "@aqf/core": "0.0.0",
+    "@playwright/test": "~1.65.0"
+  }
+}
