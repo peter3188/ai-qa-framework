@@ -1,6 +1,12 @@
 import { appendFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { checkEnvironment, type BrowserDriver, type ProcessRunner } from '@aqf/core'
+import {
+  checkEnvironment,
+  type BlackboxConfig,
+  type BrowserDriver,
+  type ExplorationRun,
+  type ProcessRunner,
+} from '@aqf/core'
 import { createFileStore, explore, renderRunMarkdown, type Judge } from '@aqf/explore'
 import { checkAll, findingKey, genericOracles, verdictOf } from '@aqf/oracle'
 import { createProcessRunner } from '@aqf/runner'
@@ -52,6 +58,80 @@ export const genericJudge: Judge = {
   key: findingKey,
 }
 
+export interface ExplorationOptions {
+  cwd: string
+  config: BlackboxConfig
+  env: string
+  /** Folder for runs, relative to cwd. */
+  out: string
+  runId: string
+  maxSteps?: number
+  /** Charter permission for irreversible actions (mutable environments that are reset). */
+  allowRisky?: boolean
+  driver?: BrowserDriver
+  runner: ProcessRunner
+  now?: () => Date
+}
+
+export type ExplorationResult =
+  { ok: true; run: ExplorationRun; dir: string } | { ok: false; reasons: string[] }
+
+/**
+ * One exploration of a declared environment: the safety check, the reset before and after, the
+ * deterministic explorer with the generic oracles, and `report.md`. Shared by `run` and `eval`.
+ */
+export async function runExploration(options: ExplorationOptions): Promise<ExplorationResult> {
+  const { config } = options
+  const declared = config.environments.find((e) => e.name === options.env)
+  if (!declared) {
+    const names = config.environments.map((e) => e.name).join(', ') || '(없음)'
+    return {
+      ok: false,
+      reasons: [
+        `환경 "${options.env}" 이(가) qa.config blackbox.environments 에 없습니다. 선언된 환경: ${names}`,
+      ],
+    }
+  }
+  const check = checkEnvironment(declared, config)
+  if (!check.ok) return { ok: false, reasons: check.reasons }
+  const environment = check.environment
+  if (!/^[\w-]+$/.test(options.runId)) {
+    return { ok: false, reasons: [`run id must be letters, digits, _ or -: ${options.runId}`] }
+  }
+
+  const reset = async (when: string) => {
+    if (!environment.resetCommand) return true
+    const code = await options.runner.run('sh', ['-c', environment.resetCommand], {
+      cwd: options.cwd,
+    })
+    if (code !== 0) process.stdout.write(`resetCommand (${when}) exit ${code}\n`)
+    return code === 0
+  }
+  if (!(await reset('before'))) {
+    return { ok: false, reasons: [`resetCommand 가 실패했습니다: ${environment.resetCommand}`] }
+  }
+
+  const store = await createFileStore(resolve(options.cwd, options.out, options.runId))
+  const budgets = {
+    ...config.budgets,
+    ...(options.maxSteps !== undefined ? { maxSteps: options.maxSteps } : {}),
+  }
+  const run = await explore({
+    runId: options.runId,
+    environment,
+    driver: options.driver ?? (await playwrightDriver()),
+    judge: genericJudge,
+    store,
+    budgets,
+    artifactPath: store.artifactPath,
+    ...(options.allowRisky ? { candidateOptions: { allowRisky: true } } : {}),
+    ...(options.now ? { now: options.now } : {}),
+  })
+  await reset('after')
+  await writeFile(join(store.dir, 'report.md'), renderRunMarkdown(run))
+  return { ok: true, run, dir: store.dir }
+}
+
 /**
  * `qa explore run --env <name>` (docs/blackbox-qa.md §11, track B1): explores a declared,
  * non-production environment with the deterministic policy and the generic oracles.
@@ -59,50 +139,20 @@ export const genericJudge: Judge = {
  */
 export async function exploreRun(options: ExploreRunOptions): Promise<CommandResult> {
   const config = (await loadQaConfig(options.cwd)).blackbox
-  const declared = config.environments.find((e) => e.name === options.env)
-  if (!declared) {
-    const names = config.environments.map((e) => e.name).join(', ') || '(없음)'
-    return refuse([
-      `환경 "${options.env}" 이(가) qa.config blackbox.environments 에 없습니다. 선언된 환경: ${names}`,
-    ])
-  }
-  const check = checkEnvironment(declared, config)
-  if (!check.ok) return refuse(check.reasons)
-  const environment = check.environment
-
   const now = options.now ?? (() => new Date())
-  const runId = options.runId ?? defaultRunId(now())
-  if (!/^[\w-]+$/.test(runId)) return refuse([`run id must be letters, digits, _ or -: ${runId}`])
-
-  const runner = options.runner ?? createProcessRunner()
-  const reset = async (when: string) => {
-    if (!environment.resetCommand) return true
-    const code = await runner.run('sh', ['-c', environment.resetCommand], { cwd: options.cwd })
-    if (code !== 0) process.stdout.write(`resetCommand (${when}) exit ${code}\n`)
-    return code === 0
-  }
-  if (!(await reset('before')))
-    return refuse([`resetCommand 가 실패했습니다: ${environment.resetCommand}`])
-
-  const store = await createFileStore(resolve(options.cwd, options.out ?? config.runsDir, runId))
-  const budgets = {
-    ...config.budgets,
+  const result = await runExploration({
+    cwd: options.cwd,
+    config,
+    env: options.env,
+    out: options.out ?? config.runsDir,
+    runId: options.runId ?? defaultRunId(now()),
     ...(options.maxSteps !== undefined ? { maxSteps: options.maxSteps } : {}),
-  }
-  const run = await explore({
-    runId,
-    environment,
-    driver: options.driver ?? (await playwrightDriver()),
-    judge: genericJudge,
-    store,
-    budgets,
-    artifactPath: store.artifactPath,
+    ...(options.driver ? { driver: options.driver } : {}),
+    runner: options.runner ?? createProcessRunner(),
     now,
   })
-  await reset('after')
-
-  const markdown = renderRunMarkdown(run)
-  await writeFile(join(store.dir, 'report.md'), markdown)
+  if (!result.ok) return refuse(result.reasons)
+  const markdown = renderRunMarkdown(result.run)
   if (options.summary) await appendFile(options.summary, markdown)
-  return { exitCode: 0, stdout: `${markdown}\n결과: ${store.dir}\n` }
+  return { exitCode: 0, stdout: `${markdown}\n결과: ${result.dir}\n` }
 }

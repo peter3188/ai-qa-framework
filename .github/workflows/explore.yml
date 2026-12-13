@@ -1,0 +1,110 @@
+# Black-box evaluation (docs/blackbox-qa.md §10, track B2).
+# Builds the fault-injected sample shop, explores it once per scenario (control build + each fault
+# of evals/blackbox/faults.yaml) and repeat, and reports detection rate, false positives and cost.
+# The scenarios are split over four shards; `merge` combines them into reports/explore-eval/eval.json.
+# Never runs on pull requests: it is slow, and results are data, not a gate (G11 comes with B6).
+name: explore
+
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: Repeats per scenario
+        default: '3'
+      max_steps:
+        description: Browser actions per exploration (empty = faults.yaml target.maxSteps)
+        default: ''
+  schedule:
+    - cron: '17 18 * * 0' # Monday 03:17 KST
+
+permissions:
+  contents: read
+
+concurrency:
+  group: explore-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24
+  SHARDS: 4
+  SHOP_URL: http://localhost:3200
+
+jobs:
+  eval:
+    name: eval ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: Build and start the sample shop (test API on, no faults)
+        run: |
+          npm run build --workspace @aqf/sample-shop
+          SHOP_TEST_API=1 PORT=3200 nohup node apps/sample-shop/.output/server/index.mjs > "$RUNNER_TEMP/shop.log" 2>&1 &
+          for _ in $(seq 60); do
+            curl -fsS "$SHOP_URL/api/session" > /dev/null && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/shop.log"
+          exit 1
+      - name: qa explore eval (shard ${{ matrix.shard }})
+        env:
+          REPEAT: ${{ inputs.repeat || '3' }}
+          MAX_STEPS: ${{ inputs.max_steps }}
+        run: |
+          npm run qa -- explore eval --faults evals/blackbox/faults.yaml \
+            --repeat "$REPEAT" ${MAX_STEPS:+--max-steps "$MAX_STEPS"} \
+            --shard "${{ matrix.shard }}/$SHARDS" --out "reports/explore-eval/shard-${{ matrix.shard }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explore-eval-shard-${{ matrix.shard }}
+          path: reports/explore-eval/shard-${{ matrix.shard }}/
+          retention-days: 14
+      - if: failure()
+        run: cat "$RUNNER_TEMP/shop.log" || true
+
+  merge:
+    name: merge
+    needs: eval
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: explore-eval-shard-*
+          path: shards
+      - name: qa explore eval merge
+        run: |
+          npm run qa -- explore eval merge shards/*/eval.json --faults evals/blackbox/faults.yaml \
+            --out reports/explore-eval --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: explore-eval
+          path: reports/explore-eval/
+          retention-days: 90

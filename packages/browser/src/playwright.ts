@@ -24,6 +24,12 @@ export interface PlaywrightDriverOptions {
   actionTimeoutMs?: number
   /** How long to wait for the network to go idle after an action. */
   settleTimeoutMs?: number
+  /**
+   * Gap between two aria snapshots that must be equal before an observation is taken. The load
+   * state does not cover client-side navigation (an SPA renders after `networkidle` resolved), so
+   * observing too early lists elements that are gone a moment later. 0 = take the first snapshot.
+   */
+  stableIntervalMs?: number
 }
 
 type Role = Parameters<Page['getByRole']>[0]
@@ -45,6 +51,7 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
   const env = options.env ?? process.env
   const actionTimeout = options.actionTimeoutMs ?? 5_000
   const settleTimeout = options.settleTimeoutMs ?? 3_000
+  const stableInterval = options.stableIntervalMs ?? 150
 
   let browser: Browser | undefined
   let context: BrowserContext | undefined
@@ -69,6 +76,21 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
       .catch(() => undefined)
   }
 
+  /** The aria snapshot once two reads `stableInterval` apart agree (at most `settleTimeout`). */
+  async function stableSnapshot(p: Page): Promise<string> {
+    const read = () => p.locator('body').ariaSnapshot()
+    let previous = await read()
+    if (stableInterval <= 0) return previous
+    const deadline = Date.now() + settleTimeout
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, stableInterval))
+      const current = await read()
+      if (current === previous) return current
+      previous = current
+    }
+    return previous
+  }
+
   async function guard(route: Route, env: ResolvedEnvironment) {
     const request = route.request()
     const decision = decideRequest(env, {
@@ -89,14 +111,46 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
     return route.abort('blockedbyclient')
   }
 
-  function target(ref: string) {
+  function byRole(ref: string) {
     const element = elements.find((e) => e.ref === ref)
     if (!element) throw new Error(`unknown element ref ${ref} (observe first)`)
     const { role, name, nth } = element.locator
     const { page: p } = opened()
     const locator =
       name === '' ? p.getByRole(role as Role) : p.getByRole(role as Role, { name, exact: true })
+    return { locator, nth }
+  }
+
+  function target(ref: string) {
+    const { locator, nth } = byRole(ref)
     return locator.nth(nth)
+  }
+
+  /**
+   * ` [matches=2, visible=false]` after a failed element action: whether the element was gone,
+   * duplicated or hidden when the action ran. Empty when it cannot be told.
+   */
+  async function diagnose(
+    action: BrowserAction,
+  ): Promise<{ matches: number; visible: boolean } | undefined> {
+    if (!('ref' in action) || !elements.some((e) => e.ref === action.ref)) return undefined
+    try {
+      const { locator, nth } = byRole(action.ref)
+      const matches = await locator.count()
+      const visible = matches > nth ? await locator.nth(nth).isVisible() : false
+      return { matches, visible }
+    } catch {
+      return undefined
+    }
+  }
+
+  /** `button "Save" #2: ` — which element an error is about, so reports can tell them apart. */
+  function subjectOf(action: BrowserAction): string {
+    if (!('ref' in action)) return ''
+    const element = elements.find((e) => e.ref === action.ref)
+    if (!element) return ''
+    const { role, name, nth } = element.locator
+    return `${role}${name === '' ? '' : ` "${name}"`}${nth > 0 ? ` #${nth + 1}` : ''}: `
   }
 
   function valueOf(value: InputValue): string {
@@ -189,7 +243,7 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
 
     async observe(observeOptions = {}): Promise<Observation> {
       const { page: p } = opened()
-      const snapshot = clean(await p.locator('body').ariaSnapshot())
+      const snapshot = clean(await stableSnapshot(p))
       elements = parseAriaSnapshot(snapshot)
       if (observeOptions.screenshot) {
         await p.screenshot({
@@ -225,11 +279,14 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
         await settle()
         return { ok: true, durationMs: elapsed(), ...(stopReason ? { stop: stopReason } : {}) }
       } catch (error) {
+        const target = await diagnose(action)
+        const detail = target ? ` [matches=${target.matches}, visible=${target.visible}]` : ''
         return {
           ok: false,
           durationMs: elapsed(),
-          error: clean(firstLine(error)),
+          error: clean(`${subjectOf(action)}${firstLine(error)}${detail}`),
           ...(stopReason ? { stop: stopReason } : {}),
+          ...(target ? { target } : {}),
         }
       }
     },

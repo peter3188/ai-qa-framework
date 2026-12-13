@@ -11,8 +11,13 @@ class FakePage {
   readonly listeners = new Map<string, Listener[]>()
   currentUrl = 'about:blank'
   snapshot = ''
+  /** Snapshots returned before `snapshot` (a page that is still rendering). */
+  rendering: string[] = []
   titleText = 'Shop'
   failWith: string | undefined
+  /** When set, locators answer count() / isVisible() (failure diagnostics). */
+  matches: number | undefined
+  visible = false
   readonly frame = { url: () => this.currentUrl }
   readonly keyboard = { press: async (key: string) => this.record(`press ${key}`) }
 
@@ -52,12 +57,17 @@ class FakePage {
     return this.titleText
   }
   locator(selector: string) {
-    return { selector, ariaSnapshot: async () => this.snapshot }
+    return { selector, ariaSnapshot: async () => this.rendering.shift() ?? this.snapshot }
   }
   getByRole(role: string, options?: { name: string; exact: boolean }) {
     const label = options ? `${role} "${options.name}" exact=${options.exact}` : role
     return {
+      count: async () => {
+        if (this.matches === undefined) throw new Error('count is not faked')
+        return this.matches
+      },
       nth: (n: number) => ({
+        isVisible: async () => this.visible,
         click: async () => this.record(`click ${label} #${n}`),
         hover: async () => this.record(`hover ${label} #${n}`),
         fill: async (value: string) => this.record(`fill ${label} #${n} = ${value}`),
@@ -145,9 +155,18 @@ function environment(input: Record<string, unknown> = {}): ResolvedEnvironment {
   return check.environment
 }
 
-async function openDriver(input: Record<string, unknown> = {}, env: Record<string, string> = {}) {
+async function openDriver(
+  input: Record<string, unknown> = {},
+  env: Record<string, string> = {},
+  stableIntervalMs = 0,
+) {
   const fake = fakeBrowser()
-  const driver = createPlaywrightDriver({ launch: fake.launch, env, actionTimeoutMs: 1234 })
+  const driver = createPlaywrightDriver({
+    launch: fake.launch,
+    env,
+    actionTimeoutMs: 1234,
+    stableIntervalMs,
+  })
   await driver.open(environment(input))
   return { ...fake, driver }
 }
@@ -254,11 +273,13 @@ describe('network guard (docs/blackbox-qa.md §9.2)', () => {
     page.snapshot = '- link "Out"'
     await driver.observe()
     page.getByRole = () => ({
+      count: async () => 1,
       nth: () => ({
         click: async () => page.navigateTo('chrome-error://chromewebdata/'),
         hover: async () => {},
         fill: async () => {},
         selectOption: async () => {},
+        isVisible: async () => true,
       }),
     })
     const outcome = await driver.act({ kind: 'click', ref: 'e1' })
@@ -270,6 +291,15 @@ describe('network guard (docs/blackbox-qa.md §9.2)', () => {
 })
 
 describe('observe', () => {
+  it('waits until the page stops changing before it lists elements', async () => {
+    const { page, driver } = await openDriver({}, {}, 1)
+    page.rendering = ['- link "바게트"', '- link "바나나"']
+    page.snapshot = '- link "Green Tea"'
+    const observation = await driver.observe()
+    expect(observation.elements.map((e) => e.name)).toEqual(['Green Tea'])
+    expect(page.rendering).toEqual([])
+  })
+
   it('returns the page, its interactive elements and the events since the last observation', async () => {
     const { page, driver } = await openDriver()
     page.snapshot = '- heading "Cart"\n- spinbutton "수량": "2"\n- button "Save"'
@@ -357,6 +387,42 @@ describe('act', () => {
     ])
   })
 
+  it('adds how many elements matched and whether the target was visible', async () => {
+    const { page, driver } = await openDriver()
+    page.snapshot = '- link "전체"'
+    await driver.observe()
+    page.matches = 0
+    page.failWith = 'Timeout 5000ms exceeded.'
+    expect(await driver.act({ kind: 'click', ref: 'e1' })).toMatchObject({
+      error: 'link "전체": Timeout 5000ms exceeded. [matches=0, visible=false]',
+      target: { matches: 0, visible: false },
+    })
+    page.matches = 2
+    page.visible = true
+    page.failWith = 'Timeout 5000ms exceeded.'
+    expect(await driver.act({ kind: 'click', ref: 'e1' })).toMatchObject({
+      error: 'link "전체": Timeout 5000ms exceeded. [matches=2, visible=true]',
+      target: { matches: 2, visible: true },
+    })
+  })
+
+  it('names the element in the error: role, name and position among equal ones', async () => {
+    const { page, driver } = await openDriver()
+    page.snapshot = '- button "변경"\n- button "변경"\n- textbox'
+    await driver.observe()
+    const failing = async (action: Parameters<typeof driver.act>[0]) => {
+      page.failWith = 'Timeout 5000ms exceeded.'
+      return (await driver.act(action)).error
+    }
+    expect(await failing({ kind: 'click', ref: 'e2' })).toBe(
+      'button "변경" #2: Timeout 5000ms exceeded.',
+    )
+    expect(await failing({ kind: 'fill', ref: 'e3', value: 'x' })).toBe(
+      'textbox: Timeout 5000ms exceeded.',
+    )
+    expect(await failing({ kind: 'reload' })).toBe('Timeout 5000ms exceeded.')
+  })
+
   it('returns the first line of an error instead of throwing', async () => {
     const { page, driver } = await openDriver()
     page.snapshot = '- button "Save"'
@@ -364,7 +430,7 @@ describe('act', () => {
     page.failWith = 'Timeout 5000ms exceeded.'
     const outcome = await driver.act({ kind: 'click', ref: 'e1' })
     expect(outcome.ok).toBe(false)
-    expect(outcome.error).toBe('Timeout 5000ms exceeded.')
+    expect(outcome.error).toBe('button "Save": Timeout 5000ms exceeded.')
     expect(outcome.stop).toBeUndefined()
     expect(await driver.act({ kind: 'click', ref: 'e7' })).toMatchObject({
       ok: false,
@@ -413,7 +479,7 @@ describe('secrets (docs/blackbox-qa.md §9.3)', () => {
       await driver.act({ kind: 'fill', ref: 'e1', value: { secret: 'QA_MISSING' } }),
     ).toMatchObject({
       ok: false,
-      error: 'secret QA_MISSING is not set',
+      error: 'textbox "Password": secret QA_MISSING is not set',
     })
   })
 

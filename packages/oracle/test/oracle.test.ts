@@ -116,6 +116,25 @@ describe('generic oracles (docs/blackbox-qa.md §5.2)', () => {
     ])
   })
 
+  it('leaves HTTP status messages of the browser to the network oracles', async () => {
+    // Chromium logs every 4xx/5xx response as a console error. The status is already judged by
+    // http-5xx and broken-link; a 400/401 answer to an invalid input is not a defect at all.
+    const events: BrowserEvent[] = [
+      {
+        kind: 'console',
+        level: 'error',
+        text: 'Failed to load resource: the server responded with a status of 400 (Bad Request)',
+      },
+      { kind: 'console', level: 'error', text: 'Failed to load resource: net::ERR_FAILED' },
+    ]
+    expect(await consoleErrorOracle.check(input(page(events)))).toEqual([
+      expect.objectContaining({
+        passed: false,
+        actual: 'Failed to load resource: net::ERR_FAILED',
+      }),
+    ])
+  })
+
   it('reports 404s on the same host only', async () => {
     const results = await brokenLinkOracle.check(
       input(
@@ -173,6 +192,15 @@ describe('generic oracles (docs/blackbox-qa.md §5.2)', () => {
         )
       )[0]?.passed,
     ).toBe(true)
+    // The target was gone (stale observation): not a hang, so no finding.
+    const gone = { ...timedOut, target: { matches: 0, visible: false } }
+    expect((await actionTimeoutOracle.check(input(page(), { outcome: gone })))[0]?.passed).toBe(
+      true,
+    )
+    const hidden = { ...timedOut, target: { matches: 1, visible: false } }
+    expect((await actionTimeoutOracle.check(input(page(), { outcome: hidden })))[0]?.passed).toBe(
+      false,
+    )
     expect(
       (await actionTimeoutOracle.check(input(page(), { outcome: { ok: true, durationMs: 1 } })))[0]
         ?.passed,

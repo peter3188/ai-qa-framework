@@ -71,10 +71,13 @@ export const uncaughtExceptionOracle = oracle(
     ),
 )
 
+/** Chromium's console line for an HTTP error status; http-5xx and broken-link judge those. */
+const HTTP_STATUS_MESSAGE = /^Failed to load resource: the server responded with a status of \d+/
+
 /** Console errors are often third-party noise, so they never confirm a defect on their own. */
 export const consoleErrorOracle = oracle('console-error', '콘솔 error 없음', ({ after }) =>
   after.events.flatMap((event) =>
-    event.kind === 'console' && event.level === 'error'
+    event.kind === 'console' && event.level === 'error' && !HTTP_STATUS_MESSAGE.test(event.text)
       ? [{ actual: event.text, deterministic: false }]
       : [],
   ),
@@ -118,12 +121,16 @@ export const rawValueOracle = oracle(
   },
 )
 
-/** An action that timed out is evidence of a hang, but timeouts are flaky: never confirmed alone. */
+/**
+ * An action that timed out is evidence of a hang, but timeouts are flaky: never confirmed alone.
+ * A target that was gone when the action ran (`target.matches === 0`) is not a hang: the page
+ * changed after the observation (client-side rendering), so the explorer's view was stale.
+ */
 export const actionTimeoutOracle = oracle(
   'action-timeout',
   '행동이 제한 시간 안에 끝남',
   ({ outcome }) =>
-    outcome && !outcome.ok && /timeout/i.test(outcome.error ?? '')
+    outcome && !outcome.ok && /timeout/i.test(outcome.error ?? '') && outcome.target?.matches !== 0
       ? [{ actual: outcome.error ?? 'timeout', deterministic: false }]
       : [],
 )

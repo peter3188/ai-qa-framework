@@ -24,7 +24,8 @@
     "@aqf/oracle": "0.0.0",
     "@aqf/requirements": "0.0.0",
     "@aqf/runner": "0.0.0",
-    "@aqf/testgen": "0.0.0"
+    "@aqf/testgen": "0.0.0",
+    "yaml": "^2.8.0"
   },
   "bin": {
     "qa": "./src/main.ts"

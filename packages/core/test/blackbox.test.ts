@@ -6,7 +6,9 @@ import {
   checkEnvironment,
   decideRequest,
   defineQaConfig,
+  evalRunSchema,
   explorationRunSchema,
+  faultCatalogSchema,
   findingSchema,
   hostMatches,
   hostOf,
@@ -294,5 +296,68 @@ describe('actions, journal and run schemas', () => {
       journalEventSchema.parse({ type: 'stop', at: 't', reason: 'max-steps', detail: '200' }).type,
     ).toBe('stop')
     expect(() => journalEventSchema.parse({ type: 'stop', at: 't', reason: 'bored' })).toThrow()
+  })
+})
+
+describe('fault catalog (docs/blackbox-qa.md §10.2)', () => {
+  const fault = {
+    id: 'F01',
+    title: 'detail 500',
+    ref: 'REQ-007:AC5',
+    kind: 'server-error',
+    expected: 'confirmed',
+    detect: { oracles: ['http-5xx'], url: '/api/products/3' },
+  }
+  const catalog = (faults: unknown[], target: Record<string, unknown> = {}) => ({
+    version: 1,
+    target: { environment: 'shop', apply: "x faults '{faults}' {seed}", ...target },
+    faults,
+  })
+
+  it('parses with defaults', () => {
+    const parsed = faultCatalogSchema.parse(catalog([fault]))
+    expect(parsed.target).toEqual({
+      environment: 'shop',
+      apply: "x faults '{faults}' {seed}",
+      allowRisky: false,
+      maxSteps: 60,
+    })
+    expect(parsed.faults[0]?.heldOut).toBe(false)
+    expect(faultCatalogSchema.parse(catalog([{ ...fault, ref: 'REQ-009' }])).faults[0]?.ref).toBe(
+      'REQ-009',
+    )
+  })
+
+  it('rejects duplicate ids, bad patterns, bad refs and an apply command without {faults}', () => {
+    expect(() => faultCatalogSchema.parse(catalog([fault, fault]))).toThrow(
+      'fault ids must be unique',
+    )
+    expect(() =>
+      faultCatalogSchema.parse(catalog([{ ...fault, detect: { oracles: ['x'], url: '(' } }])),
+    ).toThrow('must be a valid regular expression')
+    expect(() =>
+      faultCatalogSchema.parse(catalog([{ ...fault, detect: { oracles: [] } }])),
+    ).toThrow()
+    expect(() => faultCatalogSchema.parse(catalog([{ ...fault, ref: 'REQ-7' }]))).toThrow()
+    expect(() => faultCatalogSchema.parse(catalog([{ ...fault, id: 'X1' }]))).toThrow(
+      'must look like F01',
+    )
+    expect(() => faultCatalogSchema.parse(catalog([{ ...fault, expected: 'pass' }]))).toThrow()
+    expect(() => faultCatalogSchema.parse(catalog([fault], { apply: 'x {seed}' }))).toThrow()
+    expect(() => faultCatalogSchema.parse(catalog([]))).toThrow()
+  })
+
+  it('an evaluation run belongs to the control build or a fault', () => {
+    const run = {
+      repeat: 1,
+      runId: 'eval-control-r1',
+      stopReason: 'no-progress',
+      usage: { steps: 1, llmCalls: 0, tokens: 0, wallMs: 1 },
+      coverage: { states: 1, transitions: 1 },
+      findings: [],
+    }
+    expect(evalRunSchema.parse({ ...run, scenario: 'control' }).scenario).toBe('control')
+    expect(evalRunSchema.parse({ ...run, scenario: 'F12' }).scenario).toBe('F12')
+    expect(() => evalRunSchema.parse({ ...run, scenario: 'other' })).toThrow()
   })
 })
