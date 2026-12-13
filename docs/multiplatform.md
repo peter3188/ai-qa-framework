@@ -132,17 +132,32 @@ Unity는 게임 맥락에 맞춰 "인벤토리 아이템 수량"으로 표현한
 - 샘플은 기능 구현이 아니라 프레임워크 검증용이다. 화면 1개와 로직 1개 수준으로 유지한다.
 - Unity 샘플은 Unity 6 LTS 최소 프로젝트(`Assets/`, `Packages/manifest.json`, `ProjectSettings/`)이며, `Library/`는 커밋하지 않는다.
 
-## 7. 리스크와 대응
+## 7. JS 크로스 플랫폼 클라이언트 — Electron · React Native (2026-12-13 추가)
+
+TypeScript로 작성되므로 파일 단위 변경 영향 분석·StrykerJS·lcov 커버리지는 그대로 동작한다. 차이는 테스트 실행기와 E2E 환경이다.
+
+| | Electron | React Native (Expo 포함) |
+|---|---|---|
+| 단위 테스트 | Vitest (main·renderer 로직) → 기존 어댑터 | **Jest**(템플릿 기본) → `jest-junit`으로 JUnit XML → Phase 10 JUnit 어댑터. Vitest(`vitest-native`)는 커뮤니티 플러그인이라 선택 사항 |
+| E2E | Playwright `_electron.launch` (Playwright 기준 **실험적** 지원). Linux CI는 `xvfb-run`, `workers: 1` | **Maestro** + Android 에뮬레이터·iOS 시뮬레이터 (Phase 11·12 인프라 재사용) |
+| Mutation | StrykerJS + vitest-runner (기존) | StrykerJS + `@stryker-mutator/jest-runner` → 기존 Stryker 어댑터 |
+| 커버리지 | V8 → lcov (기존) | Jest(istanbul) → lcov (기존) |
+| 변경 영향 분석 | 기존 TS 그래프 | 플랫폼 확장자(`.ios.tsx`, `.android.tsx`, `.native.tsx`) 해석, Babel `module-resolver` 별칭, Expo Router 파일 라우트 추가 필요 |
+
+계획: **Phase 14**에서 `apps/sample-electron`, `apps/sample-react-native`(Expo)를 추가한다. React Native E2E는 Phase 11·12의 에뮬레이터·시뮬레이터 잡을 재사용하므로 그 뒤에 진행한다.
+
+## 8. 리스크와 대응
 
 | 리스크 | 대응 |
 |---|---|
 | Unity Personal 라이선스 활성화 실패·만료 (수동 활성화 중단, 2FA) | GameCI v4 방식(라이선스 파일 + 계정) 사용. 실패 시 Unity 잡만 "건너뜀"으로 보고하고 Gate는 다른 플랫폼으로 판정. 설정 가이드를 문서화 |
 | 에뮬레이터·시뮬레이터 E2E의 불안정성 | 재시도 1회 + nightly flaky 감지(Phase 9b-2)로 관리, 필요 시 격리 |
 | macOS 러너 동시 실행 제한(5개)·속도 | iOS 잡은 영향받을 때만 실행. 단위 테스트는 SwiftPM으로 시뮬레이터 없이 |
+| Playwright Electron 지원이 실험적 | E2E 범위를 앱 실행·주요 흐름으로 제한하고, 로직은 Vitest 단위 테스트로 검증 |
 | iOS·Unity mutation 도구 성숙도 | iOS Muter는 선택 기능(기본 꺼짐), Unity는 G7 "해당 없음". Gate 판정에 쓰지 않음 |
 | 저장소 크기·CI 시간 증가 | 플랫폼별 영향 기반 실행, 캐시(Gradle·Unity Library·SwiftPM) 사용 |
 
-## 8. 사용자 작업
+## 9. 사용자 작업
 
 - Phase 10–12: 없음
 - Phase 13 시작 전: Unity Personal 라이선스 Secrets 3개 등록. 절차는 Phase 13 PR에서 안내한다.
