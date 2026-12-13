@@ -121,12 +121,19 @@ export const rawValueOracle = oracle(
   },
 )
 
-/** An action that timed out is evidence of a hang, but timeouts are flaky: never confirmed alone. */
+/**
+ * An action that timed out is evidence of a hang, but timeouts are flaky: never confirmed alone.
+ * A target that was gone when the action ran (`target.matches === 0`) is not a hang: the page
+ * changed after the observation (client-side rendering), so the explorer's view was stale.
+ */
 export const actionTimeoutOracle = oracle(
   'action-timeout',
   '행동이 제한 시간 안에 끝남',
   ({ outcome }) =>
-    outcome && !outcome.ok && /timeout/i.test(outcome.error ?? '')
+    outcome &&
+    !outcome.ok &&
+    /timeout/i.test(outcome.error ?? '') &&
+    outcome.target?.matches !== 0
       ? [{ actual: outcome.error ?? 'timeout', deterministic: false }]
       : [],
 )

@@ -262,6 +262,7 @@ describe('network guard (docs/blackbox-qa.md §9.2)', () => {
     page.snapshot = '- link "Out"'
     await driver.observe()
     page.getByRole = () => ({
+      count: async () => 1,
       nth: () => ({
         click: async () => page.navigateTo('chrome-error://chromewebdata/'),
         hover: async () => {},
@@ -372,15 +373,17 @@ describe('act', () => {
     await driver.observe()
     page.matches = 0
     page.failWith = 'Timeout 5000ms exceeded.'
-    expect((await driver.act({ kind: 'click', ref: 'e1' })).error).toBe(
-      'link "전체": Timeout 5000ms exceeded. [matches=0, visible=false]',
-    )
+    expect(await driver.act({ kind: 'click', ref: 'e1' })).toMatchObject({
+      error: 'link "전체": Timeout 5000ms exceeded. [matches=0, visible=false]',
+      target: { matches: 0, visible: false },
+    })
     page.matches = 2
     page.visible = true
     page.failWith = 'Timeout 5000ms exceeded.'
-    expect((await driver.act({ kind: 'click', ref: 'e1' })).error).toBe(
-      'link "전체": Timeout 5000ms exceeded. [matches=2, visible=true]',
-    )
+    expect(await driver.act({ kind: 'click', ref: 'e1' })).toMatchObject({
+      error: 'link "전체": Timeout 5000ms exceeded. [matches=2, visible=true]',
+      target: { matches: 2, visible: true },
+    })
   })
 
   it('names the element in the error: role, name and position among equal ones', async () => {

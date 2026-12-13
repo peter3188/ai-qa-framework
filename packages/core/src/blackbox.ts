@@ -273,6 +273,11 @@ export const actionOutcomeSchema = z.object({
   error: z.string().optional(),
   /** Set when the driver stopped the run (left the allowed hosts, …). */
   stop: z.string().optional(),
+  /**
+   * For a failed element action: how many elements matched the target's locator and whether it was
+   * visible. `matches: 0` means the element was gone when the action ran (a stale observation).
+   */
+  target: z.object({ matches: z.number().int().nonnegative(), visible: z.boolean() }).optional(),
 })
 
 export type PageElement = z.output<typeof pageElementSchema>

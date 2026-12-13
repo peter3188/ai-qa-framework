@@ -108,15 +108,17 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
    * ` [matches=2, visible=false]` after a failed element action: whether the element was gone,
    * duplicated or hidden when the action ran. Empty when it cannot be told.
    */
-  async function diagnose(action: BrowserAction): Promise<string> {
-    if (!('ref' in action) || !elements.some((e) => e.ref === action.ref)) return ''
+  async function diagnose(
+    action: BrowserAction,
+  ): Promise<{ matches: number; visible: boolean } | undefined> {
+    if (!('ref' in action) || !elements.some((e) => e.ref === action.ref)) return undefined
     try {
       const { locator, nth } = byRole(action.ref)
       const matches = await locator.count()
       const visible = matches > nth ? await locator.nth(nth).isVisible() : false
-      return ` [matches=${matches}, visible=${visible}]`
+      return { matches, visible }
     } catch {
-      return ''
+      return undefined
     }
   }
 
@@ -255,11 +257,14 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
         await settle()
         return { ok: true, durationMs: elapsed(), ...(stopReason ? { stop: stopReason } : {}) }
       } catch (error) {
+        const target = await diagnose(action)
+        const detail = target ? ` [matches=${target.matches}, visible=${target.visible}]` : ''
         return {
           ok: false,
           durationMs: elapsed(),
-          error: clean(`${subjectOf(action)}${firstLine(error)}${await diagnose(action)}`),
+          error: clean(`${subjectOf(action)}${firstLine(error)}${detail}`),
           ...(stopReason ? { stop: stopReason } : {}),
+          ...(target ? { target } : {}),
         }
       }
     },
