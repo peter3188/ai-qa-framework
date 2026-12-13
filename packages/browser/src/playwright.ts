@@ -89,14 +89,35 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
     return route.abort('blockedbyclient')
   }
 
-  function target(ref: string) {
+  function byRole(ref: string) {
     const element = elements.find((e) => e.ref === ref)
     if (!element) throw new Error(`unknown element ref ${ref} (observe first)`)
     const { role, name, nth } = element.locator
     const { page: p } = opened()
     const locator =
       name === '' ? p.getByRole(role as Role) : p.getByRole(role as Role, { name, exact: true })
+    return { locator, nth }
+  }
+
+  function target(ref: string) {
+    const { locator, nth } = byRole(ref)
     return locator.nth(nth)
+  }
+
+  /**
+   * ` [matches=2, visible=false]` after a failed element action: whether the element was gone,
+   * duplicated or hidden when the action ran. Empty when it cannot be told.
+   */
+  async function diagnose(action: BrowserAction): Promise<string> {
+    if (!('ref' in action) || !elements.some((e) => e.ref === action.ref)) return ''
+    try {
+      const { locator, nth } = byRole(action.ref)
+      const matches = await locator.count()
+      const visible = matches > nth ? await locator.nth(nth).isVisible() : false
+      return ` [matches=${matches}, visible=${visible}]`
+    } catch {
+      return ''
+    }
   }
 
   /** `button "Save" #2: ` — which element an error is about, so reports can tell them apart. */
@@ -237,7 +258,7 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
         return {
           ok: false,
           durationMs: elapsed(),
-          error: clean(`${subjectOf(action)}${firstLine(error)}`),
+          error: clean(`${subjectOf(action)}${firstLine(error)}${await diagnose(action)}`),
           ...(stopReason ? { stop: stopReason } : {}),
         }
       }

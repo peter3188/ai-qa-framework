@@ -13,6 +13,9 @@ class FakePage {
   snapshot = ''
   titleText = 'Shop'
   failWith: string | undefined
+  /** When set, locators answer count() / isVisible() (failure diagnostics). */
+  matches: number | undefined
+  visible = false
   readonly frame = { url: () => this.currentUrl }
   readonly keyboard = { press: async (key: string) => this.record(`press ${key}`) }
 
@@ -57,7 +60,12 @@ class FakePage {
   getByRole(role: string, options?: { name: string; exact: boolean }) {
     const label = options ? `${role} "${options.name}" exact=${options.exact}` : role
     return {
+      count: async () => {
+        if (this.matches === undefined) throw new Error('count is not faked')
+        return this.matches
+      },
       nth: (n: number) => ({
+        isVisible: async () => this.visible,
         click: async () => this.record(`click ${label} #${n}`),
         hover: async () => this.record(`hover ${label} #${n}`),
         fill: async (value: string) => this.record(`fill ${label} #${n} = ${value}`),
@@ -357,6 +365,23 @@ describe('act', () => {
     ])
   })
 
+  it('adds how many elements matched and whether the target was visible', async () => {
+    const { page, driver } = await openDriver()
+    page.snapshot = '- link "전체"'
+    await driver.observe()
+    page.matches = 0
+    page.failWith = 'Timeout 5000ms exceeded.'
+    expect((await driver.act({ kind: 'click', ref: 'e1' })).error).toBe(
+      'link "전체": Timeout 5000ms exceeded. [matches=0, visible=false]',
+    )
+    page.matches = 2
+    page.visible = true
+    page.failWith = 'Timeout 5000ms exceeded.'
+    expect((await driver.act({ kind: 'click', ref: 'e1' })).error).toBe(
+      'link "전체": Timeout 5000ms exceeded. [matches=2, visible=true]',
+    )
+  })
+
   it('names the element in the error: role, name and position among equal ones', async () => {
     const { page, driver } = await openDriver()
     page.snapshot = '- button "변경"\n- button "변경"\n- textbox'
@@ -430,7 +455,7 @@ describe('secrets (docs/blackbox-qa.md §9.3)', () => {
       await driver.act({ kind: 'fill', ref: 'e1', value: { secret: 'QA_MISSING' } }),
     ).toMatchObject({
       ok: false,
-      error: 'secret QA_MISSING is not set',
+      error: 'textbox "Password": secret QA_MISSING is not set',
     })
   })
 
