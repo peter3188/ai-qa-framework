@@ -11,6 +11,8 @@ class FakePage {
   readonly listeners = new Map<string, Listener[]>()
   currentUrl = 'about:blank'
   snapshot = ''
+  /** Snapshots returned before `snapshot` (a page that is still rendering). */
+  rendering: string[] = []
   titleText = 'Shop'
   failWith: string | undefined
   /** When set, locators answer count() / isVisible() (failure diagnostics). */
@@ -55,7 +57,7 @@ class FakePage {
     return this.titleText
   }
   locator(selector: string) {
-    return { selector, ariaSnapshot: async () => this.snapshot }
+    return { selector, ariaSnapshot: async () => this.rendering.shift() ?? this.snapshot }
   }
   getByRole(role: string, options?: { name: string; exact: boolean }) {
     const label = options ? `${role} "${options.name}" exact=${options.exact}` : role
@@ -153,9 +155,18 @@ function environment(input: Record<string, unknown> = {}): ResolvedEnvironment {
   return check.environment
 }
 
-async function openDriver(input: Record<string, unknown> = {}, env: Record<string, string> = {}) {
+async function openDriver(
+  input: Record<string, unknown> = {},
+  env: Record<string, string> = {},
+  stableIntervalMs = 0,
+) {
   const fake = fakeBrowser()
-  const driver = createPlaywrightDriver({ launch: fake.launch, env, actionTimeoutMs: 1234 })
+  const driver = createPlaywrightDriver({
+    launch: fake.launch,
+    env,
+    actionTimeoutMs: 1234,
+    stableIntervalMs,
+  })
   await driver.open(environment(input))
   return { ...fake, driver }
 }
@@ -280,6 +291,15 @@ describe('network guard (docs/blackbox-qa.md §9.2)', () => {
 })
 
 describe('observe', () => {
+  it('waits until the page stops changing before it lists elements', async () => {
+    const { page, driver } = await openDriver({}, {}, 1)
+    page.rendering = ['- link "바게트"', '- link "바나나"']
+    page.snapshot = '- link "Green Tea"'
+    const observation = await driver.observe()
+    expect(observation.elements.map((e) => e.name)).toEqual(['Green Tea'])
+    expect(page.rendering).toEqual([])
+  })
+
   it('returns the page, its interactive elements and the events since the last observation', async () => {
     const { page, driver } = await openDriver()
     page.snapshot = '- heading "Cart"\n- spinbutton "수량": "2"\n- button "Save"'

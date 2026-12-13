@@ -24,6 +24,12 @@ export interface PlaywrightDriverOptions {
   actionTimeoutMs?: number
   /** How long to wait for the network to go idle after an action. */
   settleTimeoutMs?: number
+  /**
+   * Gap between two aria snapshots that must be equal before an observation is taken. The load
+   * state does not cover client-side navigation (an SPA renders after `networkidle` resolved), so
+   * observing too early lists elements that are gone a moment later. 0 = take the first snapshot.
+   */
+  stableIntervalMs?: number
 }
 
 type Role = Parameters<Page['getByRole']>[0]
@@ -45,6 +51,7 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
   const env = options.env ?? process.env
   const actionTimeout = options.actionTimeoutMs ?? 5_000
   const settleTimeout = options.settleTimeoutMs ?? 3_000
+  const stableInterval = options.stableIntervalMs ?? 150
 
   let browser: Browser | undefined
   let context: BrowserContext | undefined
@@ -67,6 +74,21 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
     await opened()
       .page.waitForLoadState('networkidle', { timeout: settleTimeout })
       .catch(() => undefined)
+  }
+
+  /** The aria snapshot once two reads `stableInterval` apart agree (at most `settleTimeout`). */
+  async function stableSnapshot(p: Page): Promise<string> {
+    const read = () => p.locator('body').ariaSnapshot()
+    let previous = await read()
+    if (stableInterval <= 0) return previous
+    const deadline = Date.now() + settleTimeout
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, stableInterval))
+      const current = await read()
+      if (current === previous) return current
+      previous = current
+    }
+    return previous
   }
 
   async function guard(route: Route, env: ResolvedEnvironment) {
@@ -221,7 +243,7 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
 
     async observe(observeOptions = {}): Promise<Observation> {
       const { page: p } = opened()
-      const snapshot = clean(await p.locator('body').ariaSnapshot())
+      const snapshot = clean(await stableSnapshot(p))
       elements = parseAriaSnapshot(snapshot)
       if (observeOptions.screenshot) {
         await p.screenshot({
