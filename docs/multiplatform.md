@@ -186,6 +186,15 @@ TypeScript로 작성되므로 파일 단위 변경 영향 분석·StrykerJS·lco
 - E2E: Playwright `_electron.launch`로 빌드된 앱 실행, `@REQ-001:ACn` 태그. Linux에서 `DISPLAY`가 없으면 `scripts/e2e.mjs`가 `xvfb-run -a`로 감싼다. CI 러너는 Electron 내장 Chromium의 setuid 샌드박스를 쓸 수 없어 `--no-sandbox`(CI에서만).
 - 참고: 모든 `npm ci`가 Electron 바이너리(약 100MB)를 내려받는다(`--ignore-scripts` 잡 제외). CI 시간이 문제가 되면 e2e 외 잡에 `ELECTRON_SKIP_BINARY_DOWNLOAD=1`을 둔다.
 
+### 7.2 React Native 구현 (14b)
+
+- **npm workspace가 아닌 선언 프로젝트**로 둔다: `apps/sample-react-native`는 자체 `package.json`·`package-lock.json`을 가지고, `qa.config.ts` `projects`에 `platform: 'react-native'`로 선언한다. Expo·React Native는 설치 크기가 커서 workspace로 두면 모든 잡의 `npm ci`가 느려지기 때문이다. 이를 위해 루트 `workspaces`를 `apps/*`에서 **명시 목록**으로 바꿨다(새 npm 앱을 추가할 때 목록에 넣는다).
+- 단위: 규칙 `src/quantity.ts`를 Vitest로 검증하고 JUnit(`build/junit.xml`)·lcov(`build/lcov/`)로 낸다 → 기존 JUnit·lcov 어댑터. `jest-junit`은 6개월 내 릴리스 규칙을 만족하지 않아 쓰지 않는다.
+- Mutation: Stryker(vitest-runner) JSON → 선언 프로젝트용 `stryker` 형식(`reports.mutation[].format`)을 추가했다. 보고서는 `build/` 아래에 두어 CI의 workspace 탐색 경로(`*/reports/mutation/mutation.json`, `*/coverage/lcov.info`)와 겹치지 않게 했다(이중 집계 방지).
+- 변경 영향: 선언 프로젝트이므로 폴더 단위(바뀌면 프로젝트 전체). 플랫폼 확장자(`.ios.tsx`)·별칭 해석은 모듈 단위 선택이 필요해질 때 추가한다.
+- lockfile: 오프라인 작업 환경을 위해 `bootstrap-lockfile.yml`이 workspace 밖 `apps/*` npm 프로젝트의 lockfile을 만들고, Expo 프로젝트는 `expo install --fix`로 SDK에 맞는 버전을 맞춘다.
+- E2E(14c): `expo prebuild` → Gradle 빌드 → Android 에뮬레이터 + Maestro(`.github/actions/android-e2e` 재사용).
+
 ## 8. 리스크와 대응
 
 | 리스크 | 대응 |

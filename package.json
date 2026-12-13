@@ -8,7 +8,10 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/sample-app",
+    "apps/dashboard",
+    "apps/sample-shop",
+    "apps/sample-electron"
   ],
   "scripts": {
     "lint": "eslint . --max-warnings=0",

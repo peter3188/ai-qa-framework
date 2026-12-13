@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "AQF Sample Cart",
+    "slug": "aqf-sample-cart",
+    "version": "0.1.0",
+    "platforms": ["android", "ios"],
+    "android": { "package": "dev.aqf.sample.rn" },
+    "ios": { "bundleIdentifier": "dev.aqf.sample.rn" }
+  }
+}

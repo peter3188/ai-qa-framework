@@ -24,7 +24,7 @@
 | 11 | Android | 샘플 앱, `android` CI 잡, `qa run --platform`, Gradle 모듈 단위 선택, wrapper, nightly | 완료 (11b PR 검토 중) |
 | 12 | iOS | SwiftPM·SwiftUI 샘플, `ios` 잡, SwiftPM 타깃 그래프 | 진행 (PR 검토 중) |
 | 13 | Unity | Unity 6 샘플, GameCI | **보류** (Unity 계정 없음, 2026-12-14) |
-| 14 | Electron · React Native | 두 샘플 | 14a Electron 진행 · 14b React Native 예정 |
+| 14 | Electron · React Native | 두 샘플 | 14a Electron · 14b React Native(단위·mutation) 진행 · 14c RN E2E 예정 |
 
 ### 트랙 B — Autonomous Black-box QA (설계: `docs/blackbox-qa.md`)
 
@@ -223,6 +223,8 @@ DoD: Unity PR에서 Gate·추적성이 동작하고, REQ-001이 웹·Android·iO
 - 변경 영향 분석: RN 플랫폼 확장자, Babel 별칭, Expo Router 라우트
 
 진행 (14a, 2026-12-14): `apps/sample-electron`(Electron 45). npm workspace라 별도 프로젝트 선언·CI 잡 없이 기존 unit·e2e·mutation 잡과 변경 영향 분석이 그대로 적용된다. 규칙(`src/quantity.ts`)은 Vitest·Stryker, 창 UI는 Playwright `_electron`(Linux CI는 `xvfb-run`, `--no-sandbox`). 커버리지는 규칙 파일만 측정(UI는 E2E, 모바일 샘플과 같은 원칙).
+
+진행 (14b, 2026-12-14): `apps/sample-react-native`(Expo SDK 58). 자체 lockfile을 가진 **선언 프로젝트**(`qa.config projects`, platform `react-native`)로 두어 React Native 의존성이 다른 잡의 `npm ci`에 들어가지 않게 했다(루트 workspaces를 `apps/*`에서 명시 목록으로 변경). 규칙은 Vitest(JUnit·lcov)·Stryker(선언 프로젝트용 `stryker` mutation 형식 추가), CI는 `react-native` 잡(영향받을 때만). Jest + `jest-junit` 대신 Vitest를 쓴 이유: `jest-junit`의 마지막 릴리스가 6개월 규칙을 넘고, 규칙 파일은 순수 TS라 Vitest로 충분하다. 화면은 14c(Maestro, Android 에뮬레이터)에서 검증한다.
 
 DoD: 두 샘플이 REQ-001을 구현하고, 추적성 매트릭스에 웹·Android·iOS·Electron·React Native가 모두 표시됨(Unity는 Phase 13 보류로 제외).
 
