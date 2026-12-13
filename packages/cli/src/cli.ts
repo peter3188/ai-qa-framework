@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import { dashboardCollect, dashboardPublish } from './commands/dashboard.ts'
 import { flaky } from './commands/flaky.ts'
 import { gate } from './commands/gate.ts'
+import { risk } from './commands/risk.ts'
 import { impact, impactVerify } from './commands/impact.ts'
 import { incidentLint, incidentNew, incidentTest } from './commands/incident.ts'
 import { testgen } from './commands/testgen.ts'
@@ -24,6 +25,7 @@ Usage:
           [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
           [--baseline <qa-data index.json>]
+  qa risk --base <sha> --head <sha> [--title <pr title>] [--labels a,b] [--out reports/risk]
   qa flaky --vitest <report.json>... --playwright <report.json>... [--out reports/flaky]
           [--summary <file>] [--run-url <url>] [--fail-on-flaky]
   qa testgen --req <REQ-001> [--model <name>] [--base-url <url>] [--provider ollama|openai-compatible]
@@ -44,6 +46,7 @@ Commands:
   impact verify  Compare a full test run with the selection (misses must stay at 0)
   run            Run tests from an impact report. shadow = everything, enforce = selection only
   gate           Evaluate the Quality Gate (docs/qa-strategy.md §5.1); exit 1 when it fails
+  risk           Pull request risk for auto-merge: low (merge after CI) or high (a person decides)
   flaky          Compare repeated runs (nightly) and list flaky tests; quarantine via qa.config
   testgen        Generate tests for a requirement with a local model (design → code → verify)
   incident new   Draft incidents/INC-YYYY-NNN.md from a GitHub issue (gh issue view --json)
@@ -82,6 +85,8 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       gate: { type: 'string' },
       baseline: { type: 'string' },
       'fail-on-flaky': { type: 'boolean', default: false },
+      title: { type: 'string' },
+      labels: { type: 'string' },
       snapshot: { type: 'string' },
       data: { type: 'string' },
       keep: { type: 'string', default: '200' },
@@ -260,6 +265,26 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     return incident
       ? incidentTest({ ...common, id: values.id ?? '' })
       : testgen({ ...common, requirement: values.req ?? '' })
+  }
+
+  if (command === 'risk') {
+    if (!argv.includes('--base')) return usage('risk needs --base <sha> (and --head <sha>)')
+    return risk({
+      cwd,
+      base: values.base,
+      head: values.head,
+      out: values.out ?? 'reports/risk',
+      ...(values.title !== undefined ? { title: values.title } : {}),
+      ...(values.labels
+        ? {
+            labels: values.labels
+              .split(',')
+              .map((l) => l.trim())
+              .filter(Boolean),
+          }
+        : {}),
+      ...summary,
+    })
   }
 
   if (command === 'flaky') {

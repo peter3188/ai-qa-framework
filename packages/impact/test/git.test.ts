@@ -84,6 +84,11 @@ describe('createGitClient (real git)', () => {
     expect(diff).toContain('+export const edit = 2')
     expect(diff).not.toContain('keep = 2')
 
+    const client = createGitClient(root)
+    expect(await client.fileAt?.('main~1', 'gone.ts')).toBe('export const gone = 1\n')
+    expect(await client.fileAt?.('HEAD', 'src/new file.ts')).toBe('export {}\n')
+    expect(await client.fileAt?.('HEAD', 'gone.ts')).toBeUndefined()
+
     expect(changed.sort((a, b) => a.path.localeCompare(b.path))).toEqual([
       { path: 'edit.ts', status: 'modified' },
       { path: 'gone.ts', status: 'deleted' },

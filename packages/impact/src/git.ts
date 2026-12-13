@@ -50,5 +50,16 @@ export function createGitClient(cwd: string): GitClient {
       )
       return stdout
     },
+    async fileAt(ref, path) {
+      try {
+        const { stdout } = await run('git', ['show', `${ref}:${path}`], {
+          cwd,
+          maxBuffer: 16 * 1024 * 1024,
+        })
+        return stdout
+      } catch {
+        return undefined
+      }
+    },
   }
 }
