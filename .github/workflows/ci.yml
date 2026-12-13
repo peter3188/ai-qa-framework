@@ -13,7 +13,8 @@ permissions:
   contents: read
 
 env:
-  NODE_VERSION: 22
+  # Baseline Node 24 LTS (ADR-020); the unit matrix still checks 22 until its EOL (2027-04-30).
+  NODE_VERSION: 24
   # shadow: run every test and only measure the impact selection (default).
   # enforce: run only the selection. Set the repository variable IMPACT_MODE=enforce to switch.
   # Pushes to main always run everything.
@@ -102,7 +103,7 @@ jobs:
           name: impact
           path: reports/impact
       - run: npm run qa -- run unit --mode "$IMPACT_MODE"
-      - if: always() && matrix.node == 22
+      - if: always() && matrix.node == 24
         uses: actions/upload-artifact@v4
         with:
           name: unit-reports

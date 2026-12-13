@@ -23,7 +23,7 @@ on:
         default: '@peter3188'
       node-version:
         type: string
-        default: '22'
+        default: '24'
       static-command:
         description: Your lint / typecheck command (G1). Requirements and incidents are linted when their folders exist
         type: string
