@@ -271,6 +271,9 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: adb install -r apps/sample-android/app/build/outputs/apk/debug/app-debug.apk && npm run qa -- run e2e --platform android --mode enforce
+      - name: DEBUG Maestro report
+        if: always() && steps.plan.outputs.e2e == 'true'
+        run: cat apps/sample-android/build/maestro/report.xml || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:
