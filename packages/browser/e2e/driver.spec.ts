@@ -85,7 +85,8 @@ test('observes elements, blocks writes in a read-only environment and stops at f
       expect.objectContaining({ kind: 'blocked', method: 'POST' }),
     )
     expect(afterSave.events).toContainEqual({ kind: 'console', level: 'error', text: 'saving' })
-    expect(afterSave.snapshot).toContain('blocked')
+    // The page reacts to the aborted request asynchronously.
+    await expect.poll(async () => (await driver.observe()).snapshot).toContain('blocked')
     expect(JSON.stringify(afterSave)).not.toContain('pw-value-123')
     expect(driver.locatorOf(ref('button', 'Save'))).toEqual({
       role: 'button',
