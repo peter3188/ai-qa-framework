@@ -221,14 +221,14 @@ export function expandChecks(
   htmlConstraints: ReadonlyMap<number, FieldConstraints | undefined> = new Map(),
 ): DesignRow[] {
   return spec.checks.flatMap((check: SpecCheck, index): DesignRow[] => {
-    if (check.technique === 'boundary-value') {
+    if ('domain' in check) {
       const domain =
         check.domain.kind === 'html'
           ? domainOfConstraints(htmlConstraints.get(index))
           : check.domain
       return domain ? domainRows(requirement, check, domain) : []
     }
-    if (check.technique === 'decision-table') return tableRows(requirement, check)
+    if ('factors' in check) return tableRows(requirement, check)
     return [
       {
         id: `${requirement}:${check.ac}#s${index + 1}`,

@@ -161,7 +161,7 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
   for (const spec of options.specs) {
     const html = new Map<number, FieldConstraints | undefined>()
     for (const [index, check] of spec.checks.checks.entries()) {
-      if (check.technique !== 'boundary-value' || check.domain.kind !== 'html') continue
+      if (!('domain' in check) || check.domain.kind !== 'html') continue
       html.set(index, await probe(check.setup, check.field))
     }
     rows.push(...expandChecks(spec.requirement, spec.checks, html))
