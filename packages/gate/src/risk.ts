@@ -29,7 +29,10 @@ const BREAKING = /^[a-z]+(\([^)]*\))?!:/
 export function classifyRisk(input: RiskInput, policy: AutoMergeConfig): RiskResult {
   const reasons: string[] = []
   const sensitive = input.files.filter((f) =>
-    policy.highRiskPaths.some((glob) => matchesGlob(f.path, glob) || (f.oldPath !== undefined && matchesGlob(f.oldPath, glob))),
+    policy.highRiskPaths.some(
+      (glob) =>
+        matchesGlob(f.path, glob) || (f.oldPath !== undefined && matchesGlob(f.oldPath, glob)),
+    ),
   )
   if (sensitive.length > 0) {
     reasons.push(`판정·보안·배포 관련 파일 변경: ${sensitive.map((f) => f.path).join(', ')}`)
@@ -78,7 +81,13 @@ export function dependencyDiff(before: string | undefined, after: string | undef
       const from = a[section]?.[name]
       const to = b[section]?.[name]
       if (from === to) continue
-      changes.push(from === undefined ? `+${name}@${to}` : to === undefined ? `-${name}` : `${name} ${from} → ${to}`)
+      changes.push(
+        from === undefined
+          ? `+${name}@${to}`
+          : to === undefined
+            ? `-${name}`
+            : `${name} ${from} → ${to}`,
+      )
     }
   }
   return changes

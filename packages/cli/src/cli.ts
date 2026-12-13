@@ -275,7 +275,14 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       head: values.head,
       out: values.out ?? 'reports/risk',
       ...(values.title !== undefined ? { title: values.title } : {}),
-      ...(values.labels ? { labels: values.labels.split(',').map((l) => l.trim()).filter(Boolean) } : {}),
+      ...(values.labels
+        ? {
+            labels: values.labels
+              .split(',')
+              .map((l) => l.trim())
+              .filter(Boolean),
+          }
+        : {}),
       ...summary,
     })
   }

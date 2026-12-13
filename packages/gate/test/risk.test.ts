@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { classifyRisk, countChangedLines, dependencyDiff, type RiskInput } from '../src/index.ts'
 
 const policy = defineQaConfig().autoMerge
-const modified = (...paths: string[]): ChangedFile[] => paths.map((path) => ({ path, status: 'modified' }))
+const modified = (...paths: string[]): ChangedFile[] =>
+  paths.map((path) => ({ path, status: 'modified' }))
 const input = (over: Partial<RiskInput> = {}): RiskInput => ({
   files: modified('packages/impact/src/graph.ts', 'packages/impact/test/graph.test.ts'),
   changedLines: 40,
@@ -16,7 +17,12 @@ const input = (over: Partial<RiskInput> = {}): RiskInput => ({
 describe('classifyRisk', () => {
   it('lets ordinary fixes, features, docs and samples merge after CI', () => {
     expect(classifyRisk(input(), policy)).toEqual({ level: 'low', reasons: [] })
-    expect(classifyRisk(input({ files: modified('docs/roadmap.md', 'apps/sample-app/app/utils/cart.ts') }), policy).level).toBe('low')
+    expect(
+      classifyRisk(
+        input({ files: modified('docs/roadmap.md', 'apps/sample-app/app/utils/cart.ts') }),
+        policy,
+      ).level,
+    ).toBe('low')
   })
 
   it.each([
@@ -34,7 +40,9 @@ describe('classifyRisk', () => {
   })
 
   it('also checks the old path of a rename', () => {
-    const files: ChangedFile[] = [{ path: 'packages/gate/old.ts', status: 'renamed', oldPath: 'packages/gate/src/rules.ts' }]
+    const files: ChangedFile[] = [
+      { path: 'packages/gate/old.ts', status: 'renamed', oldPath: 'packages/gate/src/rules.ts' },
+    ]
     expect(classifyRisk(input({ files }), policy).level).toBe('high')
   })
 
@@ -72,7 +80,8 @@ describe('classifyRisk', () => {
   })
 
   it('recognises test files by folder or name', () => {
-    const deleted = (path: string) => classifyRisk(input({ files: [{ path, status: 'deleted' }] }), policy).level
+    const deleted = (path: string) =>
+      classifyRisk(input({ files: [{ path, status: 'deleted' }] }), policy).level
     expect(deleted('apps/android/src/test/kotlin/CartTest.kt')).toBe('high')
     expect(deleted('apps/rn/__tests__/cart.tsx')).toBe('high')
     expect(deleted('apps/web/utils/cart.spec.js')).toBe('high')
@@ -82,7 +91,16 @@ describe('classifyRisk', () => {
 
 describe('countChangedLines', () => {
   it('counts added and deleted lines but not file headers', () => {
-    const diff = ['diff --git a/x b/x', '--- a/x', '+++ b/x', '@@ -1,2 +1,2 @@', '-old', '+new', '+more', ' context'].join('\n')
+    const diff = [
+      'diff --git a/x b/x',
+      '--- a/x',
+      '+++ b/x',
+      '@@ -1,2 +1,2 @@',
+      '-old',
+      '+new',
+      '+more',
+      ' context',
+    ].join('\n')
     expect(countChangedLines(diff)).toBe(3)
     expect(countChangedLines('')).toBe(0)
   })
@@ -90,14 +108,30 @@ describe('countChangedLines', () => {
 
 describe('dependencyDiff', () => {
   it('lists added, removed and re-ranged dependencies in every section', () => {
-    const before = JSON.stringify({ dependencies: { zod: '^4.1.0', yaml: '^2.8.0' }, devDependencies: { vite: '~8.4.2' }, scripts: { a: '1' } })
-    const after = JSON.stringify({ dependencies: { zod: '^4.2.0', 'fast-xml-parser': '~5.12.1' }, devDependencies: { vite: '~8.4.2' }, scripts: { a: '2' } })
-    expect(dependencyDiff(before, after)).toEqual(['+fast-xml-parser@~5.12.1', '-yaml', 'zod ^4.1.0 → ^4.2.0'])
+    const before = JSON.stringify({
+      dependencies: { zod: '^4.1.0', yaml: '^2.8.0' },
+      devDependencies: { vite: '~8.4.2' },
+      scripts: { a: '1' },
+    })
+    const after = JSON.stringify({
+      dependencies: { zod: '^4.2.0', 'fast-xml-parser': '~5.12.1' },
+      devDependencies: { vite: '~8.4.2' },
+      scripts: { a: '2' },
+    })
+    expect(dependencyDiff(before, after)).toEqual([
+      '+fast-xml-parser@~5.12.1',
+      '-yaml',
+      'zod ^4.1.0 → ^4.2.0',
+    ])
   })
 
   it('treats a new or unreadable package.json as empty', () => {
-    expect(dependencyDiff(undefined, JSON.stringify({ peerDependencies: { vue: '^3.5.0' } }))).toEqual(['+vue@^3.5.0'])
+    expect(
+      dependencyDiff(undefined, JSON.stringify({ peerDependencies: { vue: '^3.5.0' } })),
+    ).toEqual(['+vue@^3.5.0'])
     expect(dependencyDiff('{broken', '{}')).toEqual([])
-    expect(dependencyDiff(JSON.stringify({ optionalDependencies: { x: '1' } }), undefined)).toEqual(['-x'])
+    expect(dependencyDiff(JSON.stringify({ optionalDependencies: { x: '1' } }), undefined)).toEqual(
+      ['-x'],
+    )
   })
 })

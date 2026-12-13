@@ -108,7 +108,13 @@ describe('flaky.quarantine', () => {
 describe('autoMerge', () => {
   it('treats gate, workflows, agent rules and release scripts as high risk by default', () => {
     expect(defineQaConfig().autoMerge.highRiskPaths).toEqual(
-      expect.arrayContaining(['.github/**', 'qa.config.*', 'CLAUDE.md', 'packages/gate/src/**', 'packages/core/src/config.ts']),
+      expect.arrayContaining([
+        '.github/**',
+        'qa.config.*',
+        'CLAUDE.md',
+        'packages/gate/src/**',
+        'packages/core/src/config.ts',
+      ]),
     )
   })
 

@@ -25,7 +25,9 @@ export async function risk(options: RiskOptions): Promise<CommandResult> {
   const changedLines = countChangedLines(await git.unifiedDiff(options.base, options.head))
 
   const dependencyChanges: string[] = []
-  for (const file of files.filter((f) => f.path === 'package.json' || f.path.endsWith('/package.json'))) {
+  for (const file of files.filter(
+    (f) => f.path === 'package.json' || f.path.endsWith('/package.json'),
+  )) {
     if (!git.fileAt) {
       // Cannot compare: assume the worst.
       dependencyChanges.push(`${file.path}: (비교 불가)`)
@@ -33,11 +35,18 @@ export async function risk(options: RiskOptions): Promise<CommandResult> {
     }
     const before = await git.fileAt(options.base, file.oldPath ?? file.path)
     const after = await git.fileAt(options.head, file.path)
-    for (const change of dependencyDiff(before, after)) dependencyChanges.push(`${file.path}: ${change}`)
+    for (const change of dependencyDiff(before, after))
+      dependencyChanges.push(`${file.path}: ${change}`)
   }
 
   const result: RiskResult = classifyRisk(
-    { files, changedLines, dependencyChanges, title: options.title ?? '', labels: options.labels ?? [] },
+    {
+      files,
+      changedLines,
+      dependencyChanges,
+      title: options.title ?? '',
+      labels: options.labels ?? [],
+    },
     config.autoMerge,
   )
   const markdown = [
