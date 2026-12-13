@@ -13,7 +13,8 @@ permissions:
   contents: read
 
 env:
-  NODE_VERSION: 22
+  # Baseline Node 24 LTS (ADR-020); the unit matrix still checks 22 until its EOL (2027-04-30).
+  NODE_VERSION: 24
   # shadow: run every test and only measure the impact selection (default).
   # enforce: run only the selection. Set the repository variable IMPACT_MODE=enforce to switch.
   # Pushes to main always run everything.
@@ -102,7 +103,7 @@ jobs:
           name: impact
           path: reports/impact
       - run: npm run qa -- run unit --mode "$IMPACT_MODE"
-      - if: always() && matrix.node == 22
+      - if: always() && matrix.node == 24
         uses: actions/upload-artifact@v4
         with:
           name: unit-reports
@@ -282,6 +283,11 @@ jobs:
         with:
           name: impact
           path: reports/impact
+      - name: G6 baseline (QA dashboard history in the qa-data branch)
+        run: |
+          if git fetch -q --depth 1 origin qa-data 2> /dev/null; then
+            git show FETCH_HEAD:index.json > "$RUNNER_TEMP/baseline.json" || rm -f "$RUNNER_TEMP/baseline.json"
+          fi
       - name: qa gate
         id: gate
         env:
@@ -296,6 +302,7 @@ jobs:
           for f in apps/*/reports/e2e.json; do [ -f "$f" ] && args+=(--playwright "$f"); done
           [ -f reports/trace/trace.json ] && args+=(--trace reports/trace/trace.json)
           [ -f reports/impact/impact.json ] && args+=(--impact reports/impact/impact.json)
+          [ -s "$RUNNER_TEMP/baseline.json" ] && args+=(--baseline "$RUNNER_TEMP/baseline.json")
           set +e
           npm run qa -- gate "${args[@]}" --jobs "$NEEDS" --base "$BASE" --head HEAD \
             --run-url "$RUN_URL" --summary "$GITHUB_STEP_SUMMARY"

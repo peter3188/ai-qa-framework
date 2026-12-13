@@ -23,6 +23,7 @@ Usage:
   qa gate --vitest <report.json>... --playwright <report.json>... --lcov <lcov.info>...
           [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
+          [--baseline <qa-data index.json>]
   qa flaky --vitest <report.json>... --playwright <report.json>... [--out reports/flaky]
           [--summary <file>] [--run-url <url>] [--fail-on-flaky]
   qa testgen --req <REQ-001> [--model <name>] [--base-url <url>] [--provider ollama|openai-compatible]
@@ -79,6 +80,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       issue: { type: 'string' },
       'id-file': { type: 'string' },
       gate: { type: 'string' },
+      baseline: { type: 'string' },
       'fail-on-flaky': { type: 'boolean', default: false },
       snapshot: { type: 'string' },
       data: { type: 'string' },
@@ -283,6 +285,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       out: values.out ?? 'reports/gate',
       ...(values.trace ? { trace: values.trace } : {}),
       ...(values.impact ? { impact: values.impact } : {}),
+      ...(values.baseline ? { baseline: values.baseline } : {}),
       ...(values.jobs ? { jobs: values.jobs } : {}),
       // Only diff when a base was given explicitly (the default is for `qa impact`).
       ...(argv.includes('--base') ? { base: values.base } : {}),

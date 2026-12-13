@@ -130,6 +130,52 @@ DoD: 모바일 화면에서 핵심 지표 확인 가능, Lighthouse 접근성 �
 결과 9a(2026-12-13, 배포·재사용): 사용자 결정으로 GitHub Packages, Unity 어댑터 제외. CLI 번들(`@peter3188/aqf`, 의존성 0, ADR-019), `release.yml`, 재사용 워크플로 `qa.yml` + 자체 테스트 `qa-selftest.yml`, `docs/adoption.md`.
 남은 9b(안정화): nightly flaky 감지·격리 목록, Node 24 기준선 승격, Vitest 5·Nuxt 5 재검토, G6 기준선(qa-data), workspaces 없는 단일 패키지 지원.
 
+## Phase 10 — 멀티 플랫폼 공통 기반
+
+설계: `docs/multiplatform.md` (Android·iOS·Unity, 2026-12-13 결정)
+
+- 결과 어댑터: JUnit XML, NUnit 3 XML → `TestRunResult`
+- 커버리지 어댑터: JaCoCo XML, Cobertura XML → 라인 커버리지 맵
+- mutation 어댑터: PIT XML → `MutationRun`
+- `qa.config` `projects`: 플랫폼, 실행 명령(`{tests}` 자리표시자), 리포트 위치·형식, `sourceRoots`. 실행기가 고정 명령 대신 이 설정을 사용
+- 추적성 대체 표기 `REQ_001_AC1`·`INC_2026_001`, NUnit Category·Maestro tags → 태그, 추적성 리포트에 플랫폼 열 추가
+- 변경 영향 분석에 모듈 그래프 인터페이스 추가 (구현은 플랫폼별 Phase에서)
+
+DoD: 각 형식의 실제 도구 출력 샘플(픽스처)로 어댑터를 검증하고, 수동 선언한 가짜 프로젝트로 Gate·추적성·대시보드가 동작함.
+
+## Phase 11 — Android
+
+- `apps/sample-android`: Kotlin, 화면 1개, REQ-001 수량 규칙
+- 테스트 구성: JUnit(JVM) + JaCoCo, Maestro E2E(에뮬레이터), PIT mutation
+- 모듈 그래프: Gradle `settings.gradle(.kts)` / `project(":x")`
+- CI: `android.yml` (ubuntu + android-emulator-runner, 영향받을 때만)
+
+DoD: Android PR에서 G2·G3·G5·G7·추적성(플랫폼 열 Android)이 동작하고, 대시보드에 Android 결과가 표시됨.
+
+## Phase 12 — iOS
+
+- `apps/sample-ios`: SwiftPM 로직 + SwiftUI 화면 1개, REQ-001
+- 테스트 구성: Swift Testing·XCTest, XCUITest 또는 Maestro
+- 결과 변환: `xcresultparser`로 JUnit·Cobertura 생성
+- mutation: Muter는 선택 기능(기본 꺼짐), G7 "해당 없음"
+- 모듈 그래프: SwiftPM 타깃
+- CI: `ios.yml` (macos-latest, 영향받을 때만)
+
+DoD: Android와 같음 (mutation 제외).
+
+## Phase 13 — Unity
+
+- `apps/sample-unity`: Unity 6 LTS 최소 프로젝트, 인벤토리 수량(REQ-001)
+- 테스트 구성: EditMode·PlayMode(NUnit 3), Code Coverage 패키지의 LCOV
+- mutation: 실용 도구 없음 → G7 "해당 없음"
+- 모듈 그래프: asmdef
+- CI: `unity.yml` (GameCI `unity-test-runner@v4`)
+- **사용자 작업**: Unity Personal Secrets 3개 등록 (`UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`)
+
+DoD: Unity PR에서 Gate·추적성이 동작하고, REQ-001이 웹·Android·iOS·Unity 4개 플랫폼에서 추적됨.
+
+후속(Phase 14 후보): 언어별 AI 테스트 생성 프로필(Kotlin·Swift·C#), Apartment_survival 저장소에 재사용 워크플로 도입.
+
 ## 리스크와 대응
 
 | 리스크 | 영향 | 대응 |

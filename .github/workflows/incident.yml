@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
         run: npm install -g npm@11

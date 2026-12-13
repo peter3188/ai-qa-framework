@@ -106,6 +106,82 @@ describe('qa gate', () => {
     )
   })
 
+  describe('G6 baseline from the QA dashboard history (--baseline)', () => {
+    const run = (id: string, ref: string, lineCoverage: number | null, pr?: number) => ({
+      id,
+      sha: 'abcdef1',
+      ref,
+      event: pr ? 'pull_request' : 'push',
+      createdAt: `2026-12-1${id}T00:00:00.000Z`,
+      ...(pr ? { pr } : {}),
+      passed: true,
+      metrics: {
+        tests: 1,
+        failedTests: 0,
+        skippedTests: 0,
+        flakyTests: 0,
+        diffCoverage: null,
+        lineCoverage,
+        mutationScore: null,
+        criteriaCoverage: null,
+        selectedUnitTests: null,
+        totalUnitTests: null,
+      },
+    })
+    const history = async (...runs: ReturnType<typeof run>[]) => {
+      await write(
+        'qa-data/index.json',
+        JSON.stringify({ schemaVersion: 1, updatedAt: '2026-12-13T00:00:00.000Z', runs }),
+      )
+      return 'qa-data/index.json'
+    }
+
+    it('warns when coverage dropped more than allowed against the newest main run', async () => {
+      const baseline = await history(run('3', 'main', 85), run('2', 'main', 70))
+      const result = await gate({ cwd, ...base, baseline })
+      expect(result.stdout).toContain('80% (기준선 85%, 변화 -5%p)')
+      expect(result.stdout).toMatch(/\| ⚠️ \| G6/)
+      // G6 is a warning: the gate still passes.
+      expect(result.exitCode).toBe(0)
+    })
+
+    it('passes within the allowed drop and ignores PR runs and runs without coverage', async () => {
+      const baseline = await history(
+        run('5', 'main', 99, 7),
+        run('4', 'main', null),
+        run('3', 'main', 80.5),
+      )
+      const result = await gate({ cwd, ...base, baseline })
+      expect(result.stdout).toContain(
+        '| ✅ | G6 전체 라인 커버리지 | warn | 80% (기준선 80.5%, 변화 -0.5%p) |',
+      )
+    })
+
+    it('notes when the history has no base branch run', async () => {
+      const baseline = await history(run('3', 'feature/x', 90))
+      const result = await gate({ cwd, ...base, baseline })
+      expect(result.stdout).toContain(
+        '> 기준선에 main 브랜치의 커버리지 기록이 없어 G6 비교를 건너뜀',
+      )
+      expect(result.stdout).toContain('| ⏭️ | G6')
+    })
+
+    it('uses qa.config baseBranch', async () => {
+      await write('qa.config.mjs', "export default { baseBranch: 'develop' }\n")
+      const baseline = await history(run('3', 'main', 95), run('2', 'develop', 81))
+      const result = await gate({ cwd, ...base, baseline })
+      expect(result.stdout).toContain('(기준선 81%, 변화 -1%p)')
+    })
+
+    it('notes an unreadable history', async () => {
+      await write('bad.json', '{"runs": 1}')
+      const result = await gate({ cwd, ...base, baseline: 'bad.json' })
+      expect(result.stdout).toContain(
+        '> 기준선(qa-data index.json)(bad.json)를 읽지 못해 관련 규칙 건너뜀',
+      )
+    })
+  })
+
   it('adds the run link', async () => {
     const result = await gate({ cwd, ...base, runUrl: 'https://ci/run/9' })
     expect(result.stdout).toContain('[CI 실행 보기](https://ci/run/9)')

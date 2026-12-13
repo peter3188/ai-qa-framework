@@ -1,6 +1,8 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
+  baselineLineCoverage,
+  dashboardIndexSchema,
   impactReportSchema,
   traceReportSchema,
   type GitClient,
@@ -35,6 +37,8 @@ export interface GateOptions {
   mutation?: string[]
   trace?: string
   impact?: string
+  /** QA dashboard `index.json` (qa-data branch): G6 compares with the newest base-branch run. */
+  baseline?: string
   /** `toJSON(needs)` from GitHub Actions, or a plain `{ job: result }` object. */
   jobs?: string
   base?: string
@@ -114,6 +118,16 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
     '영향 분석 리포트',
   )
 
+  const history = await optional(
+    options.baseline,
+    (v) => dashboardIndexSchema.parse(v),
+    '기준선(qa-data index.json)',
+  )
+  const baseline = history ? baselineLineCoverage(history, config.baseBranch) : undefined
+  if (history && baseline === undefined) {
+    notes.push(`기준선에 ${config.baseBranch} 브랜치의 커버리지 기록이 없어 G6 비교를 건너뜀`)
+  }
+
   const report = evaluateGate(
     {
       thresholds: config.gate,
@@ -127,6 +141,7 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
       ...(mutation.length > 0 ? { mutation } : {}),
       ...(trace ? { trace } : {}),
       ...(impact ? { impact } : {}),
+      ...(baseline !== undefined ? { baselineLineCoverage: baseline } : {}),
     },
     options.now,
   )

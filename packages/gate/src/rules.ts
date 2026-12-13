@@ -333,7 +333,7 @@ export const overallCoverage: Rule = ({ coverage, baselineLineCoverage, threshol
       title,
       'warn',
       'skipped',
-      `${value} (기준선 없음: Phase 8에서 main 기록과 비교)`,
+      `${value} (기준선 없음: --baseline으로 qa-data index.json 전달)`,
     )
   }
   const drop = Math.round((baselineLineCoverage - current.percent) * 10) / 10
