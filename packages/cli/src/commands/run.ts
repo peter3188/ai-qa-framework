@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import { join, matchesGlob, resolve } from 'node:path'
-import type { ImpactReport, ProcessRunner, ProjectConfig } from '@aqf/core'
+import type {
+  ImpactReport,
+  ModuleGraph,
+  ModuleGraphReader,
+  ModuleSelection,
+  ProcessRunner,
+  ProjectConfig,
+} from '@aqf/core'
+import { createGradleModuleGraphReader, selectModules } from '@aqf/impact'
 import { createProcessRunner, planMutation, planRun, type RunMode, type Step } from '@aqf/runner'
 import { loadQaConfig } from '../config.ts'
 import { readImpactReport } from './impact.ts'
@@ -39,30 +47,97 @@ export async function strykerTargets(cwd: string, dirs: readonly string[]) {
   return targets
 }
 
+export interface DeclaredContext {
+  /** Module graph per project dir (projects with `modules`); an Error means it could not be read. */
+  graphs?: ReadonlyMap<string, ModuleGraph | Error>
+  /** `impact.ignore` globs (repository-relative): such changes select nothing (docs, …). */
+  ignore?: readonly string[]
+}
+
 /**
- * Commands of the projects declared in qa.config. Until module-level impact analysis exists
- * (Phase 11+), a project runs whole: always in shadow mode or for a full run, otherwise only
- * when a changed file is inside it. `{tests}` is removed (= run everything).
+ * Commands of the projects declared in qa.config. A project runs always in shadow mode (or with
+ * mutation scope `all`) and for a fail-safe full run, otherwise only when a non-ignored changed
+ * file is inside it. With `modules`, `{modules}` expands to the tasks of the affected modules and
+ * `modules.triggers` limit the other commands (docs/multiplatform.md §4.3). `{tests}` is removed.
  */
 export function declaredSteps(
   projects: readonly ProjectConfig[],
   report: ImpactReport,
   options: Pick<RunOptions, 'kind' | 'mode' | 'scope'>,
+  context: DeclaredContext = {},
 ): Step[] {
-  const changedIn = (dir: string) =>
-    report.fullRunReasons.length > 0 ||
-    report.changedFiles.some(
-      (f) => f.path.startsWith(`${dir}/`) || f.oldPath?.startsWith(`${dir}/`),
-    )
-  const runAll = options.kind === 'mutation' ? options.scope === 'all' : options.mode === 'shadow'
-  return projects
-    .filter((p) => p.commands[options.kind] !== undefined && (runAll || changedIn(p.dir)))
-    .map((p) => ({
+  const { kind } = options
+  const ignored = (path: string) => (context.ignore ?? []).some((g) => matchesGlob(path, g))
+  const runAll = kind === 'mutation' ? options.scope === 'all' : options.mode === 'shadow'
+  const fullRun = report.fullRunReasons.length > 0
+  const steps: Step[] = []
+
+  for (const project of projects) {
+    const command = project.commands[kind]
+    if (command === undefined) continue
+    const inside = (path?: string) =>
+      path !== undefined && path.startsWith(`${project.dir}/`) && !ignored(path)
+    const changes = report.changedFiles
+      .filter((f) => inside(f.path) || inside(f.oldPath))
+      .map((f) => {
+        const local = (path: string) => path.slice(project.dir.length + 1)
+        return {
+          path: local(inside(f.path) ? f.path : (f.oldPath as string)),
+          ...(inside(f.path) && inside(f.oldPath) ? { oldPath: local(f.oldPath as string) } : {}),
+        }
+      })
+    if (!runAll && !fullRun && changes.length === 0) continue
+
+    let text = command.replaceAll('{tests}', '')
+    let scope = ''
+    if (project.modules) {
+      const graph = context.graphs?.get(project.dir)
+      const selection: ModuleSelection =
+        runAll || fullRun
+          ? { all: true, reason: 'full run' }
+          : graph === undefined || graph instanceof Error
+            ? { all: true, reason: `module graph unavailable (${graph?.message ?? 'not read'})` }
+            : selectModules(graph, changes, project.tests, matchesGlob)
+      const tasks = project.modules.tasks
+      if (text.includes('{modules}')) {
+        const names = selection.all ? Object.keys(tasks) : selection.modules
+        const fragments = [...names].sort().flatMap((name) => tasks[name]?.[kind] ?? [])
+        if (fragments.length === 0) continue
+        text = text.replaceAll('{modules}', fragments.join(' '))
+      } else {
+        const triggers = project.modules.triggers[kind]
+        if (triggers && !selection.all && !selection.modules.some((m) => triggers.includes(m))) {
+          continue
+        }
+      }
+      scope = selection.all ? ' [all modules]' : ` [${selection.modules.join(' ')}]`
+    }
+    steps.push({
       command: 'sh',
-      args: ['-c', (p.commands[options.kind] as string).replaceAll('{tests}', '').trim()],
-      cwd: p.dir,
-      label: `${options.kind}: ${p.dir} (${p.platform})`,
-    }))
+      args: ['-c', text.replace(/\s+/g, ' ').trim()],
+      cwd: project.dir,
+      label: `${kind}: ${project.dir} (${project.platform})${scope}`,
+    })
+  }
+  return steps
+}
+
+/** Module graphs of the projects that declare `modules`; read errors become values. */
+export async function readModuleGraphs(
+  cwd: string,
+  projects: readonly ProjectConfig[],
+  reader: ModuleGraphReader = createGradleModuleGraphReader(),
+): Promise<Map<string, ModuleGraph | Error>> {
+  const graphs = new Map<string, ModuleGraph | Error>()
+  for (const project of projects) {
+    if (project.modules?.graph !== reader.kind) continue
+    try {
+      graphs.set(project.dir, await reader.read(join(cwd, project.dir)))
+    } catch (error) {
+      graphs.set(project.dir, error instanceof Error ? error : new Error(String(error)))
+    }
+  }
+  return graphs
 }
 
 /** `qa run unit|e2e` — runs tests according to an impact report. */
@@ -84,8 +159,10 @@ export async function runTests(options: RunOptions): Promise<CommandResult> {
   } else {
     steps.push(...planRun(report, options.kind, options.mode))
   }
-  const projects = (await loadQaConfig(options.cwd)).projects.filter((p) => wants(p.platform))
-  steps.push(...declaredSteps(projects, report, options))
+  const config = await loadQaConfig(options.cwd)
+  const projects = config.projects.filter((p) => wants(p.platform))
+  const graphs = await readModuleGraphs(options.cwd, projects)
+  steps.push(...declaredSteps(projects, report, options, { graphs, ignore: config.impact.ignore }))
   const runner = options.runner ?? createProcessRunner()
   const mode =
     options.kind === 'mutation' ? `${options.scope ?? 'changed'} scope` : `${options.mode} mode`

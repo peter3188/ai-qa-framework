@@ -2,11 +2,11 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promi
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { defineQaConfig, type ImpactReport } from '@aqf/core'
+import { defineQaConfig, type ImpactReport, type ModuleGraph } from '@aqf/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dashboardCollect } from '../src/commands/dashboard.ts'
 import { gate } from '../src/commands/gate.ts'
-import { declaredSteps } from '../src/commands/run.ts'
+import { declaredSteps, readModuleGraphs, type RunOptions } from '../src/commands/run.ts'
 import { trace } from '../src/commands/trace.ts'
 import { globFiles, loadDeclaredReports, repoRelative } from '../src/reports.ts'
 
@@ -347,5 +347,129 @@ describe('declaredSteps (qa run)', () => {
       declaredSteps(projects(), report([]), { kind: 'mutation', mode: 'shadow', scope: 'changed' }),
     ).toEqual([])
     expect(declaredSteps(projects(), report([]), { kind: 'e2e', mode: 'shadow' })).toEqual([])
+  })
+})
+
+describe('declaredSteps with modules (Gradle module graph)', () => {
+  const android = defineQaConfig({
+    projects: [
+      {
+        dir: 'apps/android',
+        platform: 'android',
+        commands: {
+          unit: './gradlew {modules} {tests}',
+          e2e: 'maestro test .maestro/',
+          mutation: './gradlew {modules}',
+        },
+        tests: ['*/src/test/**'],
+        modules: {
+          graph: 'gradle',
+          tasks: {
+            ':core': { unit: ':core:test :core:jacocoTestReport', mutation: ':core:pitest' },
+            ':lib': { unit: ':lib:test' },
+          },
+          triggers: { e2e: [':app'] },
+        },
+      },
+    ],
+  }).projects
+  // :app → :core, :lib stands alone
+  const graph: ModuleGraph = {
+    modules: [
+      { path: ':app', dir: 'app', dependsOn: [':core'] },
+      { path: ':core', dir: 'core', dependsOn: [] },
+      { path: ':lib', dir: 'lib', dependsOn: [] },
+    ],
+    buildFiles: ['**/build.gradle.kts'],
+  }
+  const graphs = new Map<string, ModuleGraph | Error>([['apps/android', graph]])
+  const ignore = defineQaConfig().impact.ignore
+  const report = (changed: string[], fullRun: string[] = []) =>
+    ({
+      changedFiles: changed.map((path) => ({ path, status: 'modified' })),
+      fullRunReasons: fullRun,
+    }) as unknown as ImpactReport
+  const plan = (
+    kind: 'unit' | 'e2e' | 'mutation',
+    changed: string[],
+    extra: Partial<Pick<RunOptions, 'mode'>> = {},
+  ) =>
+    declaredSteps(android, report(changed), { kind, mode: 'enforce', scope: 'changed', ...extra }, {
+      graphs,
+      ignore,
+    }).map((s) => `${s.args[1]} | ${s.label}`)
+
+  it('runs the tasks of the changed module and of modules that depend on it', () => {
+    expect(plan('unit', ['apps/android/core/src/main/kotlin/A.kt'])).toEqual([
+      './gradlew :core:test :core:jacocoTestReport | unit: apps/android (android) [:app :core]',
+    ])
+    expect(plan('mutation', ['apps/android/core/src/main/kotlin/A.kt'])).toEqual([
+      './gradlew :core:pitest | mutation: apps/android (android) [:app :core]',
+    ])
+    // :app has no unit tasks; the E2E trigger fires.
+    expect(plan('e2e', ['apps/android/core/src/main/kotlin/A.kt'])).toEqual([
+      'maestro test .maestro/ | e2e: apps/android (android) [:app :core]',
+    ])
+  })
+
+  it('skips a step when no affected module has a task or trigger for it', () => {
+    expect(plan('unit', ['apps/android/app/src/main/kotlin/Main.kt'])).toEqual([])
+    expect(plan('e2e', ['apps/android/lib/src/main/kotlin/L.kt'])).toEqual([])
+    // A test-only change stays in its module: no E2E for :app.
+    expect(plan('e2e', ['apps/android/core/src/test/kotlin/ATest.kt'])).toEqual([])
+    expect(plan('unit', ['apps/android/core/src/test/kotlin/ATest.kt'])).toEqual([
+      './gradlew :core:test :core:jacocoTestReport | unit: apps/android (android) [:core]',
+    ])
+  })
+
+  it('runs every module for build configuration, a full run, shadow mode or an unreadable graph', () => {
+    const all = './gradlew :core:test :core:jacocoTestReport :lib:test | unit: apps/android (android) [all modules]'
+    expect(plan('unit', ['apps/android/core/build.gradle.kts'])).toEqual([all])
+    expect(plan('unit', ['apps/android/.maestro/flow.yaml'])).toEqual([all])
+    expect(plan('unit', [], { mode: 'shadow' })).toEqual([all])
+    expect(
+      declaredSteps(android, report([], ['package.json']), { kind: 'unit', mode: 'enforce' }, {
+        graphs,
+      }).map((s) => s.args[1]),
+    ).toEqual(['./gradlew :core:test :core:jacocoTestReport :lib:test'])
+    const broken = new Map([['apps/android', new Error('custom projectDir')]])
+    expect(
+      declaredSteps(
+        android,
+        report(['apps/android/lib/src/main/kotlin/L.kt']),
+        { kind: 'e2e', mode: 'enforce' },
+        { graphs: broken },
+      ).map((s) => s.label),
+    ).toEqual(['e2e: apps/android (android) [all modules]'])
+  })
+
+  it('ignores documentation changes (impact.ignore)', () => {
+    expect(plan('unit', ['apps/android/README.md'])).toEqual([])
+    expect(plan('e2e', ['apps/android/README.md', 'apps/android/app/src/main/kotlin/M.kt'])).toEqual([
+      'maestro test .maestro/ | e2e: apps/android (android) [:app]',
+    ])
+  })
+})
+
+describe('readModuleGraphs', () => {
+  it('reads the Gradle graph of projects with modules and keeps read errors as values', async () => {
+    await put('apps/android/settings.gradle.kts', 'include(":core", ":app")\n')
+    await put('apps/android/app/build.gradle.kts', 'dependencies { implementation(project(":core")) }\n')
+    await put('apps/broken/settings.gradle.kts', 'include(*names)\n')
+    const projects = defineQaConfig({
+      projects: [
+        { dir: 'apps/android', platform: 'android', modules: { graph: 'gradle' } },
+        { dir: 'apps/broken', platform: 'android', modules: { graph: 'gradle' } },
+        { dir: 'apps/unity', platform: 'unity' },
+      ],
+    }).projects
+    const graphs = await readModuleGraphs(cwd, projects)
+
+    expect([...graphs.keys()]).toEqual(['apps/android', 'apps/broken'])
+    expect((graphs.get('apps/android') as ModuleGraph).modules).toEqual([
+      { path: ':app', dir: 'app', dependsOn: [':core'] },
+      { path: ':core', dir: 'core', dependsOn: [] },
+    ])
+    expect(graphs.get('apps/broken')).toBeInstanceOf(Error)
   })
 })
