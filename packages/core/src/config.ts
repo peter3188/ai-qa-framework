@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { blackboxConfigSchema } from './blackbox.ts'
 
 /**
  * Quality Gate thresholds. Defaults mirror docs/qa-strategy.md §5.1.
@@ -248,6 +249,8 @@ export const qaConfigSchema = z.object({
   testgen: testgenConfigSchema.default(() => testgenConfigSchema.parse({})),
   flaky: flakyConfigSchema.default(() => flakyConfigSchema.parse({})),
   autoMerge: autoMergeConfigSchema.default(() => autoMergeConfigSchema.parse({})),
+  /** Autonomous Black-box QA (docs/blackbox-qa.md): environments, safety and budgets. */
+  blackbox: blackboxConfigSchema.default(() => blackboxConfigSchema.parse({})),
   projects: z
     .array(projectConfigSchema)
     .default([])
