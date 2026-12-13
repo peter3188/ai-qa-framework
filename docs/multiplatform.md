@@ -1,0 +1,148 @@
+# 멀티 플랫폼 확장 설계 — Android · iOS · Unity
+
+작성 2026-12-13. 결정자: 저장소 소유자. 로드맵은 `docs/roadmap.md` Phase 10–13.
+
+## 1. 결정 사항
+
+| 항목 | 결정 |
+|---|---|
+| 지원 대상 | 웹(기존) + **Android, iOS, Unity** |
+| 검증 앱(SUT) | 이 저장소에 최소 샘플 3개: `apps/sample-android`, `apps/sample-ios`, `apps/sample-unity` |
+| 순서 | 공통 기반 → Android → iOS → Unity |
+| Unity 라이선스 | Personal. GitHub Secrets에 `UNITY_LICENSE`·`UNITY_EMAIL`·`UNITY_PASSWORD` 등록 (Phase 13 시작 전) |
+| 비용 | 공개 저장소라 표준 GitHub 러너(ubuntu·macOS)는 무료. 유료 SaaS 없음 |
+
+## 2. 현재 구조에서 그대로 쓰는 것과 바꿀 것
+
+핵심 원칙: **Quality Gate·추적성·장애 회귀·flaky·대시보드는 이미 도구 중립 형식**(core의 `TestRunResult`, 라인 커버리지 맵, `MutationRun`)만 읽는다.
+그러므로 플랫폼마다 **"결과 → 공통 형식" 어댑터**와 **실행 명령 설정**만 추가하고, 판정 로직은 바꾸지 않는다.
+
+| 구성 요소 | 변경 | 내용 |
+|---|---|---|
+| 요구사항·장애 문서, Gate 규칙, 대시보드, flaky | 없음 | 공통 형식만 사용 |
+| 테스트 결과 | 어댑터 추가 | **JUnit XML**(Gradle, Maestro, xcresult 변환), **NUnit 3 XML**(Unity) |
+| 커버리지 | 어댑터 추가 | **JaCoCo XML**(Android), **Cobertura XML**(iOS, xcresult 변환). Unity는 Code Coverage 패키지가 **LCOV를 직접 생성** → 기존 파서 |
+| Mutation | 어댑터 추가 | **PIT XML**(Android). iOS는 Muter(실험적, 선택). Unity는 실용적인 도구 없음 → G7 "해당 없음" |
+| 실행기 | 설정화 | 지금은 `npx vitest/playwright/stryker` 고정 → `qa.config`의 프로젝트별 명령으로 |
+| 변경 영향 분석 | 모듈 단위 그래프 추가 | Gradle 모듈, SwiftPM 타깃, Unity asmdef. 해석 불가 시 전체 실행(기존 fail-safe) |
+| 추적성 ID 표기 | 대체 표기 추가 | 식별자만 허용하는 언어용 `REQ_001_AC1`, `INC_2026_001` (§5) |
+| AI 테스트 생성 | 후속 | 언어별 프롬프트 프로필(Kotlin·Swift·C#)은 Phase 13 이후 |
+
+## 3. 플랫폼별 도구
+
+| | Android | iOS | Unity |
+|---|---|---|---|
+| 언어 | Kotlin | Swift | C# |
+| 단위 테스트 | JUnit (JVM, Robolectric 선택) → Gradle `build/test-results/**/*.xml` (JUnit XML) | XCTest·Swift Testing → `xcodebuild -resultBundlePath` → `xcresultparser -o junit` | Unity Test Framework EditMode → NUnit 3 XML |
+| UI/E2E | **Maestro** (YAML 흐름, `--format junit`) + Android 에뮬레이터 | XCUITest(같은 xcresult) 또는 Maestro + 시뮬레이터 | Unity Test Framework PlayMode → NUnit 3 XML |
+| 커버리지 | JaCoCo XML | `xcresultparser -o cobertura` | Code Coverage 패키지 `generateAdditionalReports` → LCOV |
+| Mutation | PIT (`pl.droidsonroids.pitest`, JVM 단위 테스트만) | Muter (macOS 전용, 선택) | 없음 → G7 해당 없음 |
+| CI 러너 | ubuntu + `reactivecircus/android-emulator-runner` | macos-latest | ubuntu + `game-ci/unity-test-runner@v4` (Docker) |
+| 모듈 그래프 | `settings.gradle(.kts)` + `project(":x")` 의존성 | `Package.swift` 타깃 의존성 | `*.asmdef`의 `references` |
+
+도구 선택 근거:
+
+- **Maestro**: Android·iOS 공용 YAML이라 두 플랫폼의 E2E를 같은 방식으로 쓰고, JUnit XML을 바로 낸다.
+- **PIT**: JVM mutation의 사실상 표준이다. Android 전용 Gradle 플러그인이 유지되고 있다(0.3.0, 2026-10).
+- **xcresultparser**: xcresult 하나에서 JUnit과 Cobertura를 모두 뽑는다(2.2.0, 2026-07).
+- **GameCI**: Unity CI의 오픈소스 표준이다.
+
+## 4. 프레임워크 변경 설계
+
+### 4.1 결과 어댑터 (`packages/runner`)
+
+| 파일 | 입력 | 출력 |
+|---|---|---|
+| `junit.ts` | JUnit XML (`testsuites/testsuite/testcase`, `failure`·`error`·`skipped`, `properties`) | `TestRunResult` |
+| `nunit.ts` | NUnit 3 XML (`test-run/test-suite/test-case`, `result`, `properties/Category`) | `TestRunResult` (Category → tags) |
+| `jacoco.ts`, `cobertura.ts` | XML 커버리지 | 기존 라인 커버리지 맵 (`gate`의 lcov와 같은 구조) |
+| `pit.ts` | PIT `mutations.xml` | `MutationRun` (KILLED·SURVIVED·NO_COVERAGE·TIMED_OUT → 기존 상태로 매핑) |
+
+- XML 파서 의존성이 하나 필요하다. 후보는 `fast-xml-parser`(MIT)이며, Phase 10 PR에서 의존성 3대 조건을 확인해 기록한다.
+- 경로 정규화: 리포트 안의 경로(패키지명·절대경로)를 저장소 상대 경로로 바꾼다. 예: JaCoCo의 `com/example/cart/Cart.kt` → `apps/sample-android/app/src/main/java/...`. 이를 위해 프로젝트별 `sourceRoots` 설정을 둔다.
+
+### 4.2 프로젝트 선언 (`qa.config`)
+
+npm 워크스페이스는 지금처럼 자동 발견하고, 그 밖의 플랫폼은 명시적으로 선언한다.
+
+```js
+export default {
+  projects: [
+    {
+      dir: 'apps/sample-android',
+      platform: 'android',
+      sourceRoots: ['app/src/main/java'],
+      tests: ['app/src/test/**/*.kt'],
+      e2e: ['.maestro/**/*.yaml'],
+      modules: 'gradle',
+      commands: {
+        unit: './gradlew testDebugUnitTest jacocoTestReport',
+        e2e: 'maestro test .maestro --format junit --output build/maestro.xml',
+        mutation: './gradlew pitestDebug',
+      },
+      reports: {
+        tests: [{ format: 'junit', path: 'app/build/test-results/**/*.xml' }],
+        e2e: [{ format: 'junit', path: 'build/maestro.xml' }],
+        coverage: { format: 'jacoco', path: 'app/build/reports/jacoco/**/*.xml' },
+        mutation: { format: 'pit', path: 'app/build/reports/pitest/**/mutations.xml' },
+      },
+    },
+  ],
+}
+```
+
+- 변경 영향 분석이 선택한 테스트를 전달하는 방식은 플랫폼마다 다르다(Gradle `--tests`, xcodebuild `-only-testing`, Unity `-testFilter`). 그래서 명령에 `{tests}` 자리표시자를 허용한다.
+- 자리표시자를 지원하지 않는 명령은 항상 전체를 실행한다(안전한 기본값).
+
+### 4.3 변경 영향 분석: 모듈 단위
+
+파일 단위 import 그래프(TS/JS)와 달리, 네이티브·Unity는 **모듈 단위**로 판단한다.
+
+- 바뀐 파일 → 소속 모듈 → 그 모듈에 의존하는 모듈들 → 그 모듈들의 테스트
+- Gradle은 `settings.gradle(.kts)`의 `include`와 각 `build.gradle(.kts)`의 `project(":x")`를 읽는다. Gradle 실행 없이 정적 파싱하고, 해석할 수 없으면 전체를 실행한다.
+- SwiftPM은 `Package.swift`의 `.target(name:dependencies:)`를 읽는다. 정적 파싱이 어려우면 macOS에서 `swift package dump-package` JSON을 쓴다.
+- Unity는 `*.asmdef`(JSON)의 `name`·`references`를 읽는다. asmdef 밖의 `Assets/` 변경은 `Assembly-CSharp` 전체로 본다.
+- 빌드 설정(`build.gradle`, `Package.swift`, `ProjectSettings/`, `Packages/manifest.json`) 변경은 전체 실행 대상이다.
+
+### 4.4 CI
+
+- 플랫폼별 워크플로를 둔다: `android.yml`(ubuntu), `ios.yml`(macOS), `unity.yml`(GameCI).
+- 각 워크플로는 `qa impact` 결과에서 자기 플랫폼이 영향받았을 때만 무거운 작업(에뮬레이터·시뮬레이터·Unity)을 실행한다.
+- 결과는 공통 artifact 이름 규칙으로 올리고, `ci.yml`의 quality-gate가 모아서 한 번에 판정한다. 플랫폼 잡도 G0의 잡 목록에 들어간다.
+- 재사용 워크플로 `qa.yml`에는 `platforms` 입력을 추가한다.
+
+## 5. 추적성 ID 표기 (플랫폼별)
+
+| 플랫폼 | 요구사항 표기 | 장애 표기 |
+|---|---|---|
+| Kotlin (JUnit) | ``fun `[REQ-001:AC1] rejects zero`()`` 또는 `@DisplayName` | 이름에 `@INC-2026-001` |
+| Swift Testing | `@Test("[REQ-001:AC1] rejects zero")` | `@Test("@INC-2026-001 …")` |
+| XCTest | `func test_REQ_001_AC1_rejectsZero()` ← **대체 표기** | `test_INC_2026_001_…` |
+| Unity NUnit | `[Category("REQ-001:AC1")]` (카테고리 → 태그) | `[Category("INC-2026-001")]` |
+| Maestro | 흐름 파일의 `tags: ["REQ-001:AC1"]` | `tags: ["INC-2026-001"]` |
+
+대체 표기 `REQ_001_AC1`, `INC_2026_001`은 식별자에 `-`·`:`·`[`를 쓸 수 없는 언어용이다. 기존 표기와 같은 ID로 해석하며, 오탐을 막기 위해 단어 경계에서만 인식한다.
+
+## 6. 샘플 앱 (SUT)
+
+세 샘플은 **웹 샘플과 같은 수량 규칙(REQ-001)** 을 구현한다. 하나의 요구사항이 플랫폼 4곳에서 어떻게 검증되는지 추적성 매트릭스에서 비교할 수 있다.
+Unity는 게임 맥락에 맞춰 "인벤토리 아이템 수량"으로 표현한다.
+
+- 추적성 리포트에 **플랫폼 열**을 추가한다. 테스트가 어느 프로젝트에서 나왔는지는 리포트 위치로 알 수 있다.
+- 샘플은 기능 구현이 아니라 프레임워크 검증용이다. 화면 1개와 로직 1개 수준으로 유지한다.
+- Unity 샘플은 Unity 6 LTS 최소 프로젝트(`Assets/`, `Packages/manifest.json`, `ProjectSettings/`)이며, `Library/`는 커밋하지 않는다.
+
+## 7. 리스크와 대응
+
+| 리스크 | 대응 |
+|---|---|
+| Unity Personal 라이선스 활성화 실패·만료 (수동 활성화 중단, 2FA) | GameCI v4 방식(라이선스 파일 + 계정) 사용. 실패 시 Unity 잡만 "건너뜀"으로 보고하고 Gate는 다른 플랫폼으로 판정. 설정 가이드를 문서화 |
+| 에뮬레이터·시뮬레이터 E2E의 불안정성 | 재시도 1회 + nightly flaky 감지(Phase 9b-2)로 관리, 필요 시 격리 |
+| macOS 러너 동시 실행 제한(5개)·속도 | iOS 잡은 영향받을 때만 실행. 단위 테스트는 SwiftPM으로 시뮬레이터 없이 |
+| iOS·Unity mutation 도구 성숙도 | iOS Muter는 선택 기능(기본 꺼짐), Unity는 G7 "해당 없음". Gate 판정에 쓰지 않음 |
+| 저장소 크기·CI 시간 증가 | 플랫폼별 영향 기반 실행, 캐시(Gradle·Unity Library·SwiftPM) 사용 |
+
+## 8. 사용자 작업
+
+- Phase 10–12: 없음
+- Phase 13 시작 전: Unity Personal 라이선스 Secrets 3개 등록. 절차는 Phase 13 PR에서 안내한다.
