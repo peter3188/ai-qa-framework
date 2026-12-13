@@ -201,7 +201,10 @@ describe('qa run', () => {
       const projects = [
         { dir: 'apps/android', platform: 'android', commands: { unit: 'gradle test' } },
       ]
-      await writeFile(join(cwd, 'qa.config.mjs'), `export default ${JSON.stringify({ projects })}\n`)
+      await writeFile(
+        join(cwd, 'qa.config.mjs'),
+        `export default ${JSON.stringify({ projects })}\n`,
+      )
     })
     const unit = (platforms?: string[], dryRun = false) => {
       const { calls, runner } = recorder()
@@ -237,8 +240,7 @@ describe('qa run', () => {
       const { calls, result } = unit(['android'], true)
       expect(await result).toEqual({
         exitCode: 0,
-        stdout:
-          'unit: shadow mode, 1 step(s)\n- unit: apps/android (android): sh -c gradle test\n',
+        stdout: 'unit: shadow mode, 1 step(s)\n- unit: apps/android (android): sh -c gradle test\n',
       })
       expect(calls).toEqual([])
     })

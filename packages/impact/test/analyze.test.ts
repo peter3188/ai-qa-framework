@@ -191,7 +191,11 @@ describe('computeImpact — fail-safe full runs', () => {
   it('17b. file inside a declared (non-npm) project → no full run, nothing selected', async () => {
     const changed = [
       ...modified('apps/android/core/src/main/kotlin/Quantity.kt'),
-      { path: 'apps/android/app/New.kt', oldPath: 'apps/android/app/Old.kt', status: 'renamed' as const },
+      {
+        path: 'apps/android/app/New.kt',
+        oldPath: 'apps/android/app/Old.kt',
+        status: 'renamed' as const,
+      },
     ]
     const report = await computeImpact({
       repoRoot: repo,
