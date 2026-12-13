@@ -10,7 +10,7 @@ target:
   environment: sample-shop
   apply: "node apps/sample-shop/scripts/shop.mjs faults '{faults}' {seed}"
   allowRisky: true
-  maxSteps: 60
+  maxSteps: 150
 
 faults:
   # ---- visible to the generic oracles of B1

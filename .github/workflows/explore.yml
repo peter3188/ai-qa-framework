@@ -18,7 +18,6 @@ on:
     - cron: '17 18 * * 0' # Monday 03:17 KST
   push: # TEMP: baseline run on the PR branch (a new workflow cannot be dispatched before merge)
     branches: [feature/blackbox-b2-shop]
-    paths: [.github/workflows/explore.yml]
 
 permissions:
   contents: read

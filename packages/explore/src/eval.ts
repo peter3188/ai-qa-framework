@@ -177,5 +177,27 @@ export function renderEvalMarkdown(report: EvalReport): string {
         `| ${f.id}${f.heldOut ? ' (평가 전용)' : ''} | ${f.kind} | ${f.expected} | ${f.detected}/${f.repeats} | ${f.verdictCorrect}/${f.repeats} |`,
     ),
   ]
+  const noise = (title: string, findings: readonly EvalRun['findings'][number][]) => {
+    const counts = new Map<string, number>()
+    for (const f of findings) {
+      const key = `${f.verdict} · ${f.oracle}: ${f.actual.replaceAll('|', '\\|').slice(0, 120)}`
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    if (counts.size === 0) return []
+    const top = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10)
+    return ['', `### ${title}`, '', ...top.map(([key, count]) => `- ${count}회 — ${key}`)]
+  }
+  lines.push(
+    ...noise(
+      '대조군(결함 없음)의 발견 — 모두 오탐',
+      report.runs.filter((r) => r.scenario === CONTROL_SCENARIO).flatMap((r) => r.findings),
+    ),
+    ...noise(
+      '결함 실행에서 매칭되지 않은 발견 (상위 10)',
+      report.runs
+        .filter((r) => r.scenario !== CONTROL_SCENARIO)
+        .flatMap((r) => r.findings.filter((f) => f.matched === null)),
+    ),
+  )
   return `${lines.join('\n')}\n`
 }

@@ -239,6 +239,12 @@ describe('summarize', () => {
     expect(markdown).toContain('| 재현율 (재실행) | 측정 안 함 (Replayer는 B3) |')
     expect(markdown).toContain('| F02 (평가 전용) | raw-value | confirmed | 0/2 | 0/2 |')
     expect(markdown).toContain('실행 6회 · 단계 80 (실행당 13.333) · 6초')
-    expect(renderEvalMarkdown(summarize(catalog, [], meta))).toContain('| 탐지율 (실행 기준) | — |')
+    expect(markdown).toContain('### 대조군(결함 없음)의 발견 — 모두 오탐\n\n- 1회 — suspected · console-error: x')
+    expect(markdown).toContain(
+      '### 결함 실행에서 매칭되지 않은 발견 (상위 10)\n\n- 1회 — confirmed · console-error: noise',
+    )
+    const empty = renderEvalMarkdown(summarize(catalog, [], meta))
+    expect(empty).toContain('| 탐지율 (실행 기준) | — |')
+    expect(empty).not.toContain('###')
   })
 })
