@@ -91,6 +91,8 @@ export default {
 }
 ```
 
+- 선언한 프로젝트의 리포트는 `qa gate`·`qa trace`·`qa dashboard collect`가 자동으로 읽는다. 테스트는 `<platform>/<tool>`(예: `android/gradle`)로 표시되어 추적성 매트릭스에서 플랫폼을 구분한다 (Phase 10b).
+- lcov `stripPrefix`: 다른 머신의 체크아웃 경로(GameCI는 `/github/workspace/`)를 지우면 나머지는 저장소 기준 경로로 읽는다.
 - 변경 영향 분석이 선택한 테스트를 전달하는 방식은 플랫폼마다 다르다(Gradle `--tests`, xcodebuild `-only-testing`, Unity `-testFilter`). 그래서 명령에 `{tests}` 자리표시자를 허용한다.
 - 자리표시자를 지원하지 않는 명령은 항상 전체를 실행한다(안전한 기본값).
 

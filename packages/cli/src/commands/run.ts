@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { join, matchesGlob, resolve } from 'node:path'
-import type { ProcessRunner } from '@aqf/core'
+import type { ImpactReport, ProcessRunner, ProjectConfig } from '@aqf/core'
 import { createProcessRunner, planMutation, planRun, type RunMode, type Step } from '@aqf/runner'
+import { loadQaConfig } from '../config.ts'
 import { readImpactReport } from './impact.ts'
 import type { CommandResult } from './req-lint.ts'
 
@@ -31,6 +32,31 @@ export async function strykerTargets(cwd: string, dirs: readonly string[]) {
   return targets
 }
 
+/**
+ * Commands of the projects declared in qa.config. Until module-level impact analysis exists
+ * (Phase 11+), a project runs whole: always in shadow mode or for a full run, otherwise only
+ * when a changed file is inside it. `{tests}` is removed (= run everything).
+ */
+export function declaredSteps(
+  projects: readonly ProjectConfig[],
+  report: ImpactReport,
+  options: Pick<RunOptions, 'kind' | 'mode' | 'scope'>,
+): Step[] {
+  const changedIn = (dir: string) =>
+    report.fullRunReasons.length > 0 ||
+    report.changedFiles.some((f) => f.path.startsWith(`${dir}/`) || f.oldPath?.startsWith(`${dir}/`))
+  const runAll =
+    options.kind === 'mutation' ? options.scope === 'all' : options.mode === 'shadow'
+  return projects
+    .filter((p) => p.commands[options.kind] !== undefined && (runAll || changedIn(p.dir)))
+    .map((p) => ({
+      command: 'sh',
+      args: ['-c', (p.commands[options.kind] as string).replaceAll('{tests}', '').trim()],
+      cwd: p.dir,
+      label: `${options.kind}: ${p.dir} (${p.platform})`,
+    }))
+}
+
 /** `qa run unit|e2e` — runs tests according to an impact report. */
 export async function runTests(options: RunOptions): Promise<CommandResult> {
   const report = await readImpactReport(options.cwd, options.impact)
@@ -45,6 +71,7 @@ export async function runTests(options: RunOptions): Promise<CommandResult> {
   } else {
     steps = planRun(report, options.kind, options.mode)
   }
+  steps.push(...declaredSteps((await loadQaConfig(options.cwd)).projects, report, options))
   const runner = options.runner ?? createProcessRunner()
   const mode =
     options.kind === 'mutation' ? `${options.scope ?? 'changed'} scope` : `${options.mode} mode`

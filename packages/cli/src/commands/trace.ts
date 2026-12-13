@@ -10,6 +10,7 @@ import {
 } from '@aqf/requirements'
 import { fromPlaywrightJson, fromVitestJson } from '@aqf/runner'
 import { loadQaConfig } from '../config.ts'
+import { loadDeclaredReports } from '../reports.ts'
 import { formatIssues, type CommandResult } from './req-lint.ts'
 
 /** Keeps only tests whose file matches one of the globs. */
@@ -58,6 +59,9 @@ export async function trace(options: TraceOptions): Promise<CommandResult> {
   for (const path of options.playwright) {
     runs.push(fromPlaywrightJson(await readJson(cwd, path), { cwd }))
   }
+  // Android, iOS, Unity … projects declared in qa.config, labelled `<platform>/<tool>`.
+  const declared = await loadDeclaredReports(cwd, (await loadQaConfig(cwd)).projects)
+  runs.push(...declared.unit, ...declared.e2e)
   // Only tests inside the trace scope count (framework tests use REQ ids as test data).
   const scope = (await loadQaConfig(cwd)).trace.testFiles
   const scoped = runs.map((run) => scopeRun(run, scope))
