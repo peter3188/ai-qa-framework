@@ -17,13 +17,13 @@
 
 ## 로컬 실행
 
-JDK 21, Gradle 9.6 이상, Android SDK(API 36)가 필요합니다.
+JDK 21과 Android SDK(API 36)가 필요합니다. Gradle은 wrapper(`./gradlew`, 9.9.1)가 내려받습니다.
 
 ```bash
 cd apps/sample-android
-gradle :core:test :core:jacocoTestReport   # 단위 + 커버리지
-gradle :core:pitest                        # mutation
-gradle :app:assembleDebug                  # APK
+./gradlew :core:test :core:jacocoTestReport   # 단위 + 커버리지
+./gradlew :core:pitest                        # mutation
+./gradlew :app:assembleDebug                  # APK
 maestro test --format junit --output build/maestro/report.xml .maestro/   # 에뮬레이터 실행 중일 때
 ```
 
@@ -31,8 +31,16 @@ maestro test --format junit --output build/maestro/report.xml .maestro/   # 에�
 
 ## Gradle Wrapper
 
-아직 `gradlew`가 없습니다. 이 저장소의 작업 환경에서 wrapper jar를 받을 수 없어, CI는
-`gradle/actions/setup-gradle`로 Gradle(`ci.yml`의 `GRADLE_VERSION`)을 설치합니다. wrapper 추가는 후속 PR입니다.
+`gradlew`·`gradle/wrapper/*`는 `bootstrap-lockfile.yml`이 만든 것입니다. wrapper가 없는 `apps/*` Gradle 프로젝트를 찾아,
+빈 빌드에서 `gradle wrapper --gradle-version 9.9.1`을 실행해 커밋합니다(이 저장소의 작업 환경은 jar를 내려받을 수 없음).
+CI는 `gradle/actions/wrapper-validation`으로 `gradle-wrapper.jar`가 공식 Gradle 배포본인지 검사합니다.
+버전 업그레이드는 다른 의존성처럼 Renovate PR(`./gradlew wrapper --gradle-version …`)로 합니다.
+
+## CI
+
+- PR: `ci.yml`의 `android` 잡이 `qa run --platform android`가 고른 것만 실행합니다. 에뮬레이터 E2E는 이 폴더가 영향받을 때만.
+- 매일 밤: `nightly.yml`의 `android` 잡이 단위·PIT·Maestro E2E를 전부 실행합니다.
+- 에뮬레이터 단계(APK 빌드 → KVM → Maestro 설치 → 에뮬레이터 실행)는 두 워크플로가 `.github/actions/android-e2e`를 함께 씁니다.
 
 ## 범위 밖 (의도적)
 

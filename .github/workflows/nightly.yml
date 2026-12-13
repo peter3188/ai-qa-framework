@@ -61,6 +61,58 @@ jobs:
             apps/*/reports/e2e.json
           retention-days: 14
 
+  # Android sample app in full (docs/multiplatform.md §4.4): unit + JaCoCo, PIT on every module,
+  # Maestro E2E on an emulator. Once a night, because the emulator takes ~10 minutes; PRs only run
+  # what the impact analysis selects. Not part of the flaky comparison yet (single run).
+  android:
+    name: android (full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MAESTRO_VERSION: 2.13.0
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      # Shadow mode and scope all run every declared step; the report only needs to exist.
+      - name: Impact report (empty diff)
+        run: npm run qa -- impact --base HEAD --head HEAD
+      - name: qa run unit
+        run: npm run qa -- run unit --platform android --mode shadow
+      - name: qa run mutation
+        if: always()
+        run: npm run qa -- run mutation --platform android --scope all
+      - name: qa run e2e
+        if: always()
+        uses: ./.github/actions/android-e2e
+        with:
+          mode: shadow
+          maestro-version: ${{ env.MAESTRO_VERSION }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-android-reports
+          # settings.gradle.kts keeps the artifact root at apps/sample-android.
+          path: |
+            apps/sample-android/settings.gradle.kts
+            apps/sample-android/core/build/test-results/
+            apps/sample-android/core/build/reports/
+            apps/sample-android/build/maestro/
+          retention-days: 14
+
   report:
     needs: run
     if: always()
