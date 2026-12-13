@@ -290,8 +290,11 @@ export interface BrowserDriver {
   /** The replayable form of an element ref of the latest observation. */
   locatorOf(ref: string): Locator | undefined
   startTrace(): Promise<void>
-  /** Writes the trace and returns its path. */
-  stopTrace(path: string): Promise<string>
+  /**
+   * Writes the trace and returns its path, or `null` when it was discarded: traces record typed
+   * text, so a run that typed a secret keeps no trace (docs/blackbox-qa.md §9.3).
+   */
+  stopTrace(path: string): Promise<string | null>
   close(): Promise<void>
 }
 

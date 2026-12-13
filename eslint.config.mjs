@@ -59,6 +59,9 @@ export default tseslint.config(
   },
   {
     files: [
+      'packages/browser/**/*.ts',
+      'packages/explore/**/*.ts',
+      'packages/oracle/**/*.ts',
       'packages/gate/**/*.ts',
       'packages/impact/**/*.ts',
       'packages/incidents/**/*.ts',
