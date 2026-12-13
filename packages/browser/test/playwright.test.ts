@@ -101,7 +101,8 @@ function fakeBrowser() {
     newPage: async () => page,
     tracing: {
       start: async () => calls.push('trace start'),
-      stop: async (options?: { path: string }) => calls.push(`trace stop ${options?.path ?? '(discarded)'}`),
+      stop: async (options?: { path: string }) =>
+        calls.push(`trace stop ${options?.path ?? '(discarded)'}`),
     },
     close: async () => calls.push('context close'),
   }
@@ -176,9 +177,27 @@ describe('createPlaywrightDriver: open', () => {
 describe('network guard (docs/blackbox-qa.md §9.2)', () => {
   it('blocks mutations in a read-only environment and records them', async () => {
     const { request, driver } = await openDriver({ allowMutations: ['POST /api/login'] })
-    expect(await request({ method: 'GET', url: 'http://127.0.0.1:3100/api/cart', resourceType: 'fetch' })).toBe('continue')
-    expect(await request({ method: 'POST', url: 'http://127.0.0.1:3100/api/login', resourceType: 'fetch' })).toBe('continue')
-    expect(await request({ method: 'DELETE', url: 'http://127.0.0.1:3100/api/cart/1', resourceType: 'fetch' })).toBe('abort blockedbyclient')
+    expect(
+      await request({
+        method: 'GET',
+        url: 'http://127.0.0.1:3100/api/cart',
+        resourceType: 'fetch',
+      }),
+    ).toBe('continue')
+    expect(
+      await request({
+        method: 'POST',
+        url: 'http://127.0.0.1:3100/api/login',
+        resourceType: 'fetch',
+      }),
+    ).toBe('continue')
+    expect(
+      await request({
+        method: 'DELETE',
+        url: 'http://127.0.0.1:3100/api/cart/1',
+        resourceType: 'fetch',
+      }),
+    ).toBe('abort blockedbyclient')
     const observation = await driver.observe()
     expect(observation.events.filter((e) => e.kind === 'blocked')).toEqual([
       {
@@ -215,7 +234,12 @@ describe('network guard (docs/blackbox-qa.md §9.2)', () => {
 
   it('keeps going when an iframe navigation is blocked', async () => {
     const { request, driver } = await openDriver()
-    await request({ method: 'GET', url: 'https://ads.test/', resourceType: 'document', navigation: true })
+    await request({
+      method: 'GET',
+      url: 'https://ads.test/',
+      resourceType: 'document',
+      navigation: true,
+    })
     expect(await driver.act({ kind: 'reload' })).toMatchObject({ ok: true })
   })
 
@@ -238,7 +262,10 @@ describe('network guard (docs/blackbox-qa.md §9.2)', () => {
       }),
     })
     const outcome = await driver.act({ kind: 'click', ref: 'e1' })
-    expect(outcome).toMatchObject({ ok: true, stop: '허용 목록 밖으로 이동: chrome-error://chromewebdata/' })
+    expect(outcome).toMatchObject({
+      ok: true,
+      stop: '허용 목록 밖으로 이동: chrome-error://chromewebdata/',
+    })
   })
 })
 
@@ -276,7 +303,13 @@ describe('observe', () => {
       ],
       events: [
         { kind: 'navigation', url: 'http://127.0.0.1:3100/' },
-        { kind: 'response', method: 'GET', url: 'http://127.0.0.1:3100/api/cart', status: 500, resourceType: 'fetch' },
+        {
+          kind: 'response',
+          method: 'GET',
+          url: 'http://127.0.0.1:3100/api/cart',
+          status: 500,
+          resourceType: 'fetch',
+        },
         { kind: 'console', level: 'error', text: 'boom' },
         { kind: 'console', level: 'warning', text: 'careful' },
         { kind: 'page-error', message: 'TypeError: x is undefined' },
@@ -342,7 +375,9 @@ describe('act', () => {
   it('never navigates to another host, whatever the path', async () => {
     const { driver } = await openDriver({ baseUrl: 'http://127.0.0.1:3100/app/' })
     // Paths are validated by the schema; the driver checks the resolved URL again.
-    expect(await driver.act({ kind: 'navigate', path: '/\\evil.test' })).toMatchObject({ ok: false })
+    expect(await driver.act({ kind: 'navigate', path: '/\\evil.test' })).toMatchObject({
+      ok: false,
+    })
   })
 })
 
@@ -352,7 +387,9 @@ describe('secrets (docs/blackbox-qa.md §9.3)', () => {
     page.snapshot = '- textbox "Password"'
     await driver.observe()
     await driver.startTrace()
-    expect(await driver.act({ kind: 'fill', ref: 'e1', value: { secret: 'QA_PASSWORD' } })).toMatchObject({ ok: true })
+    expect(
+      await driver.act({ kind: 'fill', ref: 'e1', value: { secret: 'QA_PASSWORD' } }),
+    ).toMatchObject({ ok: true })
     expect(calls).toContain('fill textbox "Password" exact=true #0 = s3cr3t!')
 
     page.snapshot = '- textbox "Password": s3cr3t!'
@@ -372,7 +409,9 @@ describe('secrets (docs/blackbox-qa.md §9.3)', () => {
     const { page, driver } = await openDriver()
     page.snapshot = '- textbox "Password"'
     await driver.observe()
-    expect(await driver.act({ kind: 'fill', ref: 'e1', value: { secret: 'QA_MISSING' } })).toMatchObject({
+    expect(
+      await driver.act({ kind: 'fill', ref: 'e1', value: { secret: 'QA_MISSING' } }),
+    ).toMatchObject({
       ok: false,
       error: 'secret QA_MISSING is not set',
     })

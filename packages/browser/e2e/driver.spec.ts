@@ -65,17 +65,33 @@ test('observes elements, blocks writes in a read-only environment and stops at f
     const ref = (role: string, name: string) =>
       first.elements.find((e) => e.role === role && e.name === name)?.ref ?? 'missing'
 
-    expect(await driver.act({ kind: 'fill', ref: ref('textbox', 'Email'), value: 'qa@example.test' })).toMatchObject({ ok: true })
-    expect(await driver.act({ kind: 'fill', ref: ref('textbox', 'Password'), value: { secret: 'QA_PASSWORD' } })).toMatchObject({ ok: true })
+    expect(
+      await driver.act({ kind: 'fill', ref: ref('textbox', 'Email'), value: 'qa@example.test' }),
+    ).toMatchObject({ ok: true })
+    expect(
+      await driver.act({
+        kind: 'fill',
+        ref: ref('textbox', 'Password'),
+        value: { secret: 'QA_PASSWORD' },
+      }),
+    ).toMatchObject({ ok: true })
 
-    expect(await driver.act({ kind: 'click', ref: ref('button', 'Save') })).toMatchObject({ ok: true })
+    expect(await driver.act({ kind: 'click', ref: ref('button', 'Save') })).toMatchObject({
+      ok: true,
+    })
     const afterSave = await driver.observe()
     expect(saved).toBe(0)
-    expect(afterSave.events).toContainEqual(expect.objectContaining({ kind: 'blocked', method: 'POST' }))
+    expect(afterSave.events).toContainEqual(
+      expect.objectContaining({ kind: 'blocked', method: 'POST' }),
+    )
     expect(afterSave.events).toContainEqual({ kind: 'console', level: 'error', text: 'saving' })
     expect(afterSave.snapshot).toContain('blocked')
     expect(JSON.stringify(afterSave)).not.toContain('pw-value-123')
-    expect(driver.locatorOf(ref('button', 'Save'))).toEqual({ role: 'button', name: 'Save', nth: 0 })
+    expect(driver.locatorOf(ref('button', 'Save'))).toEqual({
+      role: 'button',
+      name: 'Save',
+      nth: 0,
+    })
 
     const leave = await driver.act({ kind: 'click', ref: ref('link', 'Leave') })
     expect(leave.stop).toBeTruthy()

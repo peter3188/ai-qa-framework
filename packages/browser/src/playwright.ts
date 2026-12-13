@@ -169,7 +169,9 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
           events.push({ kind: 'console', level, text: clean(message.text()) })
         }
       })
-      p.on('pageerror', (error) => events.push({ kind: 'page-error', message: clean(error.message) }))
+      p.on('pageerror', (error) =>
+        events.push({ kind: 'page-error', message: clean(error.message) }),
+      )
       p.on('dialog', (dialog) => {
         events.push({ kind: 'dialog', type: dialog.type(), message: clean(dialog.message()) })
         void dialog.dismiss().catch(() => undefined)
