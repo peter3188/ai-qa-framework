@@ -71,7 +71,7 @@ docs/             # 설계 문서, ADR
 - 요구사항을 구현한 테스트는 **수용 기준(AC)까지** 참조한다: Vitest `it('[REQ-012:AC1] ...')`, Playwright `{ tag: ['@REQ-012:AC1'] }`.
   AC 없이 `[REQ-012]`만 쓰면 AC 커버리지에 잡히지 않는다. 형식은 `requirements/README.md`.
 - 장애 회귀 테스트는 `@INC-2026-001` 태그를 달고, **삭제·skip 금지**(Quality Gate가 검사).
-- `test.only`, `.skip` 커밋 금지(사유 주석 + 이슈 링크가 있는 `skip`만 허용).
+- `test.only`, `.skip` 커밋 금지(사유 주석 + 이슈 링크가 있는 `skip`만 허용). flaky 테스트는 skip 대신 `qa.config`의 `flaky.quarantine`(이슈 링크·기한 필수, `docs/qa-strategy.md` §5.3).
 - 테스트는 시간·랜덤·네트워크에 의존하지 않는다(`vi.useFakeTimers`, 시드 고정, MSW/route mock).
 
 ### AI가 테스트를 생성할 때
@@ -101,6 +101,7 @@ npm run qa -- incident new --issue issue.json   # gh issue view --json number,ti
 npm run qa -- incident test --id INC-2026-001   # 장애 회귀 테스트 생성 (open: 실패해야 채택)
 npm run dev --workspace @aqf/dashboard        # QA 대시보드 (데이터: apps/dashboard/README.md)
 npm run qa -- dashboard collect --gate reports/gate/gate.json   # 실행 스냅샷 → reports/dashboard/snapshot.json
+npm run qa -- flaky --vitest run1/vitest.json --vitest run2/vitest.json   # 반복 실행 비교 → flaky 목록 (격리: qa.config flaky.quarantine)
 npm run build:cli                            # 배포용 CLI 번들 → packages/cli/dist (docs/adoption.md)
 npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --base origin/main   # Quality Gate
 ```

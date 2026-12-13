@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { dashboardCollect, dashboardPublish } from './commands/dashboard.ts'
+import { flaky } from './commands/flaky.ts'
 import { gate } from './commands/gate.ts'
 import { impact, impactVerify } from './commands/impact.ts'
 import { incidentLint, incidentNew, incidentTest } from './commands/incident.ts'
@@ -23,6 +24,8 @@ Usage:
           [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
           [--baseline <qa-data index.json>]
+  qa flaky --vitest <report.json>... --playwright <report.json>... [--out reports/flaky]
+          [--summary <file>] [--run-url <url>] [--fail-on-flaky]
   qa testgen --req <REQ-001> [--model <name>] [--base-url <url>] [--provider ollama|openai-compatible]
           [--template] [--skip-mutation] [--out reports/testgen] [--summary <file>]
   qa incident new --issue <issue.json> [--id-file <file>]
@@ -41,6 +44,7 @@ Commands:
   impact verify  Compare a full test run with the selection (misses must stay at 0)
   run            Run tests from an impact report. shadow = everything, enforce = selection only
   gate           Evaluate the Quality Gate (docs/qa-strategy.md §5.1); exit 1 when it fails
+  flaky          Compare repeated runs (nightly) and list flaky tests; quarantine via qa.config
   testgen        Generate tests for a requirement with a local model (design → code → verify)
   incident new   Draft incidents/INC-YYYY-NNN.md from a GitHub issue (gh issue view --json)
   incident lint  Validate incidents; resolved incidents must keep a regression test
@@ -77,6 +81,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       'id-file': { type: 'string' },
       gate: { type: 'string' },
       baseline: { type: 'string' },
+      'fail-on-flaky': { type: 'boolean', default: false },
       snapshot: { type: 'string' },
       data: { type: 'string' },
       keep: { type: 'string', default: '200' },
@@ -255,6 +260,18 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     return incident
       ? incidentTest({ ...common, id: values.id ?? '' })
       : testgen({ ...common, requirement: values.req ?? '' })
+  }
+
+  if (command === 'flaky') {
+    return flaky({
+      cwd,
+      vitest: values.vitest,
+      playwright: values.playwright,
+      out: values.out ?? 'reports/flaky',
+      failOnFlaky: values['fail-on-flaky'],
+      ...(values['run-url'] ? { runUrl: values['run-url'] } : {}),
+      ...summary,
+    })
   }
 
   if (command === 'gate') {

@@ -133,6 +133,7 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
       thresholds: config.gate,
       impactConfig: config.impact,
       traceTestFiles: config.trace.testFiles,
+      quarantine: config.flaky.quarantine,
       jobs: parseJobs(options.jobs),
       runs,
       ...(coverage ? { coverage, coverageWorkspaces: options.lcov.map(workspaceOf) } : {}),
