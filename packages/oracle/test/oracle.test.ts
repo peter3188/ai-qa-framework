@@ -128,7 +128,10 @@ describe('generic oracles (docs/blackbox-qa.md §5.2)', () => {
       { kind: 'console', level: 'error', text: 'Failed to load resource: net::ERR_FAILED' },
     ]
     expect(await consoleErrorOracle.check(input(page(events)))).toEqual([
-      expect.objectContaining({ passed: false, actual: 'Failed to load resource: net::ERR_FAILED' }),
+      expect.objectContaining({
+        passed: false,
+        actual: 'Failed to load resource: net::ERR_FAILED',
+      }),
     ])
   })
 

@@ -48,7 +48,12 @@ const catalog: FaultCatalog = faultCatalogSchema.parse({
 })
 
 let n = 0
-function finding(oracle: string, url: string, actual: string, verdict: Finding['verdict'] = 'suspected'): Finding {
+function finding(
+  oracle: string,
+  url: string,
+  actual: string,
+  verdict: Finding['verdict'] = 'suspected',
+): Finding {
   n++
   return {
     id: `F-r-${n}`,
@@ -80,7 +85,13 @@ function run(id: string, findings: Finding[], steps = 10): ExplorationRun {
     stopReason: 'no-progress',
     usage: { steps, llmCalls: 0, tokens: 0, wallMs: 1000 },
     coverage: { states: 3, transitions: 5 },
-    verdicts: { confirmed: 0, suspected: findings.length, 'spec-question': 0, pass: 1, 'not-verified': 0 },
+    verdicts: {
+      confirmed: 0,
+      suspected: findings.length,
+      'spec-question': 0,
+      pass: 1,
+      'not-verified': 0,
+    },
     notVerified: [],
     findings,
   }
@@ -103,17 +114,31 @@ describe('scenarios and shards', () => {
 describe('matchesFault', () => {
   const [f01, f02] = catalog.faults
   it('needs the oracle and the URL pattern (against the URL or the symptom)', () => {
-    expect(matchesFault(f01!, { oracle: 'http-5xx', url: 'http://x/api/products/3', actual: '' })).toBe(true)
     expect(
-      matchesFault(f01!, { oracle: 'http-5xx', url: 'http://x/products/3', actual: 'GET http://x/api/products/3 → 500' }),
+      matchesFault(f01!, { oracle: 'http-5xx', url: 'http://x/api/products/3', actual: '' }),
     ).toBe(true)
-    expect(matchesFault(f01!, { oracle: 'http-5xx', url: 'http://x/api/products/30', actual: '' })).toBe(false)
-    expect(matchesFault(f01!, { oracle: 'console-error', url: 'http://x/api/products/3', actual: '' })).toBe(false)
+    expect(
+      matchesFault(f01!, {
+        oracle: 'http-5xx',
+        url: 'http://x/products/3',
+        actual: 'GET http://x/api/products/3 → 500',
+      }),
+    ).toBe(true)
+    expect(
+      matchesFault(f01!, { oracle: 'http-5xx', url: 'http://x/api/products/30', actual: '' }),
+    ).toBe(false)
+    expect(
+      matchesFault(f01!, { oracle: 'console-error', url: 'http://x/api/products/3', actual: '' }),
+    ).toBe(false)
   })
 
   it('needs the symptom pattern when there is one', () => {
-    expect(matchesFault(f02!, { oracle: 'raw-value-leak', url: '/', actual: '- text: NaN원' })).toBe(true)
-    expect(matchesFault(f02!, { oracle: 'raw-value-leak', url: '/', actual: 'undefined' })).toBe(false)
+    expect(
+      matchesFault(f02!, { oracle: 'raw-value-leak', url: '/', actual: '- text: NaN원' }),
+    ).toBe(true)
+    expect(matchesFault(f02!, { oracle: 'raw-value-leak', url: '/', actual: 'undefined' })).toBe(
+      false,
+    )
   })
 })
 
@@ -140,7 +165,12 @@ describe('summarize', () => {
   const runs = [
     evalRunOf('control', 1, run('c1', [finding('console-error', '/', 'x')], 20), catalog),
     evalRunOf('control', 2, run('c2', [], 20), catalog),
-    evalRunOf('F01', 1, run('a1', [finding('http-5xx', '/api/products/3', '', 'confirmed')]), catalog),
+    evalRunOf(
+      'F01',
+      1,
+      run('a1', [finding('http-5xx', '/api/products/3', '', 'confirmed')]),
+      catalog,
+    ),
     evalRunOf('F01', 2, run('a2', [finding('http-5xx', '/api/products/3', '')]), catalog),
     evalRunOf('F02', 1, run('b1', [finding('console-error', '/', 'noise', 'confirmed')]), catalog),
     evalRunOf('F02', 2, run('b2', []), catalog),
@@ -149,8 +179,24 @@ describe('summarize', () => {
 
   it('counts detections per fault and skips faults that did not run', () => {
     expect(report.faults).toEqual([
-      { id: 'F01', kind: 'server-error', expected: 'confirmed', heldOut: false, repeats: 2, detected: 2, verdictCorrect: 1 },
-      { id: 'F02', kind: 'raw-value', expected: 'confirmed', heldOut: true, repeats: 2, detected: 0, verdictCorrect: 0 },
+      {
+        id: 'F01',
+        kind: 'server-error',
+        expected: 'confirmed',
+        heldOut: false,
+        repeats: 2,
+        detected: 2,
+        verdictCorrect: 1,
+      },
+      {
+        id: 'F02',
+        kind: 'raw-value',
+        expected: 'confirmed',
+        heldOut: true,
+        repeats: 2,
+        detected: 0,
+        verdictCorrect: 0,
+      },
     ])
   })
 

@@ -52,14 +52,20 @@ test.describe('REQ-007 products', () => {
     { tag: ['@REQ-007:AC2', '@REQ-007:AC3'] },
     async ({ page }) => {
       await open(page, '/')
-      await page.getByRole('navigation', { name: '카테고리' }).getByRole('link', { name: '음료' }).click()
+      await page
+        .getByRole('navigation', { name: '카테고리' })
+        .getByRole('link', { name: '음료' })
+        .click()
       await page.getByRole('link', { name: '낮은 가격순' }).click()
       await expect(page.getByTestId('product').getByRole('link')).toHaveText([
         '우유',
         'Green Tea',
         '오렌지 주스',
       ])
-      await page.getByRole('navigation', { name: '카테고리' }).getByRole('link', { name: '전체' }).click()
+      await page
+        .getByRole('navigation', { name: '카테고리' })
+        .getByRole('link', { name: '전체' })
+        .click()
       await expect(page.getByTestId('product')).toHaveCount(8)
     },
   )
@@ -130,7 +136,11 @@ test.describe('REQ-009 checkout', () => {
     await addToCart(page, 1)
     await open(page, '/checkout')
     await page.getByRole('button', { name: '결제하기' }).click()
-    for (const message of ['받는 사람을 입력해 주세요', '주소를 입력해 주세요', '결제 수단을 선택해 주세요']) {
+    for (const message of [
+      '받는 사람을 입력해 주세요',
+      '주소를 입력해 주세요',
+      '결제 수단을 선택해 주세요',
+    ]) {
       await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible()
     }
     await open(page, '/orders')

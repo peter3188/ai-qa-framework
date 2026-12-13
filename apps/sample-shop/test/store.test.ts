@@ -34,7 +34,12 @@ describe('ShopStore', () => {
 
   describe('cart', () => {
     it('[REQ-008:AC1] adding a product puts one in the cart, again adds one more', () => {
-      expect(store.addToCart('s1', 1)).toEqual({ productId: 1, name: '사과', price: 3000, quantity: 1 })
+      expect(store.addToCart('s1', 1)).toEqual({
+        productId: 1,
+        name: '사과',
+        price: 3000,
+        quantity: 1,
+      })
       expect(store.addToCart('s1', 1)?.quantity).toBe(2)
       expect(store.addToCart('s1', 999)).toBeUndefined()
       expect(store.cart('s2')).toEqual([])
@@ -66,7 +71,12 @@ describe('ShopStore', () => {
       store.addToCart('s1', 3)
       store.session('s1').coupons = ['WELCOME10', 'UNKNOWN']
       expect(store.coupons('s1').map((c) => c.code)).toEqual(['WELCOME10'])
-      expect(store.price('s1')).toEqual({ subtotal: 24000, discount: 2400, shipping: 3000, total: 24600 })
+      expect(store.price('s1')).toEqual({
+        subtotal: 24000,
+        discount: 2400,
+        shipping: 3000,
+        total: 24600,
+      })
     })
   })
 
@@ -127,12 +137,12 @@ describe('ShopStore', () => {
   })
 
   describe('orders', () => {
-    it('[REQ-010:AC1] lists only the user\'s orders, newest first', () => {
+    it("[REQ-010:AC1] lists only the user's orders, newest first", () => {
       expect(store.ordersOf('demo').map((o) => o.id)).toEqual([3, 2])
       expect(store.ordersOf('other').map((o) => o.id)).toEqual([1])
     })
 
-    it('[REQ-010:AC4] another user\'s order is not found', () => {
+    it("[REQ-010:AC4] another user's order is not found", () => {
       expect(store.order('demo', 1)).toBeUndefined()
       expect(store.order('other', 1)?.id).toBe(1)
       expect(store.order('demo', 1, false)?.id).toBe(1)

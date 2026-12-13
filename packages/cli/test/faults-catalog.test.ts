@@ -16,7 +16,8 @@ const catalog = faultCatalogSchema.parse(
 const requirements = new Map<string, string>()
 for (const file of await readdir(join(ROOT, 'requirements'))) {
   const match = /^(REQ-\d+)\.md$/.exec(file)
-  if (match?.[1]) requirements.set(match[1], await readFile(join(ROOT, 'requirements', file), 'utf8'))
+  if (match?.[1])
+    requirements.set(match[1], await readFile(join(ROOT, 'requirements', file), 'utf8'))
 }
 
 describe('evals/blackbox/faults.yaml', () => {

@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  COUPONS,
-  findCoupon,
-  formatWon,
-  priceOrder,
-  shippingFee,
-} from '../shared/money'
+import { COUPONS, findCoupon, formatWon, priceOrder, shippingFee } from '../shared/money'
 
 // Test design (REQ-008 AC3, REQ-009 AC2–AC3)
 // | technique  | input (goods)                         | expected                          |
@@ -59,7 +53,12 @@ describe('coupons', () => {
 
 describe('priceOrder', () => {
   it('[REQ-008:AC3] sums price × quantity and adds shipping below 30,000원', () => {
-    expect(priceOrder([{ price: 3000, quantity: 2 }, { price: 2500, quantity: 1 }])).toEqual({
+    expect(
+      priceOrder([
+        { price: 3000, quantity: 2 },
+        { price: 2500, quantity: 1 },
+      ]),
+    ).toEqual({
       subtotal: 8500,
       discount: 0,
       shipping: 3000,

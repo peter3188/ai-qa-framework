@@ -5,10 +5,12 @@ import { store } from '../../lib/store'
 
 export default defineEventHandler((event) => {
   const sid = sidOf(event)
-  const lines = store.cart(sid).map((line) =>
-    fault('F05') && store.product(line.productId)?.category === 'drink'
-      ? { ...line, name: undefined }
-      : line,
-  )
+  const lines = store
+    .cart(sid)
+    .map((line) =>
+      fault('F05') && store.product(line.productId)?.category === 'drink'
+        ? { ...line, name: undefined }
+        : line,
+    )
   return { lines, coupons: store.session(sid).coupons, price: store.price(sid) }
 })

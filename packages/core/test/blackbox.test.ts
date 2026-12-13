@@ -329,13 +329,19 @@ describe('fault catalog (docs/blackbox-qa.md §10.2)', () => {
   })
 
   it('rejects duplicate ids, bad patterns, bad refs and an apply command without {faults}', () => {
-    expect(() => faultCatalogSchema.parse(catalog([fault, fault]))).toThrow('fault ids must be unique')
+    expect(() => faultCatalogSchema.parse(catalog([fault, fault]))).toThrow(
+      'fault ids must be unique',
+    )
     expect(() =>
       faultCatalogSchema.parse(catalog([{ ...fault, detect: { oracles: ['x'], url: '(' } }])),
     ).toThrow('must be a valid regular expression')
-    expect(() => faultCatalogSchema.parse(catalog([{ ...fault, detect: { oracles: [] } }]))).toThrow()
+    expect(() =>
+      faultCatalogSchema.parse(catalog([{ ...fault, detect: { oracles: [] } }])),
+    ).toThrow()
     expect(() => faultCatalogSchema.parse(catalog([{ ...fault, ref: 'REQ-7' }]))).toThrow()
-    expect(() => faultCatalogSchema.parse(catalog([{ ...fault, id: 'X1' }]))).toThrow('must look like F01')
+    expect(() => faultCatalogSchema.parse(catalog([{ ...fault, id: 'X1' }]))).toThrow(
+      'must look like F01',
+    )
     expect(() => faultCatalogSchema.parse(catalog([{ ...fault, expected: 'pass' }]))).toThrow()
     expect(() => faultCatalogSchema.parse(catalog([fault], { apply: 'x {seed}' }))).toThrow()
     expect(() => faultCatalogSchema.parse(catalog([]))).toThrow()

@@ -24,7 +24,10 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, 201)
     return result.order
   }
-  if ('empty' in result)
-    throw createError({ statusCode: 400, message: '장바구니가 비어 있습니다' })
-  throw createError({ statusCode: 400, message: '입력값을 확인해 주세요', data: { errors: result.errors } })
+  if ('empty' in result) throw createError({ statusCode: 400, message: '장바구니가 비어 있습니다' })
+  throw createError({
+    statusCode: 400,
+    message: '입력값을 확인해 주세요',
+    data: { errors: result.errors },
+  })
 })

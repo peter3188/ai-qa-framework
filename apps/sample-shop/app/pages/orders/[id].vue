@@ -41,14 +41,18 @@ async function cancel() {
     </p>
     <template v-else-if="order">
       <h1>주문 #{{ order.id }}</h1>
-      <p>상태: <span data-testid="order-status">{{ ORDER_STATUS[order.status] }}</span></p>
+      <p>
+        상태: <span data-testid="order-status">{{ ORDER_STATUS[order.status] }}</span>
+      </p>
       <p>{{ order.recipient }} · {{ order.address }} · {{ PAYMENT_METHODS[order.payment] }}</p>
       <ul>
         <li v-for="line in order.lines" :key="line.productId">
           {{ line.name }} × {{ line.quantity }}
         </li>
       </ul>
-      <p>결제 금액 <span data-testid="order-total">{{ formatWon(order.price.total) }}</span></p>
+      <p>
+        결제 금액 <span data-testid="order-total">{{ formatWon(order.price.total) }}</span>
+      </p>
       <button v-if="order.cancellable" type="button" @click="cancel">주문 취소</button>
       <p v-if="failed" role="alert">{{ failed }}</p>
     </template>

@@ -9,7 +9,14 @@ import {
   type FaultCatalog,
   type ProcessRunner,
 } from '@aqf/core'
-import { evalRunOf, renderEvalMarkdown, scenarios, shard, summarize, type Labels } from '@aqf/explore'
+import {
+  evalRunOf,
+  renderEvalMarkdown,
+  scenarios,
+  shard,
+  summarize,
+  type Labels,
+} from '@aqf/explore'
 import { createProcessRunner } from '@aqf/runner'
 import { parse as parseYaml } from 'yaml'
 import { loadQaConfig } from '../config.ts'
@@ -48,7 +55,8 @@ async function readLabels(path: string | undefined): Promise<Labels> {
   if (!data || typeof data !== 'object') return {}
   return Object.fromEntries(
     Object.entries(data).filter(
-      (entry): entry is [string, string | null] => entry[1] === null || typeof entry[1] === 'string',
+      (entry): entry is [string, string | null] =>
+        entry[1] === null || typeof entry[1] === 'string',
     ),
   )
 }
@@ -68,7 +76,15 @@ export function applyCommand(template: string, scenario: string, seed: number): 
   return template.replaceAll('{faults}', faults).replaceAll('{seed}', String(seed))
 }
 
-async function write(cwd: string, out: string, runs: EvalRun[], catalog: FaultCatalog, environment: string, now: () => Date, summary?: string): Promise<CommandResult> {
+async function write(
+  cwd: string,
+  out: string,
+  runs: EvalRun[],
+  catalog: FaultCatalog,
+  environment: string,
+  now: () => Date,
+  summary?: string,
+): Promise<CommandResult> {
   const report = summarize(catalog, runs, {
     environment,
     policy: 'deterministic',

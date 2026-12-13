@@ -158,11 +158,7 @@ describe('qa explore eval', () => {
     expect(result.exitCode, result.stdout).toBe(0)
 
     // Each run: apply the fault, reset before and after; finally the faults are switched off.
-    expect(commands.slice(0, 3)).toEqual([
-      "node shop.mjs faults '' 1",
-      'reset-shop',
-      'reset-shop',
-    ])
+    expect(commands.slice(0, 3)).toEqual(["node shop.mjs faults '' 1", 'reset-shop', 'reset-shop'])
     expect(commands.filter((c) => c.startsWith('node'))).toEqual([
       "node shop.mjs faults '' 1",
       "node shop.mjs faults '' 2",
@@ -203,13 +199,15 @@ describe('qa explore eval', () => {
     // Nothing is confirmed without replay (ADR-025), so the expected verdict is never met yet.
     expect(report.metrics.verdictAccuracy).toBe(0)
     expect(report.metrics.cost.llmCalls).toBe(0)
-    expect(await readFile(join(cwd, 'reports/explore-eval/runs/eval-f01-r1/run.json'), 'utf8')).toContain(
-      'http-5xx',
-    )
+    expect(
+      await readFile(join(cwd, 'reports/explore-eval/runs/eval-f01-r1/run.json'), 'utf8'),
+    ).toContain('http-5xx')
     expect(await readFile(join(cwd, 'reports/explore-eval/eval.md'), 'utf8')).toContain(
       '## 블랙박스 평가 (shop, deterministic)',
     )
-    expect(await readFile(summary, 'utf8')).toContain('| F03 | validation | confirmed | 0/2 | 0/2 |')
+    expect(await readFile(summary, 'utf8')).toContain(
+      '| F03 | validation | confirmed | 0/2 | 0/2 |',
+    )
   })
 
   it('selects faults, skips the control build and splits into shards', async () => {
@@ -227,7 +225,7 @@ describe('qa explore eval', () => {
   })
 
   it('labels override the signatures', async () => {
-    await writeFile(join(cwd, 'labels.yaml'), "F-eval-f01-r1-1: null\nnot-a-label: 3\n")
+    await writeFile(join(cwd, 'labels.yaml'), 'F-eval-f01-r1-1: null\nnot-a-label: 3\n')
     await evaluate({ only: ['F01'], control: false, repeat: 1, labels: 'labels.yaml' })
     const report = evalReportSchema.parse(
       JSON.parse(await readFile(join(cwd, 'reports/explore-eval/eval.json'), 'utf8')),
@@ -246,12 +244,19 @@ describe('qa explore eval', () => {
     await writeFile(join(cwd, 'faults.yaml'), CATALOG.replace('node shop.mjs', 'broken shop.mjs'))
     const broken = await evaluate()
     expect(broken.exitCode).toBe(1)
-    expect(broken.stdout).toContain("결함 적용 명령이 실패했습니다 (exit 3): broken shop.mjs faults '' 1")
+    expect(broken.stdout).toContain(
+      "결함 적용 명령이 실패했습니다 (exit 3): broken shop.mjs faults '' 1",
+    )
 
-    await writeFile(join(cwd, 'faults.yaml'), CATALOG.replace('environment: shop', 'environment: prod'))
+    await writeFile(
+      join(cwd, 'faults.yaml'),
+      CATALOG.replace('environment: shop', 'environment: prod'),
+    )
     const missing = await evaluate()
     expect(missing.exitCode).toBe(1)
-    expect(missing.stdout).toContain('환경 "prod" 이(가) qa.config blackbox.environments 에 없습니다')
+    expect(missing.stdout).toContain(
+      '환경 "prod" 이(가) qa.config blackbox.environments 에 없습니다',
+    )
     expect(missing.stdout).toContain('평가를 중단했습니다.')
   })
 })
@@ -268,11 +273,17 @@ describe('qa explore eval merge', () => {
       now,
     })
     expect(merged.exitCode).toBe(0)
-    const report = evalReportSchema.parse(JSON.parse(await readFile(join(cwd, 'all/eval.json'), 'utf8')))
+    const report = evalReportSchema.parse(
+      JSON.parse(await readFile(join(cwd, 'all/eval.json'), 'utf8')),
+    )
     expect(report.runs.map((r) => r.scenario).sort()).toEqual(['F01', 'F02', 'F03', 'control'])
     expect(report.faults.map((f) => f.detected)).toEqual([1, 1, 0])
 
-    const twice = await exploreEvalMerge({ cwd, faults: 'faults.yaml', inputs: ['a/eval.json', 'a/eval.json'] })
+    const twice = await exploreEvalMerge({
+      cwd,
+      faults: 'faults.yaml',
+      inputs: ['a/eval.json', 'a/eval.json'],
+    })
     expect(twice).toMatchObject({ exitCode: 1 })
     expect(twice.stdout).toContain('같은 실행이 두 번 있습니다: control#1')
     expect((await exploreEvalMerge({ cwd, faults: 'faults.yaml', inputs: [] })).exitCode).toBe(1)
@@ -282,18 +293,22 @@ describe('qa explore eval merge', () => {
 describe('qa explore eval (command line)', () => {
   it('validates the arguments', async () => {
     expect((await run(['explore', 'eval'], cwd)).stdout).toContain('explore eval needs --faults')
-    expect((await run(['explore', 'eval', '--faults', 'faults.yaml', '--repeat', 'x'], cwd)).stdout).toContain(
-      '--repeat must be a positive integer (got x)',
-    )
+    expect(
+      (await run(['explore', 'eval', '--faults', 'faults.yaml', '--repeat', 'x'], cwd)).stdout,
+    ).toContain('--repeat must be a positive integer (got x)')
     expect(
       (await run(['explore', 'eval', '--faults', 'faults.yaml', '--max-steps', '0'], cwd)).stdout,
     ).toContain('--max-steps must be a positive integer (got 0)')
-    expect((await run(['explore', 'eval', 'merge', '--faults', 'faults.yaml'], cwd)).stdout).toContain(
-      'explore eval merge needs eval.json files',
-    )
     expect(
-      (await run(['explore', 'eval', '--faults', 'faults.yaml', '--only', 'f09', '--shard', '1/1'], cwd))
-        .stdout,
+      (await run(['explore', 'eval', 'merge', '--faults', 'faults.yaml'], cwd)).stdout,
+    ).toContain('explore eval merge needs eval.json files')
+    expect(
+      (
+        await run(
+          ['explore', 'eval', '--faults', 'faults.yaml', '--only', 'f09', '--shard', '1/1'],
+          cwd,
+        )
+      ).stdout,
     ).toContain('카탈로그에 없는 결함: F09')
   })
 })

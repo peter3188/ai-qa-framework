@@ -105,7 +105,10 @@ export function summarize(
   const confirmed = faultFindings.filter((f) => f.verdict === 'confirmed')
   const perControlRun = (verdict: EvalRun['findings'][number]['verdict']) =>
     round(
-      ratio(sum(controlRuns.map((r) => r.findings.filter((f) => f.verdict === verdict).length)), controlRuns.length),
+      ratio(
+        sum(controlRuns.map((r) => r.findings.filter((f) => f.verdict === verdict).length)),
+        controlRuns.length,
+      ),
     )
   const detectedRuns = sum(faults.map((f) => f.detected))
   const steps = sum(runs.map((r) => r.usage.steps))

@@ -96,11 +96,10 @@ function seedOrders(): Order[] {
 }
 
 export type CheckoutResult =
-  | { ok: true; order: Order }
-  | { ok: false; errors: CheckoutErrors }
-  | { ok: false; empty: true }
+  { ok: true; order: Order } | { ok: false; errors: CheckoutErrors } | { ok: false; empty: true }
 
-export type CancelResult = { ok: true; order: Order } | { ok: false; reason: 'not-found' | 'not-cancellable' }
+export type CancelResult =
+  { ok: true; order: Order } | { ok: false; reason: 'not-found' | 'not-cancellable' }
 
 export class ShopStore {
   products: Product[] = []
@@ -153,7 +152,9 @@ export class ShopStore {
   }
 
   cart(sid: string): CartLine[] {
-    return [...this.session(sid).cart].map(([productId, quantity]) => cartLine(this, productId, quantity))
+    return [...this.session(sid).cart].map(([productId, quantity]) =>
+      cartLine(this, productId, quantity),
+    )
   }
 
   /** REQ-008 AC1: one more of the product, at most MAX_QUANTITY. */

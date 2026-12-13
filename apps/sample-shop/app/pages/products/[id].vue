@@ -36,8 +36,8 @@ onMounted(() => {
     <template v-else-if="product">
       <h1>{{ product.name }}</h1>
       <p>
-        {{ CATEGORIES[product.category] }} · <span data-testid="price">{{ formatWon(product.price) }}</span>
-        · 재고 {{ product.stock }}개
+        {{ CATEGORIES[product.category] }} ·
+        <span data-testid="price">{{ formatWon(product.price) }}</span> · 재고 {{ product.stock }}개
       </p>
       <button type="button" @click="add">장바구니 담기</button>
       <p v-if="added" role="status">{{ added }}</p>

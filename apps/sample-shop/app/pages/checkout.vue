@@ -5,10 +5,11 @@ import { PAYMENT_METHODS } from '#shared/orders'
 
 definePageMeta({ middleware: 'auth' })
 
-const { data: cart } = await useFetch<{ lines: unknown[]; coupons: string[]; price: PriceBreakdown }>(
-  '/api/cart',
-  { deep: true },
-)
+const { data: cart } = await useFetch<{
+  lines: unknown[]
+  coupons: string[]
+  price: PriceBreakdown
+}>('/api/cart', { deep: true })
 const { refresh: refreshSession } = useSession()
 const form = reactive({ recipient: '', address: '', payment: '' })
 const coupon = ref('')
