@@ -14,8 +14,8 @@ export interface ImpactOptions {
   now?: Date
 }
 
-/** Incident regression tests (`@INC-2026-001`) run on every change. */
-const INCIDENT_REF = /\bINC-\d{4}-\d{3,}\b/
+/** Incident regression tests (`@INC-2026-001`, or `INC_2026_001` in identifiers) run on every change. */
+const INCIDENT_REF = /(?<![A-Za-z0-9])INC[-_]\d{4}[-_]\d{3,}(?![0-9])/
 
 /** Runs the whole analysis against a working tree checked out at `head`. */
 export async function computeImpact(options: ImpactOptions): Promise<ImpactReport> {

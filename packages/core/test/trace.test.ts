@@ -66,3 +66,31 @@ describe('extractTraceIds', () => {
     ])
   })
 })
+
+describe('identifier form (docs/multiplatform.md §5)', () => {
+  it('reads REQ_001_AC1 and INC_2026_001 inside identifiers', () => {
+    expect(extractTraceRefs('test_REQ_001_AC1_rejectsZero()')).toEqual([
+      { id: 'REQ-001', criterion: 'AC1' },
+    ])
+    expect(extractTraceRefs('REQ_012 covers it')).toEqual([{ id: 'REQ-012' }])
+    expect(extractTraceRefs('test_INC_2026_001_keepsInteger')).toEqual([{ id: 'INC-2026-001' }])
+  })
+
+  it('ignores lookalikes', () => {
+    expect(extractTraceRefs('PREREQ_001 and REQ_0012x and REQ_12 and INC_26_001')).toEqual([])
+    expect(extractTraceRefs('INC_2026_0011')).toEqual([{ id: 'INC-2026-0011' }])
+  })
+
+  it('merges with the bracket form without duplicates', () => {
+    expect(extractTraceRefs('[REQ-001:AC1] test_REQ_001_AC1')).toEqual([
+      { id: 'REQ-001', criterion: 'AC1' },
+    ])
+  })
+
+  it('accepts the identifier form as a tag but not other tags', () => {
+    expect(parseTraceTag('REQ_001_AC2')).toEqual({ id: 'REQ-001', criterion: 'AC2' })
+    expect(parseTraceTag('@INC_2026_003')).toEqual({ id: 'INC-2026-003' })
+    expect(parseTraceTag('smoke REQ_001')).toBeUndefined()
+    expect(parseTraceTag('slow')).toBeUndefined()
+  })
+})
