@@ -431,7 +431,13 @@ export const flakyTests: Rule = (ctx) => {
   const active = (ctx.quarantine ?? []).length - expired.length
   const problems = [...retried, ...quarantined, ...expired]
   if (problems.length === 0) {
-    return result('G9', 'Flaky 테스트', 'warn', 'passed', active > 0 ? `없음 (격리 중 ${active}건)` : '없음')
+    return result(
+      'G9',
+      'Flaky 테스트',
+      'warn',
+      'passed',
+      active > 0 ? `없음 (격리 중 ${active}건)` : '없음',
+    )
   }
   const parts = [
     retried.length > 0 ? `재시도 후 통과 ${retried.length}건` : '',

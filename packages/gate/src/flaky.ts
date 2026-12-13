@@ -90,7 +90,10 @@ export function detectFlaky(
 }
 
 /** Markdown for the nightly summary and issue, with a ready-to-paste quarantine entry. */
-export function renderFlakyMarkdown(report: FlakyReport, options: { runUrl?: string } = {}): string {
+export function renderFlakyMarkdown(
+  report: FlakyReport,
+  options: { runUrl?: string } = {},
+): string {
   const lines = [
     report.flaky.length === 0
       ? `## ✅ Flaky 테스트 없음`

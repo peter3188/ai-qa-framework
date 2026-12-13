@@ -78,13 +78,17 @@ describe('defineQaConfig', () => {
 })
 
 describe('flaky.quarantine', () => {
-  const entry = { name: 'cart total', issue: 'https://github.com/o/r/issues/1', until: '2026-12-31' }
+  const entry = {
+    name: 'cart total',
+    issue: 'https://github.com/o/r/issues/1',
+    until: '2026-12-31',
+  }
 
   it('defaults to no quarantine and accepts a complete entry', () => {
     expect(defineQaConfig().flaky.quarantine).toEqual([])
-    expect(defineQaConfig({ flaky: { quarantine: [{ ...entry, file: 'apps/**' }] } }).flaky.quarantine).toEqual([
-      { ...entry, file: 'apps/**' },
-    ])
+    expect(
+      defineQaConfig({ flaky: { quarantine: [{ ...entry, file: 'apps/**' }] } }).flaky.quarantine,
+    ).toEqual([{ ...entry, file: 'apps/**' }])
   })
 
   it.each([

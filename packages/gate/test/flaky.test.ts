@@ -36,8 +36,20 @@ describe('quarantineOf', () => {
   })
 
   it('needs the same name and a matching file', () => {
-    expect(quarantineOf(testOf({ name: 'cart total!', filePath: 'apps/web/test/a.test.ts' }), [ENTRY], TODAY)).toBeUndefined()
-    expect(quarantineOf(testOf({ name: 'cart total', filePath: 'apps/other/test/a.test.ts' }), [ENTRY], TODAY)).toBeUndefined()
+    expect(
+      quarantineOf(
+        testOf({ name: 'cart total!', filePath: 'apps/web/test/a.test.ts' }),
+        [ENTRY],
+        TODAY,
+      ),
+    ).toBeUndefined()
+    expect(
+      quarantineOf(
+        testOf({ name: 'cart total', filePath: 'apps/other/test/a.test.ts' }),
+        [ENTRY],
+        TODAY,
+      ),
+    ).toBeUndefined()
     expect(quarantineOf(testOf({ name: 'cart total' }), [ENTRY], TODAY)).toBeUndefined()
   })
 
@@ -54,8 +66,14 @@ describe('quarantineOf', () => {
 
   it('never quarantines incident regression tests (title or tag)', () => {
     const anyFile = [{ ...ENTRY, file: undefined, name: '@INC-2026-001 cart total' }]
-    expect(quarantineOf(testOf({ name: '@INC-2026-001 cart total' }), anyFile, TODAY)).toBeUndefined()
-    const tagged = testOf({ name: 'cart total', tags: ['@INC-2026-002'], filePath: 'apps/web/test/a.test.ts' })
+    expect(
+      quarantineOf(testOf({ name: '@INC-2026-001 cart total' }), anyFile, TODAY),
+    ).toBeUndefined()
+    const tagged = testOf({
+      name: 'cart total',
+      tags: ['@INC-2026-002'],
+      filePath: 'apps/web/test/a.test.ts',
+    })
     expect(quarantineOf(tagged, [ENTRY], TODAY)).toBeUndefined()
   })
 })
@@ -79,8 +97,16 @@ describe('detectFlaky', () => {
   it('flags tests that passed and failed across runs, or passed after a retry', () => {
     const report = detectFlaky(
       [
-        run('vitest', [{ name: 'mixed', filePath: A }, { name: 'stable', filePath: A }, { name: 'broken', status: 'failed', filePath: A }]),
-        run('vitest', [{ name: 'mixed', status: 'failed', filePath: A }, { name: 'stable', filePath: A }, { name: 'broken', status: 'failed', filePath: A }]),
+        run('vitest', [
+          { name: 'mixed', filePath: A },
+          { name: 'stable', filePath: A },
+          { name: 'broken', status: 'failed', filePath: A },
+        ]),
+        run('vitest', [
+          { name: 'mixed', status: 'failed', filePath: A },
+          { name: 'stable', filePath: A },
+          { name: 'broken', status: 'failed', filePath: A },
+        ]),
         run('playwright', [{ name: 'retried', flaky: true }]),
       ],
       { now },
@@ -99,7 +125,10 @@ describe('detectFlaky', () => {
   it('keeps the same name in different files or tools apart', () => {
     const report = detectFlaky(
       [
-        run('vitest', [{ name: 'x', filePath: 'a.test.ts' }, { name: 'x', filePath: 'b.test.ts', status: 'failed' }]),
+        run('vitest', [
+          { name: 'x', filePath: 'a.test.ts' },
+          { name: 'x', filePath: 'b.test.ts', status: 'failed' },
+        ]),
         run('playwright', [{ name: 'x', filePath: 'a.test.ts', status: 'failed' }]),
       ],
       { now },
@@ -111,8 +140,16 @@ describe('detectFlaky', () => {
   it('marks quarantined tests and orders by failures, then retries, then name', () => {
     const report = detectFlaky(
       [
-        run('vitest', [{ name: 'b', filePath: A, flaky: true }, { name: 'cart total', filePath: A }, { name: 'a', filePath: A, flaky: true }]),
-        run('vitest', [{ name: 'b', filePath: A }, { name: 'cart total', filePath: A, status: 'failed' }, { name: 'a', filePath: A }]),
+        run('vitest', [
+          { name: 'b', filePath: A, flaky: true },
+          { name: 'cart total', filePath: A },
+          { name: 'a', filePath: A, flaky: true },
+        ]),
+        run('vitest', [
+          { name: 'b', filePath: A },
+          { name: 'cart total', filePath: A, status: 'failed' },
+          { name: 'a', filePath: A },
+        ]),
       ],
       { now, quarantine: [ENTRY] },
     )
@@ -142,8 +179,24 @@ describe('renderFlakyMarkdown', () => {
         reports: 2,
         tests: 5,
         flaky: [
-          { tool: 'vitest', name: 'a | b', filePath: 'x.test.ts', runs: 2, passed: 1, failed: 1, retried: 0 },
-          { tool: 'playwright', name: 'q', runs: 2, passed: 2, failed: 0, retried: 1, quarantinedUntil: '2026-12-31' },
+          {
+            tool: 'vitest',
+            name: 'a | b',
+            filePath: 'x.test.ts',
+            runs: 2,
+            passed: 1,
+            failed: 1,
+            retried: 0,
+          },
+          {
+            tool: 'playwright',
+            name: 'q',
+            runs: 2,
+            passed: 2,
+            failed: 0,
+            retried: 1,
+            quarantinedUntil: '2026-12-31',
+          },
         ],
       },
       { runUrl: 'https://ci/run/1' },
@@ -152,7 +205,9 @@ describe('renderFlakyMarkdown', () => {
     expect(md).toContain('테스트 5개 · 리포트 2개 비교 · [실행 보기](https://ci/run/1)')
     expect(md).toContain('| vitest | a \\| b | x.test.ts | 1 / 1 / 0 | - |')
     expect(md).toContain('| playwright | q |  | 2 / 0 / 1 | ~2026-12-31 |')
-    expect(md).toContain(`  { name: "a | b", file: "x.test.ts", issue: 'https://github.com/…/issues/…', until: 'YYYY-MM-DD' },`)
+    expect(md).toContain(
+      `  { name: "a | b", file: "x.test.ts", issue: 'https://github.com/…/issues/…', until: 'YYYY-MM-DD' },`,
+    )
     expect(md).not.toContain('{ name: "q"')
   })
 })

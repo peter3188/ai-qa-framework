@@ -47,7 +47,9 @@ describe('qa flaky', () => {
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('## ⚠️ Flaky 테스트 1건')
-    expect(result.stdout).toContain('| vitest | cart total | apps/web/test/cart.test.ts | 1 / 1 / 0 | - |')
+    expect(result.stdout).toContain(
+      '| vitest | cart total | apps/web/test/cart.test.ts | 1 / 1 / 0 | - |',
+    )
     const report = flakyReportSchema.parse(
       JSON.parse(await readFile(join(cwd, 'reports/flaky/flaky.json'), 'utf8')),
     )
@@ -77,7 +79,16 @@ describe('qa flaky', () => {
 
   it('is wired into the CLI', async () => {
     const result = await run(
-      ['flaky', '--vitest', 'run-1/vitest.json', '--vitest', 'run-2/vitest.json', '--fail-on-flaky', '--out', 'out'],
+      [
+        'flaky',
+        '--vitest',
+        'run-1/vitest.json',
+        '--vitest',
+        'run-2/vitest.json',
+        '--fail-on-flaky',
+        '--out',
+        'out',
+      ],
       cwd,
     )
     expect(result.exitCode).toBe(1)

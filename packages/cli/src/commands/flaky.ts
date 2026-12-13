@@ -29,7 +29,8 @@ export async function flaky(options: FlakyOptions): Promise<CommandResult> {
   const runs: TestRunResult[] = []
   for (const path of options.vitest) runs.push(fromVitestJson(await json(path), { cwd }))
   for (const path of options.playwright) runs.push(fromPlaywrightJson(await json(path), { cwd }))
-  if (runs.length === 0) return { exitCode: 1, stdout: 'qa flaky needs --vitest or --playwright reports\n' }
+  if (runs.length === 0)
+    return { exitCode: 1, stdout: 'qa flaky needs --vitest or --playwright reports\n' }
 
   const report = detectFlaky(runs, {
     quarantine: config.flaky.quarantine,
