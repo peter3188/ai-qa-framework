@@ -135,7 +135,6 @@ describe('projects', () => {
     reports: { unit: unitReports },
   }
 
-
   it('fills defaults for a declared project', () => {
     expect(defineQaConfig({ projects: [android] }).projects).toEqual([
       {
