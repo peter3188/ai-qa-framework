@@ -150,9 +150,13 @@ DoD: 각 형식의 실제 도구 출력 샘플(픽스처)로 어댑터를 검증
 - `apps/sample-android`: Kotlin, 화면 1개, REQ-001 수량 규칙
 - 테스트 구성: JUnit(JVM) + JaCoCo, Maestro E2E(에뮬레이터), PIT mutation
 - 모듈 그래프: Gradle `settings.gradle(.kts)` / `project(":x")`
-- CI: `android.yml` (ubuntu + android-emulator-runner, 영향받을 때만)
+- CI: `ci.yml`의 `android` 잡 (ubuntu + android-emulator-runner, 영향받을 때만) — 별도 워크플로가 아닌 이유는 `docs/multiplatform.md` §4.4
 
 DoD: Android PR에서 G2·G3·G5·G7·추적성(플랫폼 열 Android)이 동작하고, 대시보드에 Android 결과가 표시됨.
+
+진행 (11a, 2026-12-13): 샘플 앱(`:core` JUnit 5·JaCoCo·PIT, `:app` + Maestro 5개 흐름), `qa.config` 선언,
+`qa run --platform`·`--dry-run`, 선언 프로젝트 변경이 npm 전체 실행을 일으키지 않도록 영향 분석 보정, `ci.yml`의 `android` 잡
+(에뮬레이터 E2E는 enforce 선택일 때만). 남은 것(11b): Gradle 모듈 그래프, Gradle wrapper, nightly에 Android 전체 실행.
 
 ## Phase 12 — iOS
 

@@ -188,6 +188,44 @@ describe('computeImpact — fail-safe full runs', () => {
     expect(report.fullRunReasons[0]?.reason).toBe('file outside every workspace')
   })
 
+  it('17b. file inside a declared (non-npm) project → no full run, nothing selected', async () => {
+    const changed = [
+      ...modified('apps/android/core/src/main/kotlin/Quantity.kt'),
+      { path: 'apps/android/app/New.kt', oldPath: 'apps/android/app/Old.kt', status: 'renamed' as const },
+    ]
+    const report = await computeImpact({
+      repoRoot: repo,
+      base: 'origin/main',
+      head: 'HEAD',
+      git: fakeGit(changed),
+      config,
+      requirements: REQUIREMENTS,
+      declaredDirs: ['apps/android'],
+      now: NOW,
+    })
+    expect(selection(report)).toEqual({
+      unit: { 'packages/lib': 'none', 'apps/web': 'none' },
+      e2e: { 'apps/web': 'none' },
+      requirements: [],
+      fullRun: false,
+    })
+    expect(report.changedFiles.map((f) => f.path)).toContain('apps/android/app/New.kt')
+  })
+
+  it('17c. a file moved out of a declared project is still a fail-safe full run', async () => {
+    const report = await computeImpact({
+      repoRoot: repo,
+      base: 'origin/main',
+      head: 'HEAD',
+      git: fakeGit([{ path: 'scripts/x.ts', oldPath: 'apps/android/x.ts', status: 'renamed' }]),
+      config,
+      requirements: REQUIREMENTS,
+      declaredDirs: ['apps/android'],
+      now: NOW,
+    })
+    expect(report.fullRunReasons.length).toBeGreaterThan(0)
+  })
+
   it('18. Nuxt types missing (nuxt prepare not run) → full run', async () => {
     const root = await createRepo(FIXTURE)
     await rm(join(root, 'apps/web/.nuxt'), { recursive: true })

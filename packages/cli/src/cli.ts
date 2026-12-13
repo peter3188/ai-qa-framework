@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util'
+import { platformSchema } from '@aqf/core'
 import { dashboardCollect, dashboardPublish } from './commands/dashboard.ts'
 import { flaky } from './commands/flaky.ts'
 import { gate } from './commands/gate.ts'
@@ -19,8 +20,8 @@ Usage:
   qa impact [--base origin/main] [--head HEAD] [--out reports/impact] [--summary <file>]
   qa impact verify --impact <impact.json> --vitest <report.json>... --playwright <report.json>...
            [--out reports/impact] [--summary <file>] [--strict]
-  qa run unit|e2e --impact <impact.json> [--mode shadow|enforce]
-  qa run mutation --impact <impact.json> [--scope changed|all]
+  qa run unit|e2e --impact <impact.json> [--mode shadow|enforce] [--platform npm,android,…] [--dry-run]
+  qa run mutation --impact <impact.json> [--scope changed|all] [--platform npm,android,…] [--dry-run]
   qa gate --vitest <report.json>... --playwright <report.json>... --lcov <lcov.info>...
           [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
@@ -101,6 +102,8 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       template: { type: 'boolean', default: false },
       'skip-mutation': { type: 'boolean', default: false },
       mode: { type: 'string', default: 'shadow' },
+      platform: { type: 'string' },
+      'dry-run': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
@@ -149,6 +152,19 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     })
   }
 
+  const platforms = values.platform?.split(',').map((p) => p.trim())
+  const badPlatform = platforms?.find((p) => p !== 'npm' && !platformSchema.safeParse(p).success)
+  const runSelection = {
+    ...(platforms ? { platforms } : {}),
+    dryRun: values['dry-run'],
+  }
+
+  if (command === 'run' && badPlatform !== undefined) {
+    return usage(
+      `--platform must list npm or ${platformSchema.options.join(', ')} (got ${badPlatform})`,
+    )
+  }
+
   if (command === 'run' && sub === 'mutation') {
     if (values.scope !== 'changed' && values.scope !== 'all') {
       return usage(`--scope must be changed or all (got ${values.scope})`)
@@ -159,6 +175,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       impact: values.impact ?? 'reports/impact/impact.json',
       mode: 'enforce',
       scope: values.scope,
+      ...runSelection,
     })
   }
 
@@ -171,6 +188,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       kind: sub,
       impact: values.impact ?? 'reports/impact/impact.json',
       mode: values.mode,
+      ...runSelection,
     })
   }
 

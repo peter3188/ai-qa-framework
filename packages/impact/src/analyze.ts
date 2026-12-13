@@ -25,6 +25,11 @@ export interface AnalyzeInput {
   e2eRefs: ReadonlyMap<string, ReadonlySet<string>>
   /** Test files that always run (incident regression tests, docs/qa-strategy.md §7). */
   alwaysRun?: ReadonlySet<string>
+  /**
+   * Directories of non-npm projects declared in qa.config (`projects`). Their changes are not
+   * "outside every workspace": `qa run` runs that project's own commands instead.
+   */
+  declaredDirs?: readonly string[]
   config: ImpactConfig
   now?: Date
 }
@@ -48,7 +53,11 @@ export function analyzeImpact(input: AnalyzeInput): ImpactReport {
     projectFullRun.set(project.dir, [...(projectFullRun.get(project.dir) ?? []), reason])
   }
 
+  const declared = (path: string) =>
+    (input.declaredDirs ?? []).some((dir) => path.startsWith(`${dir}/`))
+
   for (const file of relevant) {
+    if (declared(file.path) && (file.oldPath === undefined || declared(file.oldPath))) continue
     const project = projects.find((p) => within(p, file.path))
     if (matchesAny(file.path, config.fullRun)) {
       fullRunReasons.push({ file: file.path, reason: 'build or dependency configuration changed' })
