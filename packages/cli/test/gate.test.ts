@@ -116,12 +116,23 @@ describe('qa gate', () => {
       ...(pr ? { pr } : {}),
       passed: true,
       metrics: {
-        tests: 1, failedTests: 0, skippedTests: 0, flakyTests: 0, diffCoverage: null,
-        lineCoverage, mutationScore: null, criteriaCoverage: null, selectedUnitTests: null, totalUnitTests: null,
+        tests: 1,
+        failedTests: 0,
+        skippedTests: 0,
+        flakyTests: 0,
+        diffCoverage: null,
+        lineCoverage,
+        mutationScore: null,
+        criteriaCoverage: null,
+        selectedUnitTests: null,
+        totalUnitTests: null,
       },
     })
     const history = async (...runs: ReturnType<typeof run>[]) => {
-      await write('qa-data/index.json', JSON.stringify({ schemaVersion: 1, updatedAt: '2026-12-13T00:00:00.000Z', runs }))
+      await write(
+        'qa-data/index.json',
+        JSON.stringify({ schemaVersion: 1, updatedAt: '2026-12-13T00:00:00.000Z', runs }),
+      )
       return 'qa-data/index.json'
     }
 
@@ -135,15 +146,23 @@ describe('qa gate', () => {
     })
 
     it('passes within the allowed drop and ignores PR runs and runs without coverage', async () => {
-      const baseline = await history(run('5', 'main', 99, 7), run('4', 'main', null), run('3', 'main', 80.5))
+      const baseline = await history(
+        run('5', 'main', 99, 7),
+        run('4', 'main', null),
+        run('3', 'main', 80.5),
+      )
       const result = await gate({ cwd, ...base, baseline })
-      expect(result.stdout).toContain('| ✅ | G6 전체 라인 커버리지 | warn | 80% (기준선 80.5%, 변화 -0.5%p) |')
+      expect(result.stdout).toContain(
+        '| ✅ | G6 전체 라인 커버리지 | warn | 80% (기준선 80.5%, 변화 -0.5%p) |',
+      )
     })
 
     it('notes when the history has no base branch run', async () => {
       const baseline = await history(run('3', 'feature/x', 90))
       const result = await gate({ cwd, ...base, baseline })
-      expect(result.stdout).toContain('> 기준선에 main 브랜치의 커버리지 기록이 없어 G6 비교를 건너뜀')
+      expect(result.stdout).toContain(
+        '> 기준선에 main 브랜치의 커버리지 기록이 없어 G6 비교를 건너뜀',
+      )
       expect(result.stdout).toContain('| ⏭️ | G6')
     })
 
@@ -157,7 +176,9 @@ describe('qa gate', () => {
     it('notes an unreadable history', async () => {
       await write('bad.json', '{"runs": 1}')
       const result = await gate({ cwd, ...base, baseline: 'bad.json' })
-      expect(result.stdout).toContain('> 기준선(qa-data index.json)(bad.json)를 읽지 못해 관련 규칙 건너뜀')
+      expect(result.stdout).toContain(
+        '> 기준선(qa-data index.json)(bad.json)를 읽지 못해 관련 규칙 건너뜀',
+      )
     })
   })
 

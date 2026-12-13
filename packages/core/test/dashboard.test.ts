@@ -158,14 +158,22 @@ describe('baselineLineCoverage', () => {
     passed: true,
     metrics: { ...METRICS, lineCoverage },
   })
-  const index = (...runs: ReturnType<typeof run>[]) => ({ schemaVersion: 1 as const, updatedAt: RUN.createdAt, runs })
+  const index = (...runs: ReturnType<typeof run>[]) => ({
+    schemaVersion: 1 as const,
+    updatedAt: RUN.createdAt,
+    runs,
+  })
 
   it('takes the newest run of the branch that measured coverage', () => {
-    expect(baselineLineCoverage(index(run('main', null), run('main', 81.2), run('main', 70)), 'main')).toBe(81.2)
+    expect(
+      baselineLineCoverage(index(run('main', null), run('main', 81.2), run('main', 70)), 'main'),
+    ).toBe(81.2)
   })
 
   it('skips pull-request runs and other branches', () => {
-    expect(baselineLineCoverage(index(run('main', 99, 4), run('dev', 90), run('main', 75)), 'main')).toBe(75)
+    expect(
+      baselineLineCoverage(index(run('main', 99, 4), run('dev', 90), run('main', 75)), 'main'),
+    ).toBe(75)
     expect(baselineLineCoverage(index(run('dev', 90)), 'main')).toBeUndefined()
     expect(baselineLineCoverage(index(), 'main')).toBeUndefined()
   })
