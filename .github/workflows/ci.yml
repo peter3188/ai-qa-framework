@@ -283,6 +283,11 @@ jobs:
         with:
           name: impact
           path: reports/impact
+      - name: G6 baseline (QA dashboard history in the qa-data branch)
+        run: |
+          if git fetch -q --depth 1 origin qa-data 2> /dev/null; then
+            git show FETCH_HEAD:index.json > "$RUNNER_TEMP/baseline.json" || rm -f "$RUNNER_TEMP/baseline.json"
+          fi
       - name: qa gate
         id: gate
         env:
@@ -297,6 +302,7 @@ jobs:
           for f in apps/*/reports/e2e.json; do [ -f "$f" ] && args+=(--playwright "$f"); done
           [ -f reports/trace/trace.json ] && args+=(--trace reports/trace/trace.json)
           [ -f reports/impact/impact.json ] && args+=(--impact reports/impact/impact.json)
+          [ -s "$RUNNER_TEMP/baseline.json" ] && args+=(--baseline "$RUNNER_TEMP/baseline.json")
           set +e
           npm run qa -- gate "${args[@]}" --jobs "$NEEDS" --base "$BASE" --head HEAD \
             --run-url "$RUN_URL" --summary "$GITHUB_STEP_SUMMARY"
