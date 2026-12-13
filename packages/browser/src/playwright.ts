@@ -99,6 +99,15 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
     return locator.nth(nth)
   }
 
+  /** `button "Save" #2: ` — which element an error is about, so reports can tell them apart. */
+  function subjectOf(action: BrowserAction): string {
+    if (!('ref' in action)) return ''
+    const element = elements.find((e) => e.ref === action.ref)
+    if (!element) return ''
+    const { role, name, nth } = element.locator
+    return `${role}${name === '' ? '' : ` "${name}"`}${nth > 0 ? ` #${nth + 1}` : ''}: `
+  }
+
   function valueOf(value: InputValue): string {
     if (typeof value === 'string') return value
     const secret = env[value.secret]
@@ -228,7 +237,7 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
         return {
           ok: false,
           durationMs: elapsed(),
-          error: clean(firstLine(error)),
+          error: clean(`${subjectOf(action)}${firstLine(error)}`),
           ...(stopReason ? { stop: stopReason } : {}),
         }
       }

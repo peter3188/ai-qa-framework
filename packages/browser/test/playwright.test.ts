@@ -357,6 +357,23 @@ describe('act', () => {
     ])
   })
 
+  it('names the element in the error: role, name and position among equal ones', async () => {
+    const { page, driver } = await openDriver()
+    page.snapshot = '- button "변경"\n- button "변경"\n- textbox'
+    await driver.observe()
+    const failing = async (action: Parameters<typeof driver.act>[0]) => {
+      page.failWith = 'Timeout 5000ms exceeded.'
+      return (await driver.act(action)).error
+    }
+    expect(await failing({ kind: 'click', ref: 'e2' })).toBe(
+      'button "변경" #2: Timeout 5000ms exceeded.',
+    )
+    expect(await failing({ kind: 'fill', ref: 'e3', value: 'x' })).toBe(
+      'textbox: Timeout 5000ms exceeded.',
+    )
+    expect(await failing({ kind: 'reload' })).toBe('Timeout 5000ms exceeded.')
+  })
+
   it('returns the first line of an error instead of throwing', async () => {
     const { page, driver } = await openDriver()
     page.snapshot = '- button "Save"'
@@ -364,7 +381,7 @@ describe('act', () => {
     page.failWith = 'Timeout 5000ms exceeded.'
     const outcome = await driver.act({ kind: 'click', ref: 'e1' })
     expect(outcome.ok).toBe(false)
-    expect(outcome.error).toBe('Timeout 5000ms exceeded.')
+    expect(outcome.error).toBe('button "Save": Timeout 5000ms exceeded.')
     expect(outcome.stop).toBeUndefined()
     expect(await driver.act({ kind: 'click', ref: 'e7' })).toMatchObject({
       ok: false,
