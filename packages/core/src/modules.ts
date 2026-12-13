@@ -3,7 +3,7 @@
  * (docs/multiplatform.md §4.3). Paths are relative to the project directory.
  */
 export interface ProjectModule {
-  /** Build-tool path, e.g. Gradle `:core`. */
+  /** Build-tool name: Gradle path `:core` or SwiftPM target `CartCore`. */
   path: string
   /** Folder of the module, relative to the project; `''` for the root project. */
   dir: string
@@ -19,7 +19,7 @@ export interface ModuleGraph {
 
 /** Reads the module graph of one project. Throws when the build files cannot be understood. */
 export interface ModuleGraphReader {
-  readonly kind: 'gradle'
+  readonly kind: 'gradle' | 'swiftpm'
   read(projectRoot: string): Promise<ModuleGraph>
 }
 

@@ -8,7 +8,11 @@ import type {
   ProcessRunner,
   ProjectConfig,
 } from '@aqf/core'
-import { createGradleModuleGraphReader, selectModules } from '@aqf/impact'
+import {
+  createGradleModuleGraphReader,
+  createSwiftPackageGraphReader,
+  selectModules,
+} from '@aqf/impact'
 import { createProcessRunner, planMutation, planRun, type RunMode, type Step } from '@aqf/runner'
 import { loadQaConfig } from '../config.ts'
 import { readImpactReport } from './impact.ts'
@@ -126,11 +130,15 @@ export function declaredSteps(
 export async function readModuleGraphs(
   cwd: string,
   projects: readonly ProjectConfig[],
-  reader: ModuleGraphReader = createGradleModuleGraphReader(),
+  readers: readonly ModuleGraphReader[] = [
+    createGradleModuleGraphReader(),
+    createSwiftPackageGraphReader(),
+  ],
 ): Promise<Map<string, ModuleGraph | Error>> {
   const graphs = new Map<string, ModuleGraph | Error>()
   for (const project of projects) {
-    if (project.modules?.graph !== reader.kind) continue
+    const reader = readers.find((r) => r.kind === project.modules?.graph)
+    if (!reader) continue
     try {
       graphs.set(project.dir, await reader.read(join(cwd, project.dir)))
     } catch (error) {
