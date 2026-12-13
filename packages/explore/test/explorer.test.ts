@@ -124,7 +124,7 @@ const SITE: Record<string, FakeElement[]> = {
   '/cart': [
     {
       role: 'button',
-      name: 'Checkout',
+      name: 'Continue',
       events: [
         {
           kind: 'response',
@@ -237,7 +237,7 @@ describe('explore (deterministic policy)', () => {
     expect(result.coverage.states).toBe(2)
     expect(result.usage).toMatchObject({ llmCalls: 0, tokens: 0 })
     const clicked = events.flatMap((e) => (e.type === 'act' && e.locator ? [e.locator.name] : []))
-    expect(clicked).toEqual(['Cart', 'Checkout', 'Home'])
+    expect(clicked).toEqual(['Cart', 'Continue', 'Home'])
     expect(site.calls[0]).toBe('open')
     expect(site.calls.at(-1)).toBe('close')
 
@@ -248,12 +248,12 @@ describe('explore (deterministic policy)', () => {
       severity: 'sev3',
       oracle: 'http-5xx',
       actual: `POST ${BASE}/api/order → 500`,
-      steps: ['link "Cart" 클릭', 'button "Checkout" 클릭'],
+      steps: ['link "Cart" 클릭', 'button "Continue" 클릭'],
       actions: [
         { action: { kind: 'click', ref: 'e1' }, locator: { role: 'link', name: 'Cart', nth: 0 } },
         {
           action: { kind: 'click', ref: 'e1' },
-          locator: { role: 'button', name: 'Checkout', nth: 0 },
+          locator: { role: 'button', name: 'Continue', nth: 0 },
         },
       ],
       reproduction: { attempts: 0, reproduced: 0 },

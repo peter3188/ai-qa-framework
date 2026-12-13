@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    name: 'core',
+    name: 'oracle',
     environment: 'node',
     include: ['test/**/*.test.ts'],
     // JSON results feed `qa trace` (requirements traceability).
