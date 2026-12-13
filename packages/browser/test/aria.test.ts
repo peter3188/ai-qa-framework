@@ -51,6 +51,17 @@ describe('parseAriaSnapshot', () => {
     ])
   })
 
+  it('attaches the /url line to the link above it', () => {
+    const elements = parseAriaSnapshot(
+      '- link "Home":\n  - /url: /\n- link "Docs":\n  - /url: "https://docs.test/a b"\n- button "x"\n- /url: /orphan',
+    )
+    expect(elements.map((e) => [e.name, e.url])).toEqual([
+      ['Home', '/'],
+      ['Docs', 'https://docs.test/a b'],
+      ['x', undefined],
+    ])
+  })
+
   it('ignores non-interactive roles and unknown lines', () => {
     expect(parseAriaSnapshot('- heading "A"\n- paragraph: text\nnot a line\n- img "logo"')).toEqual(
       [],

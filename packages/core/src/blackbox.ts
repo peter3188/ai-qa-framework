@@ -210,6 +210,8 @@ export const pageElementSchema = z.object({
   disabled: z.boolean().default(false),
   /** Current value of inputs (masked for password fields). */
   value: z.string().optional(),
+  /** Link target as written in the page (`/cart`, `https://…`), so foreign links can be skipped. */
+  url: z.string().optional(),
 })
 
 export const browserEventSchema = z.discriminatedUnion('kind', [
@@ -328,6 +330,8 @@ export const oracleResultSchema = z.object({
 export interface OracleInput {
   before: Observation | null
   action: BrowserAction | null
+  /** How the action went (a timeout is evidence too); `null` for the first observation. */
+  outcome: ActionOutcome | null
   after: Observation
 }
 

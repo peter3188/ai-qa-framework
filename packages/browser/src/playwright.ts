@@ -207,6 +207,7 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
           name: e.name,
           disabled: e.disabled,
           ...(e.value !== undefined ? { value: e.value } : {}),
+          ...(e.url !== undefined ? { url: e.url } : {}),
         })),
         events,
         ...(observeOptions.screenshot ? { screenshot: observeOptions.screenshot } : {}),

@@ -21,6 +21,8 @@ export const INTERACTIVE_ROLES = new Set([
 ])
 
 // `- role "name" [attr] [attr=value]: value` — the line shape of Playwright's aria snapshot.
+// `- /url: /cart` — the target of the link above it.
+const URL_LINE = /^\s*- \/url: (.*)$/
 const LINE = /^\s*- ([a-z]+)(?: "((?:[^"\\]|\\.)*)")?((?: \[[^\]]*\])*)(?::\s*(.*))?$/
 
 function unquote(text: string): string {
@@ -48,6 +50,12 @@ export function parseAriaSnapshot(snapshot: string): ParsedElement[] {
   const elements: ParsedElement[] = []
   const seen = new Map<string, number>()
   for (const line of snapshot.split('\n')) {
+    const url = URL_LINE.exec(line)
+    const last = elements.at(-1)
+    if (url && last?.role === 'link' && last.url === undefined) {
+      last.url = unquote(url[1] ?? '')
+      continue
+    }
     const match = LINE.exec(line)
     if (!match) continue
     const [, role = '', rawName, attrs = '', rawValue] = match
