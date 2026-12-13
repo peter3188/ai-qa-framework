@@ -168,6 +168,27 @@ LLM이 없거나 예산이 바닥나면 정책 π는 **결정적 휴리스틱**(
 | 오류 추정 | 휴리스틱 카탈로그: 중복 제출, 제출 직후 뒤로가기·새로고침, 두 탭 동시 수정, 긴 문자열·이모지·앞뒤 공백·HTML 특수문자(이스케이프 확인용), 빈 목록·1개·많은 항목, 세션 만료 후 행동, 브라우저 언어·시간대 경계 + **INC 문서의 근본 원인**(`incidents`에서 읽음) | 화면에 맞는 휴리스틱 선택 |
 | 탐색적 | SBTM 차터 + 투어 휴리스틱(기능 투어, 데이터 투어, 뒤로가기 투어, 경계 투어) | 차터 해석·다음 투어 선택·관찰 요약 |
 
+### 4.3.1 검증 힌트 `qa-checks` (B3 구현)
+
+LLM 없이(B3) 수용 기준을 브라우저 검증으로 바꾸기 위해, REQ 문서에 **기계가 읽는 검증 힌트**를 둔다. 자유 문장 AC를 LLM이 힌트로 바꾸는 것은 B4다.
+
+- 위치: REQ 문서의 `## 블랙박스 검증` 절 안 ```` ```qa-checks ```` YAML 블록(스키마 `requirementChecksSchema`, `packages/core/src/blackbox-spec.ts`). 수용 기준 목록과 다른 절이라 `req lint`·추적성에 영향이 없다.
+- 요소는 **역할 + 접근 가능한 이름**(`{ role: button, name: 변경 }`, 정규식은 `/…/`, 링크는 `url` 필터)으로만 가리킨다. 실행 중 현재 화면의 관찰에서 찾으므로 CSS 선택자·고정 스크립트가 없다. 시작 경로와 준비 단계(`setup`)는 힌트가 정한다(상태 그래프 탐색으로 목표 화면을 찾는 것은 B4).
+- 세 가지 형식:
+
+| 형식 | 쓰임 | 생성 |
+|---|---|---|
+| 시나리오(`act` + `expect`) | 동등분할 대표값, 상태전이, 오류 추정 | 1행 |
+| 입력 영역(`field` + `domain`) | 경계값·동등분할. `integer`·`length` 범위는 AC에서, `html`은 실제 입력란의 `min`/`max`/`maxlength`/`required`에서 | `min-1·min·min+1·중간·max-1·max·max+1·큰 값` + 소수·문자·빈 값. AC가 기대를 정하지 않은 클래스는 행을 만들지 않음 |
+| 결정표(`factors` + `rules`) | 조건 조합 | 2요인까지 전체, 3요인 이상 pairwise(결정적 탐욕 알고리즘). 어떤 규칙도 정하지 않은 조합은 행을 만들지 않음 |
+
+- 기대 검사(명세 오라클): `textVisible`·`textHidden`·`valueEquals`·`urlMatches`·`elementState`·`countEquals`·`noChange`(실행 전후 값 비교)·`labeledValue`(용어→값, 예: 할인 → 3,000원)·`ordered`(숫자 순서). 일관성 오라클: `consistency.afterReload`·`afterBack`.
+- `unspecified.acceptedIf`: AC가 정하지 않은 입력(예: 소문자 쿠폰)을 화면이 **받아들이면** `spec-question`(기획 확인 필요), 거부하면(보수적 동작) 통과.
+- 실행: 행마다 데이터 초기화(`resetCommand`) → 새 브라우저 컨텍스트 → 준비 → 검증 단계 → 기대 검사. 실패한 행은 같은 방식으로 `maxReplayAttempts`번 다시 실행하고(LLM 없음), **모두 재현된 결정적 실패만 `confirmed`**(ADR-025). 확정된 행은 준비 단계를 하나씩 빼 보며 최소화한다.
+- 산출물(`.qa/explore/<run>/`): `design.md`(실행 전 설계표), `findings.json`, `results.json`(`[REQ-008:AC2] (explore) …` 형식 `TestRunResult` → `qa trace --results`), `report.md`, 실패 화면 스크린샷.
+- 탐색(explore) 모드의 결함도 같은 Replayer로 재실행한다. 기록된 행동의 `ref`는 낡았으므로 저장된 역할·이름 로케이터로 다시 찾고, 앞부분 행동을 잘라 가며(이분 탐색) 최소화한다.
+- 상태전이 커버리지: 탐색 실행에 `transitionPairs`(연속 전이 쌍 = 1-switch) 수를 기록한다. 쌍을 목표로 후보를 고르는 정책은 B4.
+
 ### 4.4 상태 모델과 중복 행동 방지
 
 - **관찰 정규화**: aria 스냅샷에서 숫자·날짜·ID처럼 바뀌는 텍스트를 자리표시자로 바꾸고, 상호작용 요소(링크·버튼·입력·선택)의 역할·접근 가능한 이름·활성 여부만 남긴다.
@@ -450,6 +471,8 @@ blackbox: {
 | 단계 | 상태 | 비고 |
 |---|---|---|
 | B1 | 구현 (PR #24·#27·B1-3) | core 스키마·안전 함수, Playwright 드라이버·네트워크 가드, 결정적 정책·상태 모델·예산·저널, 일반 오라클 6종, `qa explore run`. 결함 후보는 재실행 전까지 `suspected` |
+| B2 | 구현 (PR #31) | `apps/sample-shop`, 결함 20개, `qa explore eval`, `explore.yml` |
+| B3 | 구현 (PR #34) | `qa-checks`(§4.3.1), design 모드, 명세·일관성 오라클, `spec-question`, Replayer·최소화(탐색·설계 모두), `results.json` → `qa trace --results`, 평가의 재현율 |
 
 ## 11. 패키지·코드 배치
 
@@ -472,7 +495,7 @@ CLI:
 
 ```bash
 qa explore run --env local-sample [--max-steps 60]                 # B1: 결정적 정책 + 일반 오라클
-qa explore run --env local-sample --req REQ-001 --mode design      # 명세 기반 (B3)
+qa explore run --env local-sample --req REQ-008,REQ-009 --max-steps 0   # 명세 기반 (B3): design 행만
 qa explore run --env local-sample --charter charters/checkout.md   # 탐색적
 qa explore resume <run-id> | stop <run-id>
 qa explore replay --finding F-…                                    # 결정적 재실행

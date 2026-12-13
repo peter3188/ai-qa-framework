@@ -112,6 +112,8 @@ npm run qa -- flaky --vitest run1/vitest.json --vitest run2/vitest.json   # 반�
 npm run build:cli                            # 배포용 CLI 번들 → packages/cli/dist (docs/adoption.md)
 npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --base origin/main   # Quality Gate
 npm run qa -- explore run --env <name> --max-steps 60   # (트랙 B) 선언된 테스트 환경 블랙박스 탐색 → .qa/explore/<run>/
+npm run qa -- explore run --env <name> --req REQ-008,REQ-009 --max-steps 0   # (트랙 B3) REQ의 qa-checks로 명세 기반 검증 → design.md · findings.json · results.json
+npm run qa -- trace --vitest <r> --results .qa/explore/<run>/results.json   # 블랙박스 판정을 추적성 매트릭스에 포함
 npm run qa -- explore eval --faults evals/blackbox/faults.yaml --repeat 3   # (트랙 B) 결함 주입 sample-shop 평가 → reports/explore-eval/ (shop을 SHOP_TEST_API=1 로 먼저 실행, explore.yml 참고)
 ```
 
