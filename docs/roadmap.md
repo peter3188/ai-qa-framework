@@ -174,7 +174,15 @@ DoD: Android와 같음 (mutation 제외).
 
 DoD: Unity PR에서 Gate·추적성이 동작하고, REQ-001이 웹·Android·iOS·Unity 4개 플랫폼에서 추적됨.
 
-후속(Phase 14 후보): 언어별 AI 테스트 생성 프로필(Kotlin·Swift·C#), Apartment_survival 저장소에 재사용 워크플로 도입.
+## Phase 14 — Electron · React Native
+
+- `apps/sample-electron`: Vitest + Playwright `_electron`(xvfb) + Stryker
+- `apps/sample-react-native`(Expo): Jest(`jest-junit`) + Stryker jest-runner + Maestro(Phase 11·12 인프라)
+- 변경 영향 분석: RN 플랫폼 확장자, Babel 별칭, Expo Router 라우트
+
+DoD: 두 샘플이 REQ-001을 구현하고, 추적성 매트릭스에 웹·Android·iOS·Unity·Electron·React Native가 모두 표시됨.
+
+후속(Phase 15 후보): 언어별 AI 테스트 생성 프로필(Kotlin·Swift·C#), Apartment_survival 저장소에 재사용 워크플로 도입.
 
 ## 리스크와 대응
 
