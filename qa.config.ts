@@ -2,4 +2,36 @@
 // Changing a Quality Gate threshold needs its own PR that also updates that document.
 import { defineQaConfig } from '@aqf/core'
 
-export default defineQaConfig({})
+export default defineQaConfig({
+  // Non-npm sample apps (docs/multiplatform.md). CI runs each with `qa run --platform <name>`.
+  projects: [
+    {
+      dir: 'apps/sample-android',
+      platform: 'android',
+      commands: {
+        unit: 'gradle --no-daemon :core:test :core:jacocoTestReport',
+        e2e: 'mkdir -p build/maestro && maestro test --format junit --output build/maestro/report.xml .maestro/',
+        mutation: 'gradle --no-daemon :core:pitest',
+      },
+      tests: ['core/src/test/**', '.maestro/**'],
+      reports: {
+        unit: [{ format: 'junit', path: 'core/build/test-results/test/*.xml', tool: 'gradle' }],
+        e2e: [{ format: 'junit', path: 'build/maestro/report.xml', tool: 'maestro' }],
+        coverage: [
+          {
+            format: 'jacoco',
+            path: 'core/build/reports/jacoco/test/jacocoTestReport.xml',
+            sourceRoot: 'core/src/main/kotlin',
+          },
+        ],
+        mutation: [
+          {
+            format: 'pit',
+            path: 'core/build/reports/pitest/mutations.xml',
+            sourceRoot: 'core/src/main/kotlin',
+          },
+        ],
+      },
+    },
+  ],
+})

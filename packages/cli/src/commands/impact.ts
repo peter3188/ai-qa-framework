@@ -35,12 +35,14 @@ export async function impact(options: ImpactOptions): Promise<CommandResult> {
   const { cwd } = options
   // Requirement lint errors are reported by `qa req lint`; impact only needs the components.
   const { requirements } = lintRequirements(await loadRequirementFiles(options.dir, cwd))
+  const config = await loadQaConfig(cwd)
   const report = await computeImpact({
     repoRoot: cwd,
     base: options.base,
     head: options.head,
     git: options.git ?? createGitClient(cwd),
-    config: (await loadQaConfig(cwd)).impact,
+    config: config.impact,
+    declaredDirs: config.projects.map((p) => p.dir),
     requirements,
     ...(options.now ? { now: options.now } : {}),
   })

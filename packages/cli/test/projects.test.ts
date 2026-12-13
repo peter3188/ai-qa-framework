@@ -8,7 +8,7 @@ import { dashboardCollect } from '../src/commands/dashboard.ts'
 import { gate } from '../src/commands/gate.ts'
 import { declaredSteps } from '../src/commands/run.ts'
 import { trace } from '../src/commands/trace.ts'
-import { globFiles, loadDeclaredReports } from '../src/reports.ts'
+import { globFiles, loadDeclaredReports, repoRelative } from '../src/reports.ts'
 
 // Real report shapes (packages/runner/test/fixtures/xml), installed into two declared projects.
 const RUNNER_DIR = dirname(dirname(createRequire(import.meta.url).resolve('@aqf/runner')))
@@ -93,6 +93,41 @@ describe('globFiles', () => {
     ])
     expect(await globFiles(join(cwd, 'apps/android'), 'build/nope.xml')).toEqual([])
     expect(await globFiles(join(cwd, 'apps/missing'), 'out/**/*.xml')).toEqual([])
+  })
+})
+
+describe('repoRelative (test file paths of declared reports)', () => {
+  it('reads relative paths from the project folder', () => {
+    expect(repoRelative('.maestro/cart.yaml', 'apps/android', '/repo')).toBe(
+      'apps/android/.maestro/cart.yaml',
+    )
+    expect(repoRelative('./.maestro/cart.yaml', 'apps/android', '/repo')).toBe(
+      'apps/android/.maestro/cart.yaml',
+    )
+    expect(repoRelative('apps/android/x.kt', 'apps/android', '/repo')).toBe('apps/android/x.kt')
+    expect(repoRelative('apps/android', 'apps/android', '/repo')).toBe('apps/android')
+  })
+
+  it('cuts absolute paths at the checkout or at the project folder', () => {
+    expect(repoRelative('/repo/apps/android/.maestro/a.yaml', 'apps/android', '/repo')).toBe(
+      'apps/android/.maestro/a.yaml',
+    )
+    expect(
+      repoRelative('/home/runner/work/x/x/apps/android/.maestro/a.yaml', 'apps/android', '/repo'),
+    ).toBe('apps/android/.maestro/a.yaml')
+    expect(repoRelative('C:\\ci\\apps\\android\\T.cs', 'apps/android', '/repo')).toBe(
+      'apps/android/T.cs',
+    )
+    expect(repoRelative('/elsewhere/T.kt', 'apps/android', '/repo')).toBe('apps/android')
+  })
+
+  it('applies to loaded reports, so trace.testFiles (apps/**) matches Maestro flows', async () => {
+    await put(
+      'apps/android/build/maestro.xml',
+      '<testsuites><testsuite name="s"><testcase name="[REQ-001:AC1] x" file=".maestro/a.yaml"/></testsuite></testsuites>',
+    )
+    const reports = await loadDeclaredReports(cwd, config().projects)
+    expect(reports.e2e[0]?.results.tests[0]?.filePath).toBe('apps/android/.maestro/a.yaml')
   })
 })
 

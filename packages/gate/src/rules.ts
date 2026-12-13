@@ -1,5 +1,6 @@
 import { matchesGlob } from 'node:path'
 import {
+  inTraceScope,
   mutationScore as scoreOf,
   traceRefsOf,
   type Mutant,
@@ -147,7 +148,7 @@ const INC_ID = /INC-\d{4}-\d{3,}/g
 /** G3: incident regression tests are never removed, skipped or failing. */
 export const incidentProtection: Rule = ({ runs, diff, impactConfig, traceTestFiles }) => {
   const inScope = (path: string | undefined) =>
-    !traceTestFiles || (path !== undefined && traceTestFiles.some((g) => matchesGlob(path, g)))
+    !traceTestFiles || (path !== undefined && inTraceScope(path, traceTestFiles, matchesGlob))
   const problems: string[] = []
   let incidentTests = 0
   for (const run of runs) {

@@ -145,7 +145,7 @@ jobs:
         with:
           name: impact
           path: reports/impact
-      - run: npx --no-install qa run unit --mode "$IMPACT_MODE"
+      - run: npx --no-install qa run unit --platform npm --mode "$IMPACT_MODE"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -187,7 +187,7 @@ jobs:
         with:
           name: impact
           path: reports/impact
-      - run: npx --no-install qa run e2e --mode "$IMPACT_MODE"
+      - run: npx --no-install qa run e2e --platform npm --mode "$IMPACT_MODE"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -222,7 +222,7 @@ jobs:
           name: impact
           path: reports/impact
       - name: qa run mutation
-        run: npx --no-install qa run mutation --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}"
+        run: npx --no-install qa run mutation --platform npm --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}"
       - if: always()
         uses: actions/upload-artifact@v4
         with:

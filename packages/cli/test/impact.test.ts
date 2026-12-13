@@ -196,6 +196,68 @@ describe('qa run', () => {
     expect(calls).toEqual([])
   })
 
+  describe('--platform / --dry-run', () => {
+    beforeEach(async () => {
+      const projects = [
+        { dir: 'apps/android', platform: 'android', commands: { unit: 'gradle test' } },
+      ]
+      await writeFile(
+        join(cwd, 'qa.config.mjs'),
+        `export default ${JSON.stringify({ projects })}\n`,
+      )
+    })
+    const unit = (platforms?: string[], dryRun = false) => {
+      const { calls, runner } = recorder()
+      const options = {
+        cwd,
+        kind: 'unit' as const,
+        impact: 'reports/impact/impact.json',
+        mode: 'shadow' as const,
+        runner,
+        dryRun,
+      }
+      return { calls, result: runTests(platforms ? { ...options, platforms } : options) }
+    }
+
+    it('runs npm workspaces and declared projects when no platform is given', async () => {
+      const { calls, result } = unit()
+      await result
+      expect(calls).toEqual(['/: npm run test:unit', '/apps/android: sh -c gradle test'])
+    })
+
+    it('runs only the listed platforms', async () => {
+      const android = unit(['android'])
+      await android.result
+      expect(android.calls).toEqual(['/apps/android: sh -c gradle test'])
+      const npm = unit(['npm'])
+      await npm.result
+      expect(npm.calls).toEqual(['/: npm run test:unit'])
+      const ios = unit(['ios'])
+      expect((await ios.result).stdout).toContain('nothing selected by the impact analysis')
+    })
+
+    it('prints the plan without running it', async () => {
+      const { calls, result } = unit(['android'], true)
+      expect(await result).toEqual({
+        exitCode: 0,
+        stdout: 'unit: shadow mode, 1 step(s)\n- unit: apps/android (android): sh -c gradle test\n',
+      })
+      expect(calls).toEqual([])
+    })
+
+    it('rejects an unknown platform', async () => {
+      const result = await run(['run', 'unit', '--platform', 'npm,windows'], cwd)
+      expect(result.exitCode).toBe(1)
+      expect(result.stdout).toContain('--platform must list npm or android')
+      expect(result.stdout).toContain('(got windows)')
+    })
+
+    it('passes --platform and --dry-run from the command line', async () => {
+      const result = await run(['run', 'e2e', '--platform', 'android', '--dry-run'], cwd)
+      expect(result).toEqual({ exitCode: 0, stdout: 'e2e: shadow mode, 0 step(s)\n' })
+    })
+  })
+
   it('rejects an unknown mutation scope', async () => {
     const result = await run(['run', 'mutation', '--scope', 'some'], cwd)
     expect(result.stdout).toContain('--scope must be changed or all (got some)')

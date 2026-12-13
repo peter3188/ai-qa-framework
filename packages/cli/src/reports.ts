@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises'
-import { join, matchesGlob, sep } from 'node:path'
+import { isAbsolute, join, matchesGlob, posix as posixPath, relative, sep } from 'node:path'
 import type { MutationRun, ProjectConfig, TestRunResult } from '@aqf/core'
 import { coberturaToLcov, fromJUnitXml, fromNUnitXml, fromPitXml, jacocoToLcov } from '@aqf/runner'
 
@@ -82,13 +82,29 @@ export async function loadDeclaredReports(
       }
     }
 
+    // Test file paths become repository-relative, so trace.testFiles (`apps/**`) and the
+    // dashboard see them like web tests (Maestro writes `file` relative to its cwd, or absolute).
+    const rebase = (run: TestRunResult): TestRunResult => ({
+      ...run,
+      results: {
+        ...run.results,
+        tests: run.results.tests.map((t) =>
+          t.filePath === undefined
+            ? t
+            : { ...t, filePath: repoRelative(t.filePath, project.dir, cwd) },
+        ),
+      },
+    })
+
     for (const kind of ['unit', 'e2e'] as const) {
       for (const spec of project.reports[kind]) {
         const tool = `${project.platform}/${spec.tool ?? spec.format}`
         await each(spec.path, (_path, text) => {
           const options = { tool, defaultFilePath: project.dir }
           out[kind].push(
-            spec.format === 'junit' ? fromJUnitXml(text, options) : fromNUnitXml(text, options),
+            rebase(
+              spec.format === 'junit' ? fromJUnitXml(text, options) : fromNUnitXml(text, options),
+            ),
           )
         })
       }
@@ -129,3 +145,20 @@ export async function loadDeclaredReports(
 export const projectTestGlobs = (projects: readonly ProjectConfig[]) => [
   ...new Set(projects.flatMap((p) => p.tests)),
 ]
+
+/**
+ * A test file path from a report → repository-relative. Relative paths are read from the project
+ * folder; absolute ones (another machine's checkout) are cut at `/<dir>/`, else the project folder.
+ */
+export function repoRelative(file: string, dir: string, cwd: string): string {
+  const path = file.replaceAll('\\', '/')
+  const windows = /^[A-Za-z]:\//.test(path)
+  if (isAbsolute(path) || windows) {
+    const local = windows ? '..' : relative(cwd, path).replaceAll(sep, '/')
+    if (!isAbsolute(local) && !local.startsWith('..')) return local
+    const at = path.lastIndexOf(`/${dir}/`)
+    return at >= 0 ? path.slice(at + 1) : dir
+  }
+  if (path === dir || path.startsWith(`${dir}/`)) return path
+  return posixPath.join(dir, path)
+}

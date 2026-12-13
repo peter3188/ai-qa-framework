@@ -106,12 +106,18 @@ export default {
 - Unity는 `*.asmdef`(JSON)의 `name`·`references`를 읽는다. asmdef 밖의 `Assets/` 변경은 `Assembly-CSharp` 전체로 본다.
 - 빌드 설정(`build.gradle`, `Package.swift`, `ProjectSettings/`, `Packages/manifest.json`) 변경은 전체 실행 대상이다.
 
+현재 구현(Phase 11): `qa.config`의 `projects` 폴더 안 변경은 "워크스페이스 밖 파일" 전체 실행 규칙에서 빠지고,
+그 프로젝트의 명령만 실행 대상이 된다(프로젝트 전체 단위). 프로젝트 폴더 밖으로 옮겨진 파일은 기존처럼 전체 실행이다.
+모듈 단위 판단은 Phase 11b.
+
 ### 4.4 CI
 
-- 플랫폼별 워크플로를 둔다: `android.yml`(ubuntu), `ios.yml`(macOS), `unity.yml`(GameCI).
+- 플랫폼 잡은 `qa run … --platform <name>`으로 자기 플랫폼만 실행한다. npm 잡은 `--platform npm`. `--platform`이 없으면 전부 실행한다(로컬 기본값).
+- `qa run … --dry-run`은 실행 계획(`N step(s)`)만 출력한다. CI는 이것으로 JDK·에뮬레이터 같은 무거운 준비를 건너뛸지 정한다.
+- Android는 별도 `android.yml` 대신 `ci.yml`의 `android` 잡으로 두었다. quality-gate가 같은 실행의 `needs`로 결과를 받아야 G0·G2가 한 번에 판정되기 때문이다(워크플로를 나누면 다른 실행의 artifact를 기다려야 함). iOS·Unity도 같은 방식을 따른다.
 - 각 워크플로는 `qa impact` 결과에서 자기 플랫폼이 영향받았을 때만 무거운 작업(에뮬레이터·시뮬레이터·Unity)을 실행한다.
-- 결과는 공통 artifact 이름 규칙으로 올리고, `ci.yml`의 quality-gate가 모아서 한 번에 판정한다. 플랫폼 잡도 G0의 잡 목록에 들어간다.
-- 재사용 워크플로 `qa.yml`에는 `platforms` 입력을 추가한다.
+- 결과는 `<platform>-reports` artifact로 올리고, `ci.yml`의 quality-gate가 모아서 한 번에 판정한다. 플랫폼 잡도 G0의 잡 목록에 들어간다.
+- 재사용 워크플로 `qa.yml`은 지금 npm만 실행한다(`--platform npm`). 플랫폼 입력(`platforms`)은 iOS·Unity까지 패턴이 굳은 뒤 추가한다.
 
 ## 5. 추적성 ID 표기 (플랫폼별)
 

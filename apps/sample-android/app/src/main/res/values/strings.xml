@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AQF Sample Cart</string>
+    <string name="item_name">샘플 상품</string>
+    <string name="quantity_hint">수량</string>
+    <string name="apply">변경</string>
+</resources>

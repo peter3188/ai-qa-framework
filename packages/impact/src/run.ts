@@ -10,6 +10,8 @@ export interface ImpactOptions {
   git: GitClient
   config: ImpactConfig
   requirements: readonly RequirementComponents[]
+  /** Non-npm project directories from qa.config `projects` (see AnalyzeInput.declaredDirs). */
+  declaredDirs?: readonly string[]
   read?: (path: string) => Promise<string>
   now?: Date
 }
@@ -50,6 +52,7 @@ export async function computeImpact(options: ImpactOptions): Promise<ImpactRepor
     requirements: options.requirements,
     e2eRefs,
     alwaysRun,
+    ...(options.declaredDirs ? { declaredDirs: options.declaredDirs } : {}),
     config: options.config,
     ...(options.now ? { now: options.now } : {}),
   })

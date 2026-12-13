@@ -1,0 +1,22 @@
+# [REQ-001:AC5] 올바른 값을 다시 입력하면 오류가 사라진다
+appId: dev.aqf.sample.android
+name: '[REQ-001:AC5] 올바른 값을 다시 입력하면 오류가 사라진다'
+tags:
+  - REQ-001:AC5
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: 'quantity_input'
+- inputText: '0'
+- tapOn:
+    id: 'apply'
+- assertVisible: '수량은 1 이상이어야 합니다'
+- tapOn:
+    id: 'quantity_input'
+- eraseText
+- inputText: '12'
+- tapOn:
+    id: 'apply'
+- assertVisible: '수량: 12'
+- assertNotVisible: '수량은 1 이상이어야 합니다'

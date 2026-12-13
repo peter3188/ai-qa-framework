@@ -107,7 +107,7 @@ jobs:
         with:
           name: impact
           path: reports/impact
-      - run: npm run qa -- run unit --mode "$IMPACT_MODE"
+      - run: npm run qa -- run unit --platform npm --mode "$IMPACT_MODE"
       - if: always() && matrix.node == 24
         uses: actions/upload-artifact@v4
         with:
@@ -143,7 +143,7 @@ jobs:
         with:
           name: impact
           path: reports/impact
-      - run: npm run qa -- run e2e --mode "$IMPACT_MODE"
+      - run: npm run qa -- run e2e --platform npm --mode "$IMPACT_MODE"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -182,7 +182,7 @@ jobs:
           path: reports/impact
       # PRs mutate only the changed files (fast); pushes to main mutate everything.
       - name: qa run mutation
-        run: npm run qa -- run mutation --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}"
+        run: npm run qa -- run mutation --platform npm --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -192,11 +192,102 @@ jobs:
             apps/*/reports/mutation/
           retention-days: 14
 
+  # Android sample app (docs/multiplatform.md §4, Phase 11). Runs what `qa run --platform android`
+  # selects: unit + JaCoCo + PIT on Gradle, then Maestro E2E on an emulator. The emulator costs
+  # ~10 min, so E2E always uses the enforce selection (only when apps/sample-android changed or a
+  # fail-safe full run applies), even while the npm jobs run in shadow mode.
+  android:
+    name: android (gradle · maestro)
+    needs: impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GRADLE_VERSION: 9.9.1
+      MAESTRO_VERSION: 2.13.0
+      MUTATION_SCOPE: ${{ github.event_name == 'pull_request' && 'changed' || 'all' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - name: Plan (qa run --dry-run)
+        id: plan
+        run: |
+          steps() {
+            local out
+            out=$(npm run -s qa -- run "$@" --platform android --dry-run)
+            printf '%s\n' "$out" >> "$RUNNER_TEMP/plan.txt"
+            [[ "${out%%$'\n'*}" == *' 0 step(s)' ]] && echo false || echo true
+          }
+          {
+            echo "unit=$(steps unit --mode "$IMPACT_MODE")"
+            echo "mutation=$(steps mutation --scope "$MUTATION_SCOPE")"
+            echo "e2e=$(steps e2e --mode enforce)"
+          } >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/plan.txt"
+      - if: steps.plan.outputs.unit == 'true' || steps.plan.outputs.mutation == 'true' || steps.plan.outputs.e2e == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: steps.plan.outputs.unit == 'true' || steps.plan.outputs.mutation == 'true' || steps.plan.outputs.e2e == 'true'
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: qa run unit (JUnit + JaCoCo)
+        if: steps.plan.outputs.unit == 'true'
+        run: npm run qa -- run unit --platform android --mode "$IMPACT_MODE"
+      - name: qa run mutation (PIT)
+        if: steps.plan.outputs.mutation == 'true'
+        run: npm run qa -- run mutation --platform android --scope "$MUTATION_SCOPE"
+      - name: Build the debug APK
+        if: steps.plan.outputs.e2e == 'true'
+        working-directory: apps/sample-android
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Enable KVM (hardware-accelerated emulator)
+        if: steps.plan.outputs.e2e == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install Maestro CLI
+        if: steps.plan.outputs.e2e == 'true'
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: qa run e2e (Maestro on an emulator)
+        if: steps.plan.outputs.e2e == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: adb install -r apps/sample-android/app/build/outputs/apk/debug/app-debug.apk && npm run qa -- run e2e --platform android --mode enforce
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          # settings.gradle.kts keeps the artifact root at apps/sample-android.
+          path: |
+            apps/sample-android/settings.gradle.kts
+            apps/sample-android/core/build/test-results/
+            apps/sample-android/core/build/reports/
+            apps/sample-android/build/maestro/
+          retention-days: 14
+
   trace:
     name: trace (requirements)
     # Still report traceability when tests fail; skip only if a test job never ran.
     if: always() && needs.unit.result != 'skipped' && needs.e2e.result != 'skipped'
-    needs: [impact, unit, e2e]
+    needs: [impact, unit, e2e, android]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -216,6 +307,12 @@ jobs:
         with:
           name: e2e-reports
           path: apps
+      # qa.config.ts `projects` reports (JUnit XML) are read from here by qa trace / gate.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: android-reports
+          path: apps/sample-android
       - uses: actions/download-artifact@v4
         with:
           name: impact
@@ -245,7 +342,7 @@ jobs:
   quality-gate:
     name: quality-gate
     if: always()
-    needs: [static, impact, unit, e2e, mutation, trace]
+    needs: [static, impact, unit, e2e, mutation, android, trace]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -273,6 +370,11 @@ jobs:
         with:
           name: e2e-reports
           path: apps
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: android-reports
+          path: apps/sample-android
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:

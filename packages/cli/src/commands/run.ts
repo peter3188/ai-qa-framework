@@ -13,6 +13,13 @@ export interface RunOptions {
   mode: RunMode
   /** Mutation only: `changed` files of the PR, or `all`. */
   scope?: 'changed' | 'all'
+  /**
+   * Which projects to run: `npm` (the npm workspaces) and/or platforms of qa.config `projects`
+   * (`android`, `ios`, …). Unset = everything. Lets each CI job run only what its runner can build.
+   */
+  platforms?: readonly string[]
+  /** Print the plan (`N step(s)` and the steps) without running anything. */
+  dryRun?: boolean
   runner?: ProcessRunner
 }
 
@@ -61,23 +68,34 @@ export function declaredSteps(
 /** `qa run unit|e2e` — runs tests according to an impact report. */
 export async function runTests(options: RunOptions): Promise<CommandResult> {
   const report = await readImpactReport(options.cwd, options.impact)
-  let steps: Step[]
-  if (options.kind === 'mutation') {
+  const wants = (platform: string) => !options.platforms || options.platforms.includes(platform)
+  const steps: Step[] = []
+  if (!wants('npm')) {
+    // Only the declared projects below.
+  } else if (options.kind === 'mutation') {
     const dirs = report.unit.projects.map((p) => p.dir)
-    steps = planMutation(report, {
-      scope: options.scope ?? 'changed',
-      mutate: await strykerTargets(options.cwd, dirs),
-      matches: matchesGlob,
-    })
+    steps.push(
+      ...planMutation(report, {
+        scope: options.scope ?? 'changed',
+        mutate: await strykerTargets(options.cwd, dirs),
+        matches: matchesGlob,
+      }),
+    )
   } else {
-    steps = planRun(report, options.kind, options.mode)
+    steps.push(...planRun(report, options.kind, options.mode))
   }
-  steps.push(...declaredSteps((await loadQaConfig(options.cwd)).projects, report, options))
+  const projects = (await loadQaConfig(options.cwd)).projects.filter((p) => wants(p.platform))
+  steps.push(...declaredSteps(projects, report, options))
   const runner = options.runner ?? createProcessRunner()
   const mode =
     options.kind === 'mutation' ? `${options.scope ?? 'changed'} scope` : `${options.mode} mode`
   const lines = [`${options.kind}: ${mode}, ${steps.length} step(s)`]
   let exitCode = 0
+
+  if (options.dryRun) {
+    lines.push(...steps.map((step) => `- ${step.label}: ${step.command} ${step.args.join(' ')}`))
+    return { exitCode: 0, stdout: `${lines.join('\n')}\n` }
+  }
 
   for (const step of steps) {
     process.stdout.write(`\n▶ ${step.label}: ${step.command} ${step.args.join(' ')}\n`)

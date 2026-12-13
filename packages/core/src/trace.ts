@@ -6,6 +6,20 @@
  * Identifier form:  `REQ_001_AC2`, `INC_2026_001` for languages whose test names must be
  *                   identifiers (XCTest methods, Kotlin, C#; docs/multiplatform.md §5)
  */
+/**
+ * Whether a test file is inside the trace scope (`trace.testFiles`). Globs skip dot folders, but
+ * test tools keep tests in them (Maestro's `.maestro/`), so the path is also tried without the dots.
+ * `matches` is `path.matchesGlob` (core stays free of Node APIs; the dashboard bundles it).
+ */
+export function inTraceScope(
+  path: string,
+  globs: readonly string[],
+  matches: (path: string, glob: string) => boolean,
+): boolean {
+  const undotted = path.replaceAll(/(^|\/)\./g, '$1')
+  return globs.some((glob) => matches(path, glob) || matches(undotted, glob))
+}
+
 export interface TraceRef {
   id: string
   /** Acceptance criterion id such as `AC2`, when the reference names one. */

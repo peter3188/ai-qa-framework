@@ -1,0 +1,15 @@
+# [REQ-001:AC3] 99 초과면 오류를 표시하고 수량을 유지한다
+appId: dev.aqf.sample.android
+name: '[REQ-001:AC3] 99 초과면 오류를 표시하고 수량을 유지한다'
+tags:
+  - REQ-001:AC3
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: 'quantity_input'
+- inputText: '100'
+- tapOn:
+    id: 'apply'
+- assertVisible: '수량은 99 이하여야 합니다'
+- assertVisible: '수량: 1'

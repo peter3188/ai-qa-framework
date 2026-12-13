@@ -1,5 +1,12 @@
+import { matchesGlob } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { extractTraceIds, extractTraceRefs, parseTraceTag, traceRefsOf } from '../src/index.ts'
+import {
+  extractTraceIds,
+  extractTraceRefs,
+  inTraceScope,
+  parseTraceTag,
+  traceRefsOf,
+} from '../src/index.ts'
 
 describe('extractTraceRefs', () => {
   it.each([
@@ -92,5 +99,21 @@ describe('identifier form (docs/multiplatform.md §5)', () => {
     expect(parseTraceTag('@INC_2026_003')).toEqual({ id: 'INC-2026-003' })
     expect(parseTraceTag('smoke REQ_001')).toBeUndefined()
     expect(parseTraceTag('slow')).toBeUndefined()
+  })
+})
+
+describe('inTraceScope', () => {
+  it('matches files in dot folders such as .maestro/ that globs skip', () => {
+    expect(matchesGlob('apps/android/.maestro/a.yaml', 'apps/**')).toBe(false)
+    expect(inTraceScope('apps/android/.maestro/a.yaml', ['apps/**'], matchesGlob)).toBe(true)
+    expect(inTraceScope('apps/web/e2e/a.spec.ts', ['apps/**'], matchesGlob)).toBe(true)
+    expect(inTraceScope('apps/android/.maestro/a.yaml', ['apps/*/.maestro/*'], matchesGlob)).toBe(
+      true,
+    )
+  })
+
+  it('still rejects files outside the globs', () => {
+    expect(inTraceScope('packages/core/.x/a.ts', ['apps/**'], matchesGlob)).toBe(false)
+    expect(inTraceScope('packages/a.ts', [], matchesGlob)).toBe(false)
   })
 })

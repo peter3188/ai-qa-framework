@@ -1,6 +1,6 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, matchesGlob, resolve } from 'node:path'
-import { traceReportSchema, type TestRunResult } from '@aqf/core'
+import { inTraceScope, traceReportSchema, type TestRunResult } from '@aqf/core'
 import {
   buildTraceReport,
   hasErrors,
@@ -16,7 +16,7 @@ import { formatIssues, type CommandResult } from './req-lint.ts'
 /** Keeps only tests whose file matches one of the globs. */
 export function scopeRun(run: TestRunResult, globs: readonly string[]): TestRunResult {
   const tests = run.results.tests.filter(
-    (t) => t.filePath !== undefined && globs.some((g) => matchesGlob(t.filePath as string, g)),
+    (t) => t.filePath !== undefined && inTraceScope(t.filePath, globs, matchesGlob),
   )
   return {
     results: { ...run.results, tests, summary: { ...run.results.summary, tests: tests.length } },
