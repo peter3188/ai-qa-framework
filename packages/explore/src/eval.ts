@@ -63,7 +63,7 @@ export function evalRunOf(
       const label = labels[f.id]
       const matched =
         label !== undefined ? label : fault && matchesFault(fault, finding) ? fault.id : null
-      return { id: f.id, verdict: f.verdict, ...finding, matched }
+      return { id: f.id, verdict: f.verdict, ...finding, matched, reproduction: f.reproduction }
     }),
   }
 }
@@ -111,6 +111,11 @@ export function summarize(
       ),
     )
   const detectedRuns = sum(faults.map((f) => f.detected))
+  const replayed = runs
+    .flatMap((r) => r.findings)
+    .filter((f) => f.reproduction !== undefined && f.reproduction.attempts > 0)
+  const reproducedAll = (f: EvalRun['findings'][number]) =>
+    f.reproduction !== undefined && f.reproduction.reproduced === f.reproduction.attempts
   const steps = sum(runs.map((r) => r.usage.steps))
 
   const metrics: EvalMetrics = {
@@ -133,7 +138,8 @@ export function summarize(
     redetectionRate: round(
       ratio(sum(detectedOnce.map((f) => f.detected)), sum(detectedOnce.map((f) => f.repeats))),
     ),
-    reproductionRate: null,
+    // Reported findings that were replayed: how many came back on every replay (§10.3).
+    reproductionRate: round(ratio(replayed.filter(reproducedAll).length, replayed.length)),
     verdictAccuracy: round(ratio(sum(faults.map((f) => f.verdictCorrect)), detectedRuns)),
     cost: {
       runs: runs.length,
@@ -166,7 +172,7 @@ export function renderEvalMarkdown(report: EvalReport): string {
     `| 결함 실행의 매칭 안 된 발견 비율 | ${pct(m.unmatchedRate)} |`,
     `| 대조군 실행당 발견 (확정 / 의심 / 기획 확인) | ${num(m.controlFindingsPerRun.confirmed)} / ${num(m.controlFindingsPerRun.suspected)} / ${num(m.controlFindingsPerRun['spec-question'])} |`,
     `| 재탐지율 (반복 간) | ${pct(m.redetectionRate)} |`,
-    `| 재현율 (재실행) | ${m.reproductionRate === null ? '측정 안 함 (Replayer는 B3)' : pct(m.reproductionRate)} |`,
+    `| 재현율 (재실행) | ${m.reproductionRate === null ? '재실행한 발견 없음' : pct(m.reproductionRate)} |`,
     `| 판정 정확도 | ${pct(m.verdictAccuracy)} |`,
     `| 비용 | 실행 ${m.cost.runs}회 · 단계 ${m.cost.steps} (실행당 ${num(m.cost.meanStepsPerRun)}) · ${Math.round(m.cost.wallMs / 1000)}초 · LLM 호출 ${m.cost.llmCalls} · 토큰 ${m.cost.tokens} |`,
     '',

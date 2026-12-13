@@ -4,13 +4,15 @@
 # expected = the verdict a correct agent gives (§5.3). heldOut = measured, never used for tuning.
 # detect = how a finding is recognised as the fault: the oracle that reports it, and regular
 # expressions on the page URL / the symptom. Oracles named `specification`, `consistency` and
-# `spec-question` arrive with B3/B4; until then those faults cannot be detected (baseline).
+# `spec-question` arrive with B3 (design mode, requirements below).
 version: 1
 target:
   environment: sample-shop
   apply: "node apps/sample-shop/scripts/shop.mjs faults '{faults}' {seed}"
   allowRisky: true
   maxSteps: 150
+  # Design mode (B3): the ```qa-checks rows of these requirements run after the exploration.
+  requirements: [REQ-006, REQ-007, REQ-008, REQ-009, REQ-010]
 
 faults:
   # ---- visible to the generic oracles of B1

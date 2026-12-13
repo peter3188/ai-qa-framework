@@ -197,8 +197,9 @@ describe('qa explore eval', () => {
       suspected: 0,
       'spec-question': 0,
     })
-    // Nothing is confirmed without replay (ADR-025), so the expected verdict is never met yet.
-    expect(report.metrics.verdictAccuracy).toBe(0)
+    // Every finding came back on every replay without the LLM → confirmed (ADR-025).
+    expect(report.metrics.verdictAccuracy).toBe(1)
+    expect(report.metrics.reproductionRate).toBe(1)
     expect(report.metrics.cost.llmCalls).toBe(0)
     expect(
       await readFile(join(cwd, 'reports/explore-eval/runs/eval-f01-r1/run.json'), 'utf8'),
@@ -298,8 +299,8 @@ describe('qa explore eval (command line)', () => {
       (await run(['explore', 'eval', '--faults', 'faults.yaml', '--repeat', 'x'], cwd)).stdout,
     ).toContain('--repeat must be a positive integer (got x)')
     expect(
-      (await run(['explore', 'eval', '--faults', 'faults.yaml', '--max-steps', '0'], cwd)).stdout,
-    ).toContain('--max-steps must be a positive integer (got 0)')
+      (await run(['explore', 'eval', '--faults', 'faults.yaml', '--max-steps', '2.5'], cwd)).stdout,
+    ).toContain('--max-steps must be 0 or a positive integer (got 2.5)')
     expect(
       (await run(['explore', 'eval', 'merge', '--faults', 'faults.yaml'], cwd)).stdout,
     ).toContain('explore eval merge needs eval.json files')

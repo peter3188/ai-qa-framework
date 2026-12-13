@@ -1,5 +1,6 @@
 import {
   decideRequest,
+  fieldConstraintsSchema,
   hostOf,
   isHostAllowed,
   observationSchema,
@@ -7,6 +8,7 @@ import {
   type BrowserAction,
   type BrowserDriver,
   type BrowserEvent,
+  type FieldConstraints,
   type InputValue,
   type Locator,
   type Observation,
@@ -173,7 +175,7 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
         return
       }
       case 'click':
-        return target(action.ref).click()
+        return target(action.ref).click(action.count ? { clickCount: action.count } : undefined)
       case 'hover':
         return target(action.ref).hover()
       case 'fill':
@@ -201,6 +203,11 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
     name: 'playwright',
 
     async open(env: ResolvedEnvironment) {
+      // A driver may be reopened for every design row and replay: start clean each time.
+      stopReason = undefined
+      events = []
+      elements = []
+      secrets.clear()
       environment = env
       browser = await launch()
       context = await browser.newContext({ baseURL: env.baseUrl, serviceWorkers: 'block' })
@@ -293,6 +300,38 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
 
     locatorOf(ref: string): Locator | undefined {
       return elements.find((e) => e.ref === ref)?.locator
+    },
+
+    async constraintsOf(ref: string): Promise<FieldConstraints | undefined> {
+      if (!elements.some((e) => e.ref === ref)) return undefined
+      try {
+        const raw = await target(ref).evaluate((node) => {
+          // No DOM lib in this package: only the two attribute methods are needed.
+          const el = node as unknown as {
+            getAttribute(name: string): string | null
+            hasAttribute(name: string): boolean
+          }
+          const num = (name: string) => {
+            const v = el.getAttribute(name)
+            return v === null || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v)
+          }
+          return {
+            type: el.getAttribute('type') ?? undefined,
+            required: el.hasAttribute('required'),
+            min: num('min'),
+            max: num('max'),
+            step: num('step'),
+            minLength: num('minlength'),
+            maxLength: num('maxlength'),
+            pattern: el.getAttribute('pattern') ?? undefined,
+          }
+        })
+        return fieldConstraintsSchema.parse(
+          Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined)),
+        )
+      } catch {
+        return undefined
+      }
     },
 
     async startTrace() {

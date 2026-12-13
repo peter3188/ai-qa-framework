@@ -1,6 +1,11 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, matchesGlob, resolve } from 'node:path'
-import { inTraceScope, traceReportSchema, type TestRunResult } from '@aqf/core'
+import {
+  inTraceScope,
+  testRunResultSchema,
+  traceReportSchema,
+  type TestRunResult,
+} from '@aqf/core'
 import {
   buildTraceReport,
   hasErrors,
@@ -28,6 +33,8 @@ export interface TraceOptions {
   dir: string
   vitest: string[]
   playwright: string[]
+  /** Normalized results (core TestRunResult JSON), e.g. `results.json` of `qa explore run`. */
+  results?: string[]
   out: string
   /** File to append the Markdown to, e.g. $GITHUB_STEP_SUMMARY. */
   summary?: string
@@ -65,6 +72,10 @@ export async function trace(options: TraceOptions): Promise<CommandResult> {
   // Only tests inside the trace scope count (framework tests use REQ ids as test data).
   const scope = (await loadQaConfig(cwd)).trace.testFiles
   const scoped = runs.map((run) => scopeRun(run, scope))
+  // Normalized results name requirements directly (black-box rows have no test file): no scope.
+  for (const path of options.results ?? []) {
+    scoped.push(testRunResultSchema.parse(await readJson(cwd, path)))
+  }
 
   const report = traceReportSchema.parse(buildTraceReport(requirements, scoped, options.now))
   const markdown = renderTraceMarkdown(report)

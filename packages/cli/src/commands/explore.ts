@@ -1,15 +1,43 @@
-import { appendFile, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
+  CHECKS_FENCE,
   checkEnvironment,
+  checksBlockOf,
+  explorationRunSchema,
+  requirementChecksSchema,
+  testRunResultSchema,
   type BlackboxConfig,
   type BrowserDriver,
   type ExplorationRun,
+  type Finding,
   type ProcessRunner,
+  type TestRunResult,
 } from '@aqf/core'
-import { createFileStore, explore, renderRunMarkdown, type Judge } from '@aqf/explore'
-import { checkAll, findingKey, genericOracles, verdictOf } from '@aqf/oracle'
+import {
+  createFileStore,
+  designTestRun,
+  explore,
+  minimizeFinding,
+  renderDesignMarkdown,
+  renderRunMarkdown,
+  replayFinding,
+  runDesign,
+  type DesignJudge,
+  type DesignRunResult,
+  type Judge,
+  type RequirementSpec,
+} from '@aqf/explore'
+import {
+  checkAll,
+  evaluateExpectations,
+  evaluateUnspecified,
+  findingKey,
+  genericOracles,
+  verdictOf,
+} from '@aqf/oracle'
 import { createProcessRunner } from '@aqf/runner'
+import { parse as parseYaml } from 'yaml'
 import { loadQaConfig } from '../config.ts'
 import type { CommandResult } from './req-lint.ts'
 
@@ -20,6 +48,8 @@ export interface ExploreRunOptions {
   out?: string
   runId?: string
   maxSteps?: number
+  /** Design mode: requirements whose ```qa-checks rows run after the exploration. */
+  requirements?: readonly string[]
   summary?: string
   /** For tests: a driver instead of Playwright. */
   driver?: BrowserDriver
@@ -58,6 +88,38 @@ export const genericJudge: Judge = {
   key: findingKey,
 }
 
+/** Generic + specification + consistency oracles for design rows (track B3). */
+export const designJudge: DesignJudge = {
+  ...genericJudge,
+  verdictOf: (result, reproduction) => verdictOf(result, reproduction),
+  expect: (expectations, ctx) => evaluateExpectations(expectations, ctx),
+  unspecified: (acceptedIf, title, ctx) => evaluateUnspecified(acceptedIf, title, ctx),
+}
+
+/**
+ * The verification hints (```qa-checks) of requirement documents. A requirement without hints
+ * is an error: design mode cannot test what it cannot reach.
+ */
+export async function loadRequirementSpecs(
+  cwd: string,
+  ids: readonly string[],
+  dir = 'requirements',
+): Promise<RequirementSpec[]> {
+  const specs: RequirementSpec[] = []
+  for (const id of ids) {
+    if (!/^REQ-\d{3,}$/.test(id)) throw new Error(`not a requirement id: ${id}`)
+    const markdown = await readFile(resolve(cwd, dir, `${id}.md`), 'utf8')
+    const block = checksBlockOf(markdown)
+    if (block === undefined) throw new Error(`${id}: no \`\`\`${CHECKS_FENCE} block (docs/blackbox-qa.md §4.3)`)
+    const parsed = requirementChecksSchema.safeParse(parseYaml(block))
+    if (!parsed.success) {
+      throw new Error(`${id}: invalid ${CHECKS_FENCE}: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
+    }
+    specs.push({ requirement: id, checks: parsed.data })
+  }
+  return specs
+}
+
 export interface ExplorationOptions {
   cwd: string
   config: BlackboxConfig
@@ -65,7 +127,10 @@ export interface ExplorationOptions {
   /** Folder for runs, relative to cwd. */
   out: string
   runId: string
+  /** Exploration steps; 0 = design rows only. */
   maxSteps?: number
+  /** Requirements to test in design mode (their ```qa-checks blocks). */
+  requirements?: readonly string[]
   /** Charter permission for irreversible actions (mutable environments that are reset). */
   allowRisky?: boolean
   driver?: BrowserDriver
@@ -74,11 +139,22 @@ export interface ExplorationOptions {
 }
 
 export type ExplorationResult =
-  { ok: true; run: ExplorationRun; dir: string } | { ok: false; reasons: string[] }
+  | { ok: true; run: ExplorationRun; dir: string; design?: TestRunResult }
+  | { ok: false; reasons: string[] }
+
+const countVerdicts = (findings: readonly Finding[], pass: number, notVerified: number) => ({
+  confirmed: findings.filter((f) => f.verdict === 'confirmed').length,
+  suspected: findings.filter((f) => f.verdict === 'suspected').length,
+  'spec-question': findings.filter((f) => f.verdict === 'spec-question').length,
+  pass,
+  'not-verified': notVerified,
+})
 
 /**
  * One exploration of a declared environment: the safety check, the reset before and after, the
- * deterministic explorer with the generic oracles, and `report.md`. Shared by `run` and `eval`.
+ * deterministic explorer with the generic oracles, replays of its findings (ADR-025), the design
+ * rows of the given requirements (track B3), and `report.md`, `findings.json`, `design.md`,
+ * `results.json`. Shared by `run` and `eval`.
  */
 export async function runExploration(options: ExplorationOptions): Promise<ExplorationResult> {
   const { config } = options
@@ -98,6 +174,12 @@ export async function runExploration(options: ExplorationOptions): Promise<Explo
   if (!/^[\w-]+$/.test(options.runId)) {
     return { ok: false, reasons: [`run id must be letters, digits, _ or -: ${options.runId}`] }
   }
+  let specs: RequirementSpec[] = []
+  try {
+    specs = await loadRequirementSpecs(options.cwd, options.requirements ?? [])
+  } catch (error) {
+    return { ok: false, reasons: [(error as Error).message] }
+  }
 
   const reset = async (when: string) => {
     if (!environment.resetCommand) return true
@@ -116,20 +198,126 @@ export async function runExploration(options: ExplorationOptions): Promise<Explo
     ...config.budgets,
     ...(options.maxSteps !== undefined ? { maxSteps: options.maxSteps } : {}),
   }
-  const run = await explore({
-    runId: options.runId,
+  const driver = options.driver ?? (await playwrightDriver())
+  const now = options.now ?? (() => new Date())
+  const started = now().getTime()
+
+  // ---- 1. Exploration with the generic oracles (skipped with --max-steps 0).
+  let run: ExplorationRun | undefined
+  if (budgets.maxSteps > 0) {
+    run = await explore({
+      runId: options.runId,
+      environment,
+      driver,
+      judge: genericJudge,
+      store,
+      budgets,
+      artifactPath: store.artifactPath,
+      ...(options.allowRisky ? { candidateOptions: { allowRisky: true } } : {}),
+      now,
+    })
+  }
+
+  // ---- 2. Replay every exploration finding without the LLM; confirm only full reproductions.
+  const replay = {
     environment,
-    driver: options.driver ?? (await playwrightDriver()),
+    driver,
     judge: genericJudge,
-    store,
-    budgets,
-    artifactPath: store.artifactPath,
-    ...(options.allowRisky ? { candidateOptions: { allowRisky: true } } : {}),
-    ...(options.now ? { now: options.now } : {}),
-  })
+    reset: () => reset('replay'),
+    attempts: budgets.maxReplayAttempts,
+  }
+  let replaySteps = 0
+  const explored: Finding[] = []
+  for (const finding of run?.findings ?? []) {
+    const reproduction = await replayFinding(finding, replay)
+    replaySteps += reproduction.steps
+    const verdict = verdictOf(
+      {
+        oracle: finding.oracle,
+        kind: 'generic',
+        passed: false,
+        expected: finding.expected,
+        source: finding.source,
+        actual: finding.actual,
+        deterministic: finding.severity === 'sev3',
+        environmentError: false,
+      },
+      reproduction,
+    )
+    let actions = finding.actions
+    let steps = finding.steps
+    if (verdict === 'confirmed' && actions.length > 1) {
+      const minimized = await minimizeFinding(finding, replay)
+      replaySteps += minimized.steps
+      steps = steps.slice(steps.length - minimized.actions.length)
+      actions = minimized.actions
+    }
+    explored.push({
+      ...finding,
+      verdict: verdict === 'confirmed' ? 'confirmed' : 'suspected',
+      reproduction: { attempts: reproduction.attempts, reproduced: reproduction.reproduced },
+      actions,
+      steps,
+    })
+  }
+
+  // ---- 3. Design rows of the requirements (specification + consistency oracles).
+  let design: DesignRunResult | undefined
+  if (specs.length > 0) {
+    design = await runDesign({
+      environment,
+      driver,
+      judge: designJudge,
+      specs,
+      reset: () => reset('row'),
+      replayAttempts: budgets.maxReplayAttempts,
+      runId: options.runId,
+      firstFindingNumber: explored.length + 1,
+      artifactPath: store.artifactPath,
+      onDesign: (rows) => writeFile(join(store.dir, 'design.md'), renderDesignMarkdown(rows)),
+    })
+  }
   await reset('after')
-  await writeFile(join(store.dir, 'report.md'), renderRunMarkdown(run))
-  return { ok: true, run, dir: store.dir }
+
+  // ---- 4. One run summary.
+  const finished = now()
+  const findings = [...explored, ...(design?.findings ?? [])]
+  const designPass = design?.rows.filter((r) => r.status === 'pass').length ?? 0
+  const notVerified = [...(run?.notVerified ?? []), ...(design?.notVerified ?? [])]
+  const merged = explorationRunSchema.parse({
+    id: options.runId,
+    environment: environment.name,
+    baseUrl: environment.baseUrl,
+    mode: design ? 'design' : 'explore',
+    policy: 'deterministic',
+    startedAt: run?.startedAt ?? new Date(started).toISOString(),
+    finishedAt: finished.toISOString(),
+    stopReason: run?.stopReason ?? 'goal-reached',
+    usage: {
+      steps: (run?.usage.steps ?? 0) + replaySteps + (design?.steps ?? 0),
+      llmCalls: 0,
+      tokens: 0,
+      wallMs: finished.getTime() - started,
+    },
+    coverage: {
+      states: run?.coverage.states ?? 0,
+      transitions: run?.coverage.transitions ?? 0,
+      transitionPairs: run?.coverage.transitionPairs ?? 0,
+      designRows: design?.rows.length ?? 0,
+    },
+    verdicts: countVerdicts(findings, (run?.verdicts.pass ?? 0) + designPass, notVerified.length),
+    notVerified,
+    findings,
+  })
+  await store.saveRun(merged)
+  await writeFile(join(store.dir, 'findings.json'), `${JSON.stringify(merged.findings, null, 2)}\n`)
+  await writeFile(join(store.dir, 'report.md'), renderRunMarkdown(merged))
+  let results: TestRunResult | undefined
+  if (design) {
+    results = testRunResultSchema.parse(designTestRun(design.rows, started, finished.getTime()))
+    await writeFile(join(store.dir, 'results.json'), `${JSON.stringify(results, null, 2)}\n`)
+  }
+  return { ok: true, run: merged, dir: store.dir, ...(results ? { design: results } : {}) }
 }
 
 /**
@@ -147,6 +335,7 @@ export async function exploreRun(options: ExploreRunOptions): Promise<CommandRes
     out: options.out ?? config.runsDir,
     runId: options.runId ?? defaultRunId(now()),
     ...(options.maxSteps !== undefined ? { maxSteps: options.maxSteps } : {}),
+    ...(options.requirements ? { requirements: options.requirements } : {}),
     ...(options.driver ? { driver: options.driver } : {}),
     runner: options.runner ?? createProcessRunner(),
     now,

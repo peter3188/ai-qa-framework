@@ -21,6 +21,8 @@ export const testTechniqueSchema = z.enum([
   'decision-table',
   'state-transition',
   'error-guessing',
+  /** Black-box design tables (docs/blackbox-qa.md §4.3): free exploration within a charter. */
+  'exploratory',
 ])
 
 /** One row of a test design table (CLAUDE.md: design before code). */

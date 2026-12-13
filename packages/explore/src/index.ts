@@ -26,3 +26,35 @@ export {
   summarize,
   type Labels,
 } from './eval.ts'
+export {
+  allPairs,
+  bindSteps,
+  describeStep,
+  domainOfConstraints,
+  expandChecks,
+  integerValues,
+  lengthValues,
+  renderDesignMarkdown,
+  type DomainValue,
+  type InputClass,
+} from './design.ts'
+export {
+  designTestRun,
+  runDesign,
+  type DesignJudge,
+  type DesignRunOptions,
+  type DesignRunResult,
+  type ExpectationJudgeContext,
+  type RequirementSpec,
+  type RowResult,
+  type RowStatus,
+} from './design-run.ts'
+export {
+  minimizeFinding,
+  refOf,
+  replayFinding,
+  retarget,
+  sameFailure,
+  type ReplayOptions,
+  type ReplayResult,
+} from './replay.ts'

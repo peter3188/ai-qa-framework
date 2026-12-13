@@ -18,6 +18,8 @@ class FakePage {
   /** When set, locators answer count() / isVisible() (failure diagnostics). */
   matches: number | undefined
   visible = false
+  /** Attributes of every input, for constraintsOf. */
+  attributes: Record<string, string> = {}
   readonly frame = { url: () => this.currentUrl }
   readonly keyboard = { press: async (key: string) => this.record(`press ${key}`) }
 
@@ -68,7 +70,13 @@ class FakePage {
       },
       nth: (n: number) => ({
         isVisible: async () => this.visible,
-        click: async () => this.record(`click ${label} #${n}`),
+        click: async (options?: { clickCount?: number }) =>
+          this.record(`click ${label} #${n}${options?.clickCount ? ` x${options.clickCount}` : ''}`),
+        evaluate: async <R>(fn: (node: unknown) => R): Promise<R> =>
+          fn({
+            getAttribute: (name: string) => this.attributes[name] ?? null,
+            hasAttribute: (name: string) => name in this.attributes,
+          }),
         hover: async () => this.record(`hover ${label} #${n}`),
         fill: async (value: string) => this.record(`fill ${label} #${n} = ${value}`),
         selectOption: async (option: string) => this.record(`select ${label} #${n} = ${option}`),
@@ -491,5 +499,35 @@ describe('secrets (docs/blackbox-qa.md §9.3)', () => {
     await driver.close()
     await driver.close()
     expect(calls.filter((c) => c.endsWith('close'))).toEqual(['context close', 'browser close'])
+  })
+})
+
+describe('track B3 additions', () => {
+  it('double clicks without waiting in between', async () => {
+    const { page, driver, calls } = await openDriver()
+    page.snapshot = '- button "결제하기"'
+    await driver.observe()
+    expect(await driver.act({ kind: 'click', ref: 'e1', count: 2 })).toMatchObject({ ok: true })
+    expect(calls.at(-1)).toBe('click button "결제하기" exact=true #0 x2')
+  })
+
+  it('reads the HTML constraints of a field', async () => {
+    const { page, driver } = await openDriver()
+    page.snapshot = '- textbox "받는 사람"'
+    await driver.observe()
+    page.attributes = { type: 'text', maxlength: '20', required: '' }
+    expect(await driver.constraintsOf?.('e1')).toEqual({ type: 'text', required: true, maxLength: 20 })
+    page.attributes = { type: 'number', min: '1', max: '99', step: 'any' }
+    expect(await driver.constraintsOf?.('e1')).toEqual({ type: 'number', required: false, min: 1, max: 99 })
+    expect(await driver.constraintsOf?.('e9')).toBeUndefined()
+  })
+
+  it('starts clean when it is opened again (design rows, replays)', async () => {
+    const { page, driver } = await openDriver()
+    page.navigateTo('https://evil.example/')
+    expect((await driver.act({ kind: 'reload' })).stop).toContain('허용 목록 밖으로 이동')
+    await driver.close()
+    await driver.open(environment({}))
+    expect(await driver.act({ kind: 'reload' })).toMatchObject({ ok: true })
   })
 })

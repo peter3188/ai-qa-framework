@@ -78,6 +78,9 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
   const history: string[] = []
   const recentSignatures: string[] = []
   const transitions = new Set<string>()
+  /** 1-switch coverage: consecutive transition pairs (docs/blackbox-qa.md §4.3). */
+  const transitionPairs = new Set<string>()
+  let lastTransition: string | undefined
   const trail: { action: BrowserAction; locator?: Locator; step: string }[] = []
   const findings = new Map<string, Finding>()
   const notVerified = new Map<string, { reason: string; detail: string }>()
@@ -215,7 +218,10 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
       step++
       tried.set(signature, (tried.get(signature) ?? 0) + 1)
       recentSignatures.push(signature)
-      transitions.add(`${state}>${signature}`)
+      const transition = `${state}>${signature}`
+      transitions.add(transition)
+      if (lastTransition !== undefined) transitionPairs.add(`${lastTransition}>>${transition}`)
+      lastTransition = transition
       await journal({
         type: 'act',
         at: at(),
@@ -303,7 +309,11 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
     finishedAt: finished.toISOString(),
     stopReason: stop?.reason ?? 'stopped-by-user',
     usage: { steps: step, llmCalls: 0, tokens: 0, wallMs: finished.getTime() - started.getTime() },
-    coverage: { states: states.size, transitions: transitions.size },
+    coverage: {
+      states: states.size,
+      transitions: transitions.size,
+      transitionPairs: transitionPairs.size,
+    },
     verdicts,
     notVerified: [...notVerified.values()],
     findings: [...findings.values()].map((f) =>

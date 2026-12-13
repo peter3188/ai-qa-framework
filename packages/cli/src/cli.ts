@@ -17,7 +17,7 @@ export const HELP = `qa — AI-QA Framework CLI
 
 Usage:
   qa req lint [--dir requirements]
-  qa trace --vitest <report.json>... --playwright <report.json>...
+  qa trace --vitest <report.json>... --playwright <report.json>... [--results <results.json>...]
            [--dir requirements] [--out reports/trace] [--summary <file>] [--strict]
   qa impact [--base origin/main] [--head HEAD] [--out reports/impact] [--summary <file>]
   qa impact verify --impact <impact.json> --vitest <report.json>... --playwright <report.json>...
@@ -41,7 +41,7 @@ Usage:
           [--sha <sha>] [--ref <branch>] [--event <name>] [--pr <n>] [--out reports/dashboard]
   qa dashboard publish --snapshot <snapshot.json> --data <qa-data dir> [--keep 200]
           [--run-id/--run-url/--sha/--ref/--event/--pr: trusted values that override the snapshot]
-  qa explore run --env <name> [--max-steps <n>] [--run-id <id>] [--out .qa/explore] [--summary <file>]
+  qa explore run --env <name> [--req REQ-008,REQ-009] [--max-steps <n>|0] [--run-id <id>] [--out .qa/explore] [--summary <file>]
   qa explore eval --faults <faults.yaml> [--repeat 3] [--only F01,F02] [--no-control] [--shard 1/4]
           [--max-steps <n>] [--labels-file <labels.yaml>] [--out reports/explore-eval] [--summary <file>]
   qa explore eval merge <eval.json>... --faults <faults.yaml> [--out reports/explore-eval] [--summary <file>]
@@ -75,6 +75,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       dir: { type: 'string', default: 'requirements' },
       vitest: { type: 'string', multiple: true, default: [] },
       playwright: { type: 'string', multiple: true, default: [] },
+      results: { type: 'string', multiple: true, default: [] },
       out: { type: 'string' },
       summary: { type: 'string' },
       strict: { type: 'boolean', default: false },
@@ -131,14 +132,19 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
   if (command === 'req' && sub === 'lint') return reqLint({ cwd, dir: values.dir })
 
   if (command === 'trace') {
-    if (values.vitest.length === 0 && values.playwright.length === 0) {
-      return usage('trace needs at least one --vitest or --playwright report')
+    if (
+      values.vitest.length === 0 &&
+      values.playwright.length === 0 &&
+      values.results.length === 0
+    ) {
+      return usage('trace needs at least one --vitest, --playwright or --results report')
     }
     return trace({
       cwd,
       dir: values.dir,
       vitest: values.vitest,
       playwright: values.playwright,
+      results: values.results,
       out: values.out ?? 'reports/trace',
       strict: values.strict,
       ...summary,
@@ -337,9 +343,9 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
   if (
     command === 'explore' &&
     maxSteps !== undefined &&
-    !(Number.isInteger(maxSteps) && maxSteps > 0)
+    !(Number.isInteger(maxSteps) && maxSteps >= 0)
   ) {
-    return usage(`--max-steps must be a positive integer (got ${values['max-steps']})`)
+    return usage(`--max-steps must be 0 or a positive integer (got ${values['max-steps']})`)
   }
   const steps = maxSteps !== undefined ? { maxSteps } : {}
 
@@ -350,6 +356,9 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       cwd,
       env: values.env,
       ...steps,
+      ...(values.req
+        ? { requirements: values.req.split(',').map((id) => id.trim().toUpperCase()) }
+        : {}),
       ...(values['run-id'] ? { runId: values['run-id'] } : {}),
       ...(values.out ? { out: values.out } : {}),
       ...summary,

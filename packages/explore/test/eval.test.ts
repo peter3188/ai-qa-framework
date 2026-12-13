@@ -236,7 +236,7 @@ describe('summarize', () => {
     const markdown = renderEvalMarkdown(report)
     expect(markdown).toContain('## 블랙박스 평가 (shop, deterministic)')
     expect(markdown).toContain('| 탐지율 (실행 기준) | 50% |')
-    expect(markdown).toContain('| 재현율 (재실행) | 측정 안 함 (Replayer는 B3) |')
+    expect(markdown).toContain('| 재현율 (재실행) | 재실행한 발견 없음 |')
     expect(markdown).toContain('| F02 (평가 전용) | raw-value | confirmed | 0/2 | 0/2 |')
     expect(markdown).toContain('실행 6회 · 단계 80 (실행당 13.333) · 6초')
     expect(markdown).toContain(

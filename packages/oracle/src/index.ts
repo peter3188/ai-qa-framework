@@ -8,3 +8,10 @@ export {
   uncaughtExceptionOracle,
 } from './generic.ts'
 export { checkAll, findingKey, verdictOf } from './verdict.ts'
+export {
+  evaluateExpectations,
+  evaluateUnspecified,
+  labeledValue,
+  lineText,
+  type ExpectationContext,
+} from './specification.ts'
