@@ -94,6 +94,8 @@ export const specScenarioSchema = z.strictObject({
   ...base,
   technique: z.enum([
     'equivalence-partitioning',
+    'boundary-value',
+    'decision-table',
     'state-transition',
     'error-guessing',
     'exploratory',

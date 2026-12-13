@@ -145,7 +145,7 @@ describe('qa trace', () => {
   it('needs at least one report', async () => {
     const result = await run(['trace'], cwd)
     expect(result.exitCode).toBe(1)
-    expect(result.stdout).toContain('needs at least one --vitest or --playwright report')
+    expect(result.stdout).toContain('needs at least one --vitest, --playwright or --results report')
   })
 
   it('stops when requirements have errors', async () => {

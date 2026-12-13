@@ -72,16 +72,9 @@ async function once(
   let steps = 0
   try {
     let page = await driver.observe()
-    // Failures seen on the first page (before any action) count too: page-load symptoms.
-    if (actions.length === 0) {
-      return {
-        reproduced: sameFailure(
-          finding,
-          await judge.check({ before: null, action: null, outcome: null, after: page }),
-        ),
-        steps,
-      }
-    }
+    // A symptom already on the first page (after the reset) counts: page-load failures.
+    const first = await judge.check({ before: null, action: null, outcome: null, after: page })
+    if (sameFailure(finding, first)) return { reproduced: true, steps }
     for (const recorded of actions) {
       const action = retarget(recorded, page)
       if (!action) return { reproduced: false, steps }
