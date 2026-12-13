@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ModuleGraph, ModuleGraphReader, ProjectModule } from '@aqf/core'
+import { stripComments } from './scan.ts'
 
 /**
  * Static Gradle module graph (docs/multiplatform.md §4.3): `include(...)` in settings.gradle(.kts)
@@ -25,38 +26,6 @@ const BUILD_FILES = [
   '**/*.versions.toml',
   'buildSrc/**',
 ]
-
-/** Removes `//` and `/* *\/` comments, leaving string literals (which may contain `//`) intact. */
-export function stripComments(source: string): string {
-  let out = ''
-  let quote: string | null = null
-  for (let i = 0; i < source.length; i++) {
-    const c = source[i] as string
-    const next = source[i + 1]
-    if (quote) {
-      out += c
-      if (c === '\\') {
-        out += next ?? ''
-        i++
-      } else if (c === quote) {
-        quote = null
-      }
-    } else if (c === '"' || c === "'") {
-      quote = c
-      out += c
-    } else if (c === '/' && next === '/') {
-      while (i < source.length && source[i] !== '\n') i++
-      out += '\n'
-    } else if (c === '/' && next === '*') {
-      const end = source.indexOf('*/', i + 2)
-      i = end === -1 ? source.length : end + 1
-      out += ' '
-    } else {
-      out += c
-    }
-  }
-  return out
-}
 
 const STRING = /["']([^"'\n]*)["']/g
 

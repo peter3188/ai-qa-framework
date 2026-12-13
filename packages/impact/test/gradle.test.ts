@@ -6,19 +6,7 @@ import {
   parseGradleSettings,
   readGradleModuleGraph,
   selectModules,
-  stripComments,
 } from '../src/index.ts'
-
-describe('stripComments', () => {
-  it('removes line and block comments but keeps // inside strings', () => {
-    const source = 'a // x\nb /* y\nz */ c\nurl("https://repo.example.com//m2") // tail'
-    expect(stripComments(source)).toBe('a \nb   c\nurl("https://repo.example.com//m2") \n')
-  })
-
-  it('keeps escaped quotes inside strings', () => {
-    expect(stripComments('"a\\"//b" // c')).toBe('"a\\"//b" \n')
-  })
-})
 
 describe('parseGradleSettings', () => {
   it('reads Kotlin DSL include(...) calls, also across lines', () => {
@@ -48,6 +36,7 @@ describe('parseGradleSettings', () => {
       pluginManagement { includeBuild("build-logic") }
       // include(":old")
       /* include(":older") */
+      maven { url = uri("https://repo.example.com//m2") }
       include(":core")
     `
     expect(parseGradleSettings(settings)).toEqual({
