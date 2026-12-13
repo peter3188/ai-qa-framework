@@ -214,7 +214,8 @@ describe('computeImpact — incident regression tests', () => {
       'apps/web/test/regression/INC-2026-001.test.ts':
         "import { sum } from '../../app/utils/price'\nit('@INC-2026-001 keeps totals integer', () => sum([]))\n",
       'apps/web/e2e/incident.spec.ts': "test('cart', { tag: ['@INC-2026-001'] }, async () => {})\n",
-      'apps/web/test/regression/kotlin-style.test.ts': "it('test_INC_2026_002_keepsInteger', () => {})\n",
+      'apps/web/test/regression/kotlin-style.test.ts':
+        "it('test_INC_2026_002_keepsInteger', () => {})\n",
     })
     try {
       const report = await impact(modified('apps/web/app/pages/about.vue'), root)
@@ -222,7 +223,10 @@ describe('computeImpact — incident regression tests', () => {
       expect(selection(report)).toEqual({
         unit: {
           'packages/lib': 'none',
-          'apps/web': ['test/regression/INC-2026-001.test.ts', 'test/regression/kotlin-style.test.ts'],
+          'apps/web': [
+            'test/regression/INC-2026-001.test.ts',
+            'test/regression/kotlin-style.test.ts',
+          ],
         },
         e2e: { 'apps/web': ['e2e/about.spec.ts', 'e2e/incident.spec.ts'] },
         requirements: ['REQ-002'],

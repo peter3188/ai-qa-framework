@@ -2,11 +2,18 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { traceRefsOf } from '@aqf/core'
-import { coberturaToLcov, fromJUnitXml, fromNUnitXml, fromPitXml, jacocoToLcov } from '../src/index.ts'
+import {
+  coberturaToLcov,
+  fromJUnitXml,
+  fromNUnitXml,
+  fromPitXml,
+  jacocoToLcov,
+} from '../src/index.ts'
 
 // Reports in the shape each tool writes (docs/multiplatform.md §3): Gradle, Maestro, Unity, PIT,
 // JaCoCo and xcresultparser. Expected values are read off the fixture files by hand.
-const fixture = (name: string) => readFileSync(join(import.meta.dirname, 'fixtures/xml', name), 'utf8')
+const fixture = (name: string) =>
+  readFileSync(join(import.meta.dirname, 'fixtures/xml', name), 'utf8')
 
 describe('fromJUnitXml — Gradle (Android unit tests)', () => {
   const run = fromJUnitXml(fixture('gradle-junit.xml'), {
@@ -62,13 +69,20 @@ describe('fromJUnitXml — Maestro (mobile E2E)', () => {
       '<testsuite name="outer"><testsuite name="inner"><testcase name="a" time="x"/></testsuite></testsuite>',
     )
     expect(nested.results.tests).toEqual([
-      expect.objectContaining({ name: 'a', suite: ['outer', 'inner'], duration: 0, status: 'passed' }),
+      expect.objectContaining({
+        name: 'a',
+        suite: ['outer', 'inner'],
+        duration: 0,
+        status: 'passed',
+      }),
     ])
     expect(nested.results.tool.name).toBe('junit')
   })
 
   it('treats empty <failure/>, <error/> and <skipped/> elements as results', () => {
-    const run = fromJUnitXml('<testsuite><testcase name="f"><failure/></testcase><testcase name="e"><error/></testcase><testcase name="s"><skipped/></testcase><testcase name="r"><flakyError/></testcase></testsuite>')
+    const run = fromJUnitXml(
+      '<testsuite><testcase name="f"><failure/></testcase><testcase name="e"><error/></testcase><testcase name="s"><skipped/></testcase><testcase name="r"><flakyError/></testcase></testsuite>',
+    )
     expect(run.results.tests.map((t) => [t.name, t.status, t.flaky])).toEqual([
       ['f', 'failed', false],
       ['e', 'failed', false],
@@ -95,29 +109,46 @@ describe('fromNUnitXml — Unity Test Framework', () => {
       ['Inventory.InventoryTests.Ignored', 'skipped', 0],
       ['Inventory.InventoryTests.Warns', 'passed', 1500],
     ])
-    expect(run.results.tests[0]).toMatchObject({ suite: ['InventoryTests'], filePath: 'apps/sample-unity/Assets/Tests' })
+    expect(run.results.tests[0]).toMatchObject({
+      suite: ['InventoryTests'],
+      filePath: 'apps/sample-unity/Assets/Tests',
+    })
   })
 
   it('turns fixture and test categories into trace tags', () => {
     expect(run.results.tests[0]?.tags).toEqual(['REQ-001', 'REQ-001:AC1'])
-    expect(traceRefsOf(run.results.tests[0]!)).toEqual([{ id: 'REQ-001' }, { id: 'REQ-001', criterion: 'AC1' }])
+    expect(traceRefsOf(run.results.tests[0]!)).toEqual([
+      { id: 'REQ-001' },
+      { id: 'REQ-001', criterion: 'AC1' },
+    ])
     expect(traceRefsOf(run.results.tests[1]!)).toContainEqual({ id: 'REQ-001', criterion: 'AC4' })
   })
 
   it('reports unknown results as other and rejects other XML', () => {
-    const odd = fromNUnitXml('<test-run><test-suite type="TestFixture" name="F"><test-case name="x" result="Odd"/></test-suite></test-run>')
-    expect(odd.results.tests[0]).toMatchObject({ name: 'x', status: 'other', suite: ['F'], tags: [] })
+    const odd = fromNUnitXml(
+      '<test-run><test-suite type="TestFixture" name="F"><test-case name="x" result="Odd"/></test-suite></test-run>',
+    )
+    expect(odd.results.tests[0]).toMatchObject({
+      name: 'x',
+      status: 'other',
+      suite: ['F'],
+      tags: [],
+    })
     expect(odd.results.tests[0]).not.toHaveProperty('filePath')
     expect(() => fromNUnitXml('<testsuites/>')).toThrow('not an NUnit 3 result')
   })
 })
 
 describe('fromPitXml — Android mutation testing', () => {
-  const run = fromPitXml(fixture('pit-mutations.xml'), { sourceRoot: 'apps/sample-android/app/src/main/java/' })
+  const run = fromPitXml(fixture('pit-mutations.xml'), {
+    sourceRoot: 'apps/sample-android/app/src/main/java/',
+  })
 
   it('groups mutants by repository path and maps PIT statuses', () => {
     expect(run.tool).toBe('pit')
-    expect(run.files.map((f) => [f.path, f.mutants.map((m) => [m.line, m.status, m.mutator])])).toEqual([
+    expect(
+      run.files.map((f) => [f.path, f.mutants.map((m) => [m.line, m.status, m.mutator])]),
+    ).toEqual([
       [
         'apps/sample-android/app/src/main/java/com/example/cart/Cart.kt',
         [
@@ -141,7 +172,9 @@ describe('fromPitXml — Android mutation testing', () => {
 
 describe('coverage → lcov', () => {
   it('converts JaCoCo lines (covered = any instruction ran)', () => {
-    expect(jacocoToLcov(fixture('jacoco.xml'), { sourceRoot: 'apps/sample-android/app/src/main/java' })).toBe(
+    expect(
+      jacocoToLcov(fixture('jacoco.xml'), { sourceRoot: 'apps/sample-android/app/src/main/java' }),
+    ).toBe(
       [
         'SF:apps/sample-android/app/src/main/java/com/example/cart/Cart.kt',
         'DA:10,1',
@@ -158,15 +191,28 @@ describe('coverage → lcov', () => {
 
   it('converts Cobertura with the checkout path instead of the runner path, merging classes per file', () => {
     expect(coberturaToLcov(fixture('cobertura.xml'), { sourceRoot: 'apps/sample-ios' })).toBe(
-      ['SF:apps/sample-ios/Sources/Cart/Cart.swift', 'DA:5,3', 'DA:6,2', 'DA:9,1', 'DA:20,0', 'end_of_record', ''].join('\n'),
+      [
+        'SF:apps/sample-ios/Sources/Cart/Cart.swift',
+        'DA:5,3',
+        'DA:6,2',
+        'DA:9,1',
+        'DA:20,0',
+        'end_of_record',
+        '',
+      ].join('\n'),
     )
   })
 
   it('reads JaCoCo groups, returns nothing for empty reports and rejects other XML', () => {
-    const grouped = '<report><group name="g"><package name="p"><sourcefile name="A.kt"><line nr="1" ci="1"/><line nr="0" ci="1"/></sourcefile></package></group></report>'
+    const grouped =
+      '<report><group name="g"><package name="p"><sourcefile name="A.kt"><line nr="1" ci="1"/><line nr="0" ci="1"/></sourcefile></package></group></report>'
     expect(jacocoToLcov(grouped, { sourceRoot: '' })).toBe('SF:p/A.kt\nDA:1,1\nend_of_record\n')
     expect(jacocoToLcov('<report name="empty"/>', { sourceRoot: 'x' })).toBe('')
-    expect(() => jacocoToLcov('<coverage/>', { sourceRoot: 'x' })).toThrow('not a JaCoCo XML report')
-    expect(() => coberturaToLcov('<report/>', { sourceRoot: 'x' })).toThrow('not a Cobertura XML report')
+    expect(() => jacocoToLcov('<coverage/>', { sourceRoot: 'x' })).toThrow(
+      'not a JaCoCo XML report',
+    )
+    expect(() => coberturaToLcov('<report/>', { sourceRoot: 'x' })).toThrow(
+      'not a Cobertura XML report',
+    )
   })
 })

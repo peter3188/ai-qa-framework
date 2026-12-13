@@ -13,7 +13,9 @@ function toLcov(lines: Lines): string {
     .map(([file, hits]) =>
       [
         `SF:${file}`,
-        ...[...hits.entries()].sort(([a], [b]) => a - b).map(([line, count]) => `DA:${line},${count}`),
+        ...[...hits.entries()]
+          .sort(([a], [b]) => a - b)
+          .map(([line, count]) => `DA:${line},${count}`),
         'end_of_record',
       ].join('\n'),
     )
@@ -41,7 +43,10 @@ export function jacocoToLcov(xml: string, options: { sourceRoot: string }): stri
   const report = first(parseXml(xml), 'report')
   if (!report) throw new Error('not a JaCoCo XML report (no <report>)')
   const lines: Lines = new Map()
-  const packages = [...children(report, 'package'), ...children(report, 'group').flatMap((g) => children(g, 'package'))]
+  const packages = [
+    ...children(report, 'package'),
+    ...children(report, 'group').flatMap((g) => children(g, 'package')),
+  ]
   for (const pkg of packages) {
     for (const source of children(pkg, 'sourcefile')) {
       const file = join(options.sourceRoot, attr(pkg, 'name') ?? '', attr(source, 'name') ?? '')

@@ -51,7 +51,10 @@ function collect(suite: XmlNode, path: string[], options: JUnitOptions, out: Tes
 /** Converts JUnit XML (Gradle, Maestro, xcresultparser, jest-junit …) into the normalized format. */
 export function fromJUnitXml(xml: string, options: JUnitOptions = {}): TestRunResult {
   const doc = parseXml(xml)
-  const roots = [...children(doc, 'testsuites'), ...children(doc, 'testsuite').map((s) => ({ testsuite: [s] }))]
+  const roots = [
+    ...children(doc, 'testsuites'),
+    ...children(doc, 'testsuite').map((s) => ({ testsuite: [s] })),
+  ]
   if (roots.length === 0) throw new Error('not a JUnit XML report (no <testsuites> or <testsuite>)')
   const tests: TestCase[] = []
   for (const root of roots) {
@@ -61,4 +64,3 @@ export function fromJUnitXml(xml: string, options: JUnitOptions = {}): TestRunRe
     results: { tool: { name: options.tool ?? 'junit' }, summary: summarize(tests, 0, 0), tests },
   })
 }
-

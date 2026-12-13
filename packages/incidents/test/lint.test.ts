@@ -66,7 +66,12 @@ describe('lintIncidents', () => {
     const { issues, regressionTests } = lintIncidents({
       files: [file('INC-2026-001')],
       requirementIds: REQS,
-      tests: [{ path: 'apps/android/src/test/CartTest.kt', content: 'fun test_INC_2026_001_keepsInteger() {}' }],
+      tests: [
+        {
+          path: 'apps/android/src/test/CartTest.kt',
+          content: 'fun test_INC_2026_001_keepsInteger() {}',
+        },
+      ],
     })
     expect(issues).toEqual([])
     expect(regressionTests.get('INC-2026-001')).toEqual(['apps/android/src/test/CartTest.kt'])

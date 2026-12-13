@@ -16,7 +16,8 @@ const TITLE_REF = /(?:\[|@)((?:REQ|INC)-[\w-]+?)(?::(AC\d+))?(?:\]|(?=[\s,]|$))/
 const TAG_REF = /^@?((?:REQ|INC)-[\w-]+?)(?::(AC\d+))?$/
 // Not preceded or followed by a letter or digit (`_` separates words in identifiers):
 // `test_REQ_001_AC1_rejects` matches, `PREREQ_001` and `REQ_001x` do not.
-const IDENT_REF = /(?<![A-Za-z0-9])(?:REQ_(\d{3,})(?:_(AC\d+))?|INC_(\d{4})_(\d{3,}))(?![A-Za-z0-9])/g
+const IDENT_REF =
+  /(?<![A-Za-z0-9])(?:REQ_(\d{3,})(?:_(AC\d+))?|INC_(\d{4})_(\d{3,}))(?![A-Za-z0-9])/g
 
 function toRef(id: string, criterion: string | undefined): TraceRef {
   return criterion ? { id, criterion } : { id }
