@@ -290,6 +290,7 @@ describe('network guard (docs/blackbox-qa.md §9.2)', () => {
         fill: async () => {},
         selectOption: async () => {},
         isVisible: async () => true,
+        evaluate: async <R>(): Promise<R> => undefined as R,
       }),
     })
     const outcome = await driver.act({ kind: 'click', ref: 'e1' })

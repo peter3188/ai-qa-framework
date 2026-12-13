@@ -15,6 +15,7 @@ import {
   type SpecExpectation,
   type SpecStep,
   type SpecTarget,
+  type TestCase,
   type TestRunResult,
   type Verdict,
 } from '@aqf/core'
@@ -102,24 +103,14 @@ interface Execution {
 
 const failureKey = (r: OracleResult) => `${r.oracle}|${r.expected}`
 
-function toAction(
-  step: SpecStep,
-  vars: Readonly<Record<string, string>>,
-  page: Observation,
-):
+function toAction(step: SpecStep, vars: Readonly<Record<string, string>>, page: Observation):
   | { ok: true; actions: { action: BrowserAction; locator?: Locator }[] }
   | { ok: false; reason: string } {
-  if ('navigate' in step)
-    return {
-      ok: true,
-      actions: [{ action: { kind: 'navigate', path: substitute(step.navigate, vars) } }],
-    }
-  if ('press' in step)
-    return { ok: true, actions: [{ action: { kind: 'press', key: step.press } }] }
+  if ('navigate' in step) return { ok: true, actions: [{ action: { kind: 'navigate', path: substitute(step.navigate, vars) } }] }
+  if ('press' in step) return { ok: true, actions: [{ action: { kind: 'press', key: step.press } }] }
   if ('reload' in step) return { ok: true, actions: [{ action: { kind: 'reload' } }] }
   if ('back' in step) return { ok: true, actions: [{ action: { kind: 'back' } }] }
-  const target =
-    'click' in step ? step.click : 'clickTwice' in step ? step.clickTwice : step.fill.target
+  const target = 'click' in step ? step.click : 'clickTwice' in step ? step.clickTwice : step.fill.target
   const resolved = { ...target, ...(target.name ? { name: substitute(target.name, vars) } : {}) }
   const element = matchingElements(page.elements, resolved)[target.nth]
   if (!element) return { ok: false, reason: `요소를 찾지 못함: ${describeStep(step, vars)}` }
@@ -127,22 +118,12 @@ function toAction(
   if ('fill' in step) {
     return {
       ok: true,
-      actions: [
-        {
-          action: { kind: 'fill', ref: element.ref, value: substitute(step.fill.value, vars) },
-          locator,
-        },
-      ],
+      actions: [{ action: { kind: 'fill', ref: element.ref, value: substitute(step.fill.value, vars) }, locator }],
     }
   }
   return {
     ok: true,
-    actions: [
-      {
-        action: { kind: 'click', ref: element.ref, ...('clickTwice' in step ? { count: 2 } : {}) },
-        locator,
-      },
-    ],
+    actions: [{ action: { kind: 'click', ref: element.ref, ...('clickTwice' in step ? { count: 2 } : {}) }, locator }],
   }
 }
 
@@ -187,13 +168,10 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
     const trail: Execution['trail'] = []
     const failures: OracleResult[] = []
     let count = 0
-    if (!(await options.reset()))
-      return { blocked: '테스트 데이터 초기화 실패', failures, steps: 0, trail }
+    if (!(await options.reset())) return { blocked: '테스트 데이터 초기화 실패', failures, steps: 0, trail }
     await driver.open(environment)
     let page = await driver.observe()
-    const perform = async (
-      step: SpecStep,
-    ): Promise<{ before: Observation; outcome: ActionOutcome; action: BrowserAction } | string> => {
+    const perform = async (step: SpecStep): Promise<{ before: Observation; outcome: ActionOutcome; action: BrowserAction } | string> => {
       const plan = toAction(step, row.vars, page)
       if (!plan.ok) return plan.reason
       let last: { before: Observation; outcome: ActionOutcome; action: BrowserAction } | undefined
@@ -211,15 +189,8 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
     try {
       for (const step of opts.setup ?? row.setup) {
         const done = await perform(step)
-        if (typeof done === 'string')
-          return { blocked: `준비 단계: ${done}`, failures, steps: count, trail }
-        if (!done.outcome.ok)
-          return {
-            blocked: `준비 단계 실패: ${done.outcome.error ?? ''}`,
-            failures,
-            steps: count,
-            trail,
-          }
+        if (typeof done === 'string') return { blocked: `준비 단계: ${done}`, failures, steps: count, trail }
+        if (!done.outcome.ok) return { blocked: `준비 단계 실패: ${done.outcome.error ?? ''}`, failures, steps: count, trail }
       }
       if (opts.judgeIt === false) {
         // Probe only: leave the page open for constraintsOf.
@@ -231,12 +202,7 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
         const done = await perform(step)
         if (typeof done === 'string') return { blocked: done, failures, steps: count, trail }
         // Generic oracles watch every step under test (5xx, exceptions, raw values …).
-        for (const r of await judge.check({
-          before: done.before,
-          action: done.action,
-          outcome: done.outcome,
-          after: page,
-        })) {
+        for (const r of await judge.check({ before: done.before, action: done.action, outcome: done.outcome, after: page })) {
           if (!r.passed && !r.environmentError) failures.push(r)
         }
       }
@@ -256,13 +222,7 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
         if (!list) continue
         const done = await perform(kind === 'reload' ? { reload: true } : { back: true })
         if (typeof done === 'string') return { blocked: done, failures, steps: count, trail }
-        for (const r of judge.expect(list, {
-          before: after,
-          after: page,
-          vars: row.vars,
-          source,
-          kind: 'consistency',
-        })) {
+        for (const r of judge.expect(list, { before: after, after: page, vars: row.vars, source, kind: 'consistency' })) {
           if (!r.passed) failures.push(r)
         }
       }
@@ -289,31 +249,15 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
       row,
       options.artifactPath ? { screenshot: options.artifactPath(shotName) } : {},
     )
-    const shot =
-      options.artifactPath && first.failures.length > 0 ? `artifacts/${shotName}` : undefined
+    const shot = options.artifactPath && first.failures.length > 0 ? `artifacts/${shotName}` : undefined
     steps += first.steps
     if (first.blocked) {
-      notVerified.set(`${row.id}`, {
-        reason: 'design-row-blocked',
-        detail: `${row.id}: ${first.blocked}`,
-      })
-      results.push({
-        row,
-        status: 'not-verified',
-        detail: first.blocked,
-        durationMs: Date.now() - started,
-        steps: first.steps,
-      })
+      notVerified.set(`${row.id}`, { reason: 'design-row-blocked', detail: `${row.id}: ${first.blocked}` })
+      results.push({ row, status: 'not-verified', detail: first.blocked, durationMs: Date.now() - started, steps: first.steps })
       continue
     }
     if (first.failures.length === 0) {
-      results.push({
-        row,
-        status: 'pass',
-        detail: '',
-        durationMs: Date.now() - started,
-        steps: first.steps,
-      })
+      results.push({ row, status: 'pass', detail: '', durationMs: Date.now() - started, steps: first.steps })
       continue
     }
 
@@ -331,13 +275,7 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
     }
 
     let statusRank = 0
-    const rank: Record<Verdict, number> = {
-      pass: 0,
-      'not-verified': 0,
-      'spec-question': 1,
-      suspected: 2,
-      confirmed: 3,
-    }
+    const rank: Record<Verdict, number> = { pass: 0, 'not-verified': 0, 'spec-question': 1, suspected: 2, confirmed: 3 }
     let status: RowStatus = 'suspected'
     for (const failure of first.failures) {
       const reproduction = { attempts, reproduced: reproducedBy.get(failureKey(failure)) ?? 0 }
@@ -360,25 +298,15 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
           tries--
           const run = await execute(row, { setup: candidate })
           steps += run.steps
-          if (!run.blocked && run.failures.some((f) => failureKey(f) === failureKey(failure)))
-            setup = candidate
+          if (!run.blocked && run.failures.some((f) => failureKey(f) === failureKey(failure))) setup = candidate
         }
       }
 
       const id = `F-${options.runId}-${next++}`
       findings.push({
         id,
-        verdict:
-          verdict === 'confirmed'
-            ? 'confirmed'
-            : verdict === 'spec-question'
-              ? 'spec-question'
-              : 'suspected',
-        title:
-          `[${row.requirement}:${row.ac}] ${row.title}${row.input ? ` (${row.input})` : ''}: ${failure.actual}`.slice(
-            0,
-            160,
-          ),
+        verdict: verdict === 'confirmed' ? 'confirmed' : verdict === 'spec-question' ? 'spec-question' : 'suspected',
+        title: `[${row.requirement}:${row.ac}] ${row.title}${row.input ? ` (${row.input})` : ''}: ${failure.actual}`.slice(0, 160),
         severity: verdict === 'confirmed' ? 'sev2' : 'sev4',
         refs: [`${row.requirement}:${row.ac}`],
         oracle: failure.oracle,
@@ -386,15 +314,9 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
         source: failure.source,
         actual: failure.actual,
         steps: [...setup, ...row.act].map((s) => describeStep(s, row.vars)),
-        actions: first.trail.map((t) => ({
-          action: t.action,
-          ...(t.locator ? { locator: t.locator } : {}),
-        })),
+        actions: first.trail.map((t) => ({ action: t.action, ...(t.locator ? { locator: t.locator } : {}) })),
         reproduction,
-        evidence: {
-          screenshots: shot ? [shot] : [],
-          events: (first.after?.events ?? []).slice(0, 20),
-        },
+        evidence: { screenshots: shot ? [shot] : [], events: (first.after?.events ?? []).slice(0, 20) },
         url: first.after?.url ?? '',
       })
     }
@@ -414,20 +336,10 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
  * Row results → a normalized test run (`[REQ-008:AC2] (explore) …`), so `qa trace` and the
  * dashboard show black-box coverage next to unit and E2E tests.
  */
-export function designTestRun(
-  results: readonly RowResult[],
-  started: number,
-  stopped: number,
-): TestRunResult {
-  const status = (s: RowStatus) =>
-    s === 'pass'
-      ? 'passed'
-      : s === 'confirmed'
-        ? 'failed'
-        : s === 'not-verified'
-          ? 'skipped'
-          : 'other'
-  const tests = results.map((r) => ({
+export function designTestRun(results: readonly RowResult[], started: number, stopped: number): TestRunResult {
+  const status = (s: RowStatus): TestCase['status'] =>
+    s === 'pass' ? 'passed' : s === 'confirmed' ? 'failed' : s === 'not-verified' ? 'skipped' : 'other'
+  const tests = results.map((r): TestCase => ({
     name: `[${r.row.requirement}:${r.row.ac}] (explore) ${r.row.title}${r.row.input ? ` — 입력 ${r.row.input}` : ''}`,
     status: status(r.status),
     duration: r.durationMs,

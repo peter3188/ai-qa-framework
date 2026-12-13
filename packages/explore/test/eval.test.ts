@@ -84,7 +84,7 @@ function run(id: string, findings: Finding[], steps = 10): ExplorationRun {
     finishedAt: '2026-12-13T00:00:01.000Z',
     stopReason: 'no-progress',
     usage: { steps, llmCalls: 0, tokens: 0, wallMs: 1000 },
-    coverage: { states: 3, transitions: 5 },
+    coverage: { states: 3, transitions: 5, transitionPairs: 0, designRows: 0 },
     verdicts: {
       confirmed: 0,
       suspected: findings.length,
