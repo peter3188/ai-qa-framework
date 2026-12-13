@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defineQaConfig } from '../src/index.ts'
+import { defineQaConfig, qaConfigSchema } from '../src/index.ts'
 
 describe('defineQaConfig', () => {
   it('fills defaults that match docs/qa-strategy.md §5.1', () => {
@@ -16,6 +16,7 @@ describe('defineQaConfig', () => {
         mutationScoreTarget: 75,
       },
       trace: { testFiles: ['apps/**'] },
+      flaky: { quarantine: [] },
       testgen: expect.objectContaining({ provider: 'ollama', baseUrl: 'http://localhost:11434' }),
       impact: expect.objectContaining({
         unitTests: ['test/**/*.test.ts'],
@@ -73,5 +74,28 @@ describe('defineQaConfig', () => {
   it('accepts a break threshold equal to the target', () => {
     const config = defineQaConfig({ gate: { mutationScoreBreak: 70, mutationScoreTarget: 70 } })
     expect(config.gate.mutationScoreBreak).toBe(70)
+  })
+})
+
+describe('flaky.quarantine', () => {
+  const entry = { name: 'cart total', issue: 'https://github.com/o/r/issues/1', until: '2026-12-31' }
+
+  it('defaults to no quarantine and accepts a complete entry', () => {
+    expect(defineQaConfig().flaky.quarantine).toEqual([])
+    expect(defineQaConfig({ flaky: { quarantine: [{ ...entry, file: 'apps/**' }] } }).flaky.quarantine).toEqual([
+      { ...entry, file: 'apps/**' },
+    ])
+  })
+
+  it.each([
+    [{ ...entry, issue: undefined }, 'issue'],
+    [{ ...entry, issue: 'see slack' }, 'issue'],
+    [{ ...entry, until: undefined }, 'until'],
+    [{ ...entry, until: '31.12.2026' }, 'until'],
+    [{ ...entry, name: '' }, 'name'],
+  ])('requires an issue link, an end date and a name: %o', (bad, field) => {
+    const parsed = qaConfigSchema.safeParse({ flaky: { quarantine: [bad] } })
+    expect(parsed.success).toBe(false)
+    expect(parsed.error?.issues[0]?.path).toEqual(['flaky', 'quarantine', 0, field])
   })
 })

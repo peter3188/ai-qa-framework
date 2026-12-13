@@ -12,6 +12,7 @@ import {
   parseUnifiedDiff,
   renderGateMarkdown,
   COMMENT_MARKER,
+  RULES,
   type GateContext,
   type LineCoverage,
 } from '../src/index.ts'
@@ -377,6 +378,63 @@ describe('G6–G10', () => {
     })
     expect(rule(ctx, 'G9')).toMatchObject({ status: 'failed', level: 'warn' })
     expect(evaluateGate(ctx).passed).toBe(true)
+  })
+})
+
+describe('G2 / G9: quarantined flaky tests (qa.config flaky.quarantine)', () => {
+  const A = 'apps/web/test/a.test.ts'
+  const entry = { name: 'cart total', file: A, issue: 'https://github.com/o/r/issues/9', until: '2026-12-31' }
+  const now = new Date('2026-12-13T00:00:00.000Z')
+  const failing = (name: string, extra: { tags?: string[] } = {}) =>
+    context({ runs: [run('vitest', [{ name, status: 'failed', filePath: A, ...extra }, { name: 'ok', filePath: A }])] })
+  const ruleAt = (ctx: GateContext, id: string, date = now) =>
+    evaluateGate(ctx, date).rules.find((r) => r.id === id)
+
+  it('keeps a quarantined failure out of G2 and reports it in G9 (warn)', () => {
+    const ctx = { ...failing('cart total'), quarantine: [entry] }
+    expect(ruleAt(ctx, 'G2')).toMatchObject({ status: 'passed', summary: '2건 통과 (격리된 테스트 1건 실패는 G9 참고)' })
+    expect(ruleAt(ctx, 'G9')).toMatchObject({
+      status: 'failed',
+      level: 'warn',
+      summary: '격리된 실패 1건',
+      details: [`격리됨 (~2026-12-31, ${entry.issue}): vitest: ${A} — cart total`],
+    })
+    expect(evaluateGate(ctx, now).passed).toBe(true)
+  })
+
+  it('counts the failure again once the quarantine has expired, and says so', () => {
+    const ctx = { ...failing('cart total'), quarantine: [entry] }
+    const later = new Date('2027-01-01T00:00:00.000Z')
+    expect(ruleAt(ctx, 'G2', later)).toMatchObject({ status: 'failed', summary: '실패 1건 / 2건' })
+    expect(ruleAt(ctx, 'G9', later)).toMatchObject({
+      summary: '기한 지난 격리 1건',
+      details: [`격리 기한 지남 (2026-12-31, ${entry.issue}): cart total — 고치거나 기한을 연장하세요`],
+    })
+  })
+
+  it('never quarantines an incident regression test', () => {
+    const ctx = { ...failing('cart total', { tags: ['@INC-2026-001'] }), quarantine: [entry] }
+    expect(ruleAt(ctx, 'G2')).toMatchObject({ status: 'failed' })
+  })
+
+  it('shows active quarantine even when nothing failed', () => {
+    expect(ruleAt({ ...context(), quarantine: [entry] }, 'G9')).toMatchObject({ status: 'passed', summary: '없음 (격리 중 1건)' })
+    expect(ruleAt(context(), 'G9')).toMatchObject({ status: 'passed', summary: '없음' })
+  })
+
+  it('combines retries, quarantined failures and expired entries', () => {
+    const ctx = {
+      ...context({
+        runs: [run('vitest', [{ name: 'cart total', status: 'failed', filePath: A }, { name: 'r', flaky: true, filePath: A }])],
+      }),
+      quarantine: [entry, { ...entry, name: 'old', until: '2026-01-01' }],
+    }
+    expect(ruleAt(ctx, 'G9')?.summary).toBe('재시도 후 통과 1건, 격리된 실패 1건, 기한 지난 격리 1건')
+  })
+
+  it('uses today when called without evaluateGate', () => {
+    const ctx = { ...failing('cart total'), quarantine: [{ ...entry, until: '2999-12-31' }] }
+    expect(RULES.find((r) => r(ctx).id === 'G2')?.(ctx).status).toBe('passed')
   })
 })
 

@@ -84,6 +84,26 @@ export const testgenConfigSchema = z.object({
   apiKeyEnv: z.string().default('QA_LLM_API_KEY'),
 })
 
+/**
+ * A known-flaky test taken out of G2 until it is fixed (docs/qa-strategy.md §5.3).
+ * Quarantine is visible debt: it needs an issue and an end date, and G9 lists it on every run.
+ * Incident regression tests (`@INC-…`) can never be quarantined (G3).
+ */
+export const quarantineEntrySchema = z.object({
+  /** Test name exactly as the reports show it (see `qa flaky`). */
+  name: z.string().min(1),
+  /** Repository-relative test file or glob; without it the name matches in any file. */
+  file: z.string().min(1).optional(),
+  /** Issue that tracks the fix. */
+  issue: z.string().regex(/^https:\/\/\S+$/, 'must be an https URL'),
+  /** Last day (YYYY-MM-DD, UTC) the quarantine applies. */
+  until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD'),
+})
+
+export const flakyConfigSchema = z.object({
+  quarantine: z.array(quarantineEntrySchema).default([]),
+})
+
 export const qaConfigSchema = z.object({
   requirementsDir: z.string().min(1).default('requirements'),
   incidentsDir: z.string().min(1).default('incidents'),
@@ -92,7 +112,10 @@ export const qaConfigSchema = z.object({
   impact: impactConfigSchema.default(() => impactConfigSchema.parse({})),
   trace: traceConfigSchema.default(() => traceConfigSchema.parse({})),
   testgen: testgenConfigSchema.default(() => testgenConfigSchema.parse({})),
+  flaky: flakyConfigSchema.default(() => flakyConfigSchema.parse({})),
 })
+
+export type QuarantineEntry = z.output<typeof quarantineEntrySchema>
 
 export type TestgenConfig = z.output<typeof testgenConfigSchema>
 

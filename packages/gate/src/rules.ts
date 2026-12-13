@@ -8,10 +8,13 @@ import {
   type ImpactConfig,
   type ImpactReport,
   type QaConfig,
+  type QuarantineEntry,
+  type TestCase,
   type TestRunResult,
   type TraceReport,
 } from '@aqf/core'
 import type { FileDiff } from './diff.ts'
+import { dayOf, expiredQuarantine, quarantineOf } from './flaky.ts'
 import { lineCoverage, ratio, type LineCoverage } from './lcov.ts'
 
 export interface GateContext {
@@ -34,6 +37,10 @@ export interface GateContext {
   mutation?: readonly MutationRun[]
   /** Line coverage (0–100) of the base branch, when known. */
   baselineLineCoverage?: number
+  /** qa.config `flaky.quarantine`. */
+  quarantine?: readonly QuarantineEntry[]
+  /** `YYYY-MM-DD` used for quarantine end dates (evaluateGate fills it from `now`). */
+  today?: string
 }
 
 type Rule = (ctx: GateContext) => GateRuleResult
@@ -96,13 +103,26 @@ export const staticChecks: Rule = ({ jobs }) => {
     : result('G1', 'Lint / Typecheck', 'error', 'failed', `static 잡: ${status}`)
 }
 
-/** G2: every executed test passed and the test jobs finished. */
-export const testsPass: Rule = ({ runs, jobs }) => {
-  const failed = runs.flatMap((run) =>
-    run.results.tests
-      .filter((t) => t.status === 'failed')
-      .map((t) => `${run.results.tool.name}: ${t.filePath ?? '?'} — ${t.name}`),
-  )
+/** Failed tests split into counted failures and quarantined ones (qa.config `flaky.quarantine`). */
+function failures(ctx: GateContext) {
+  const today = ctx.today ?? dayOf(new Date())
+  const counted: string[] = []
+  const quarantined: string[] = []
+  for (const run of ctx.runs) {
+    for (const test of run.results.tests.filter((t: TestCase) => t.status === 'failed')) {
+      const label = `${run.results.tool.name}: ${test.filePath ?? '?'} — ${test.name}`
+      const entry = quarantineOf(test, ctx.quarantine ?? [], today)
+      if (entry) quarantined.push(`격리됨 (~${entry.until}, ${entry.issue}): ${label}`)
+      else counted.push(label)
+    }
+  }
+  return { counted, quarantined }
+}
+
+/** G2: every executed test passed (quarantined failures aside) and the test jobs finished. */
+export const testsPass: Rule = (ctx) => {
+  const { runs, jobs } = ctx
+  const { counted: failed, quarantined } = failures(ctx)
   const jobFailures = ['unit', 'e2e']
     .filter((name) => jobs[name] !== undefined && !OK.has(jobs[name] as string))
     .map((name) => `${name} 잡: ${jobs[name]}`)
@@ -113,13 +133,13 @@ export const testsPass: Rule = ({ runs, jobs }) => {
       ...failed,
     ])
   }
-  return result(
-    'G2',
-    '테스트 통과',
-    'error',
-    'passed',
-    total === 0 ? '실행된 테스트 없음' : `${total}건 모두 통과`,
-  )
+  const summary =
+    total === 0
+      ? '실행된 테스트 없음'
+      : quarantined.length > 0
+        ? `${total}건 통과 (격리된 테스트 ${quarantined.length}건 실패는 G9 참고)`
+        : `${total}건 모두 통과`
+  return result('G2', '테스트 통과', 'error', 'passed', summary)
 }
 
 const INC_ID = /INC-\d{4}-\d{3,}/g
@@ -396,16 +416,29 @@ export const highPriorityCriteria: Rule = ({ trace, impact }) => {
     : result('G8', title, 'warn', 'passed', `${where}의 high AC 모두 커버`)
 }
 
-/** G9: tests that only passed after a retry. */
-export const flakyTests: Rule = ({ runs }) => {
-  const flaky = runs.flatMap((run) =>
+/** G9: flaky tests — passed only after a retry, quarantined failures, expired quarantine. */
+export const flakyTests: Rule = (ctx) => {
+  const today = ctx.today ?? dayOf(new Date())
+  const retried = ctx.runs.flatMap((run) =>
     run.results.tests
       .filter((t) => t.flaky)
-      .map((t) => `${run.results.tool.name}: ${t.filePath ?? '?'} — ${t.name}`),
+      .map((t) => `재시도 후 통과: ${run.results.tool.name}: ${t.filePath ?? '?'} — ${t.name}`),
   )
-  return flaky.length > 0
-    ? result('G9', 'Flaky 테스트', 'warn', 'failed', `재시도 후 통과 ${flaky.length}건`, flaky)
-    : result('G9', 'Flaky 테스트', 'warn', 'passed', '없음')
+  const { quarantined } = failures(ctx)
+  const expired = expiredQuarantine(ctx.quarantine ?? [], today).map(
+    (e) => `격리 기한 지남 (${e.until}, ${e.issue}): ${e.name} — 고치거나 기한을 연장하세요`,
+  )
+  const active = (ctx.quarantine ?? []).length - expired.length
+  const problems = [...retried, ...quarantined, ...expired]
+  if (problems.length === 0) {
+    return result('G9', 'Flaky 테스트', 'warn', 'passed', active > 0 ? `없음 (격리 중 ${active}건)` : '없음')
+  }
+  const parts = [
+    retried.length > 0 ? `재시도 후 통과 ${retried.length}건` : '',
+    quarantined.length > 0 ? `격리된 실패 ${quarantined.length}건` : '',
+    expired.length > 0 ? `기한 지난 격리 ${expired.length}건` : '',
+  ].filter(Boolean)
+  return result('G9', 'Flaky 테스트', 'warn', 'failed', parts.join(', '), problems)
 }
 
 /** G10: package boundaries — enforced by ESLint inside the static job (G1). */

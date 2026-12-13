@@ -75,6 +75,16 @@
 - Diff coverage를 기본으로 한 이유: 레거시가 있는 저장소에도 즉시 도입할 수 있고, "새 코드부터 좋게"가 현실적이다.
 - Mutation 임계값 60%는 Stryker 기본 `break` 관행에 맞춘 출발점이며, 데이터가 쌓이면 상향한다.
 
+### 5.3 Flaky 테스트 감지와 격리
+
+- **감지**: `nightly.yml`이 같은 커밋으로 전체 테스트를 3번 돌리고 `qa flaky`로 비교한다. 결과가 섞인 테스트(통과·실패가 모두 나옴)와 재시도 후에만 통과한 테스트를 flaky로 본다. 격리되지 않은 flaky가 있으면 "Nightly flaky report" 이슈를 만들거나 갱신하고, 없으면 닫는다.
+- **격리(quarantine)**: 원인을 고치는 동안 `qa.config`의 `flaky.quarantine`에 등록하면 그 테스트의 실패는 G2에서 빠지고 G9(warn)에 표시된다.
+  - 필수 항목: `name`(리포트에 나온 테스트 이름 그대로), `issue`(수정을 추적하는 https 링크), `until`(마지막 적용일 YYYY-MM-DD, UTC). `file`(경로 또는 glob)은 선택.
+  - 기한이 지나면 실패가 다시 G2에 잡히고, G9가 "격리 기한 지남"을 알린다. 연장하려면 PR에서 `until`을 바꾼다(리뷰에 드러남).
+  - **장애 회귀 테스트(`@INC-…`)는 격리할 수 없다.** 항목이 있어도 무시되고 G2·G3이 그대로 검사한다.
+  - 격리는 숨기는 장치가 아니다. G9는 격리된 실패와 현재 격리 중인 개수를 매 실행 Gate 코멘트에 보여 준다.
+- G9의 error 승격(§5.1)은 임계값 변경이므로, nightly 데이터가 쌓인 뒤 별도 PR로 한다.
+
 ### 5.2 결과 표시
 - GitHub Job Summary(표), PR 스티키 코멘트(규칙별 ✅/⚠️/❌ + 생존 mutant 상위 5개 + 영향 REQ 목록), 체크 이름 `quality-gate`.
 - 코멘트는 `<!-- aqf-quality-gate -->` 표식으로 찾아 **같은 코멘트를 갱신**한다(푸시마다 새 코멘트 X). 포크 PR은 권한이 없어 Job Summary만 남는다.
@@ -87,7 +97,7 @@
 | 파일 | 트리거 | 내용 |
 |---|---|---|
 | `ci.yml` | `pull_request`, `push: main` | 정적검사 → 영향 분석 → unit/e2e/mutation 병렬 → gate |
-| `nightly.yml` | `schedule` (매일 03:00 KST) | 전체 unit, E2E 3브라우저, 전체 mutation, flaky 감지(`--repeat-each`), 영향 분석 누락률 계산 |
+| `nightly.yml` | `schedule` (매일 02:23 KST), `workflow_dispatch` | 전체 unit·E2E(chromium)를 병렬 3회 실행 → `qa flaky`로 비교 → "Nightly flaky report" 이슈 갱신 (§5.3). 전체 mutation은 main push, 영향 분석 누락은 shadow 모드 `qa impact verify`가 담당 |
 | `ai-testgen.yml` | PR 라벨 `ai:generate-tests`, `workflow_dispatch` | testgen → 검증 → 대상 브랜치로 별도 PR |
 | `incident.yml` | Issue 라벨 `incident`, `workflow_dispatch`(issue 번호) | INC 문서 + 재현 테스트 초안 → 리뷰 브랜치 + Issue 코멘트 |
 | `qa.yml` | `workflow_call` | 다른 저장소용 재사용 파이프라인 (docs/adoption.md) |

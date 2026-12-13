@@ -1,0 +1,116 @@
+# Nightly flaky detection (docs/qa-strategy.md §5.3).
+# Runs the whole suite three times in parallel, compares the runs with `qa flaky` and keeps one
+# open issue ("Nightly flaky report") up to date. Failures here are data, not a broken build.
+name: nightly
+
+on:
+  schedule:
+    - cron: '23 17 * * *' # 02:23 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24
+
+jobs:
+  run:
+    name: run ${{ matrix.attempt }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      # Every workspace runs even when one fails: a failure is what we are looking for.
+      - name: Unit and E2E tests of every workspace
+        run: |
+          for ws in $(node -e "const p=require('./package.json');const {globSync}=require('node:fs');console.log(p.workspaces.flatMap(g=>globSync(g)).join(' '))"); do
+            [ -f "$ws/package.json" ] || continue
+            (cd "$ws" && npm run test:unit --if-present) || echo "::warning::unit tests failed in $ws (run ${{ matrix.attempt }})"
+            (cd "$ws" && npm run test:e2e --if-present) || echo "::warning::e2e tests failed in $ws (run ${{ matrix.attempt }})"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightly-run-${{ matrix.attempt }}
+          # package.json keeps the artifact root at the repository root.
+          path: |
+            package.json
+            packages/*/reports/vitest.json
+            apps/*/reports/vitest.json
+            apps/*/reports/e2e.json
+          retention-days: 14
+
+  report:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nightly-run-*
+          path: runs
+      - name: qa flaky
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          args=()
+          while IFS= read -r f; do args+=(--vitest "$f"); done < <(find runs -path '*/reports/vitest.json' | sort)
+          while IFS= read -r f; do args+=(--playwright "$f"); done < <(find runs -path '*/reports/e2e.json' | sort)
+          npm run qa -- flaky "${args[@]}" --run-url "$RUN_URL" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Update the "Nightly flaky report" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Nightly flaky report"
+          count=$(node -e "console.log(require('./reports/flaky/flaky.json').flaky.filter(t => !t.quarantinedUntil).length)")
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ "$count" -gt 0 ]; then
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --body-file reports/flaky/flaky.md
+            else
+              gh issue create --title "$title" --body-file reports/flaky/flaky.md
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "격리되지 않은 flaky 테스트가 없어 닫습니다. ($(date -u +%F))"
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flaky
+          path: reports/flaky/
+          if-no-files-found: ignore
+          retention-days: 30
