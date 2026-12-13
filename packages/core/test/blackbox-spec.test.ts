@@ -10,7 +10,22 @@ import {
 } from '../src/index.ts'
 
 const doc = (block: string) =>
-  ['---', 'id: REQ-900', '---', '', '## 수용 기준', '', '- AC1: x', '', '## 블랙박스 검증', '', '```qa-checks', block, '```', ''].join('\n')
+  [
+    '---',
+    'id: REQ-900',
+    '---',
+    '',
+    '## 수용 기준',
+    '',
+    '- AC1: x',
+    '',
+    '## 블랙박스 검증',
+    '',
+    '```qa-checks',
+    block,
+    '```',
+    '',
+  ].join('\n')
 
 describe('checksBlockOf', () => {
   it('returns the text of the qa-checks fence', () => {

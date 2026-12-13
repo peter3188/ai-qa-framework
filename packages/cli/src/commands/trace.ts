@@ -1,11 +1,6 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, matchesGlob, resolve } from 'node:path'
-import {
-  inTraceScope,
-  testRunResultSchema,
-  traceReportSchema,
-  type TestRunResult,
-} from '@aqf/core'
+import { inTraceScope, testRunResultSchema, traceReportSchema, type TestRunResult } from '@aqf/core'
 import {
   buildTraceReport,
   hasErrors,

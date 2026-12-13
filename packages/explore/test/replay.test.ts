@@ -8,7 +8,14 @@ import type {
   ResolvedEnvironment,
 } from '@aqf/core'
 import { describe, expect, it } from 'vitest'
-import { minimizeFinding, refOf, replayFinding, retarget, sameFailure, type Judge } from '../src/index.ts'
+import {
+  minimizeFinding,
+  refOf,
+  replayFinding,
+  retarget,
+  sameFailure,
+  type Judge,
+} from '../src/index.ts'
 
 const page = (names: string[]): Observation => ({
   url: 'http://x/',
@@ -23,12 +30,20 @@ describe('retarget (stale refs → stored locators)', () => {
     const now = page(['Other', 'Buy', 'Buy'])
     expect(refOf(now, { role: 'button', name: 'Buy', nth: 1 })).toBe('e3')
     expect(refOf(now, { role: 'link', name: 'Buy', nth: 0 })).toBeUndefined()
-    expect(retarget({ action: { kind: 'click', ref: 'e9' }, locator: { role: 'button', name: 'Buy', nth: 0 } }, now)).toEqual({
+    expect(
+      retarget(
+        { action: { kind: 'click', ref: 'e9' }, locator: { role: 'button', name: 'Buy', nth: 0 } },
+        now,
+      ),
+    ).toEqual({
       kind: 'click',
       ref: 'e2',
     })
     expect(retarget({ action: { kind: 'click', ref: 'e1' } }, now)).toBeUndefined()
-    expect(retarget({ action: { kind: 'navigate', path: '/a' } }, now)).toEqual({ kind: 'navigate', path: '/a' })
+    expect(retarget({ action: { kind: 'navigate', path: '/a' } }, now)).toEqual({
+      kind: 'navigate',
+      path: '/a',
+    })
   })
 })
 
@@ -81,7 +96,18 @@ function site(brokenOn: (attempt: number) => boolean) {
   const judge: Judge = {
     check: async ({ after }) =>
       after.url.endsWith('/3') && brokenOn(attempt)
-        ? [{ oracle: 'raw-value-leak', kind: 'generic', passed: false, expected: '', source: 'generic', actual: 'NaN', deterministic: true, environmentError: false }]
+        ? [
+            {
+              oracle: 'raw-value-leak',
+              kind: 'generic',
+              passed: false,
+              expected: '',
+              source: 'generic',
+              actual: 'NaN',
+              deterministic: true,
+              environmentError: false,
+            },
+          ]
         : [],
     verdictOf: () => 'suspected',
     key: () => 'k',
@@ -90,7 +116,10 @@ function site(brokenOn: (attempt: number) => boolean) {
 }
 
 const ENV = { name: 'x', baseUrl: 'http://x/' } as ResolvedEnvironment
-const next = { action: { kind: 'click' as const, ref: 'e1' }, locator: { role: 'button', name: 'Next', nth: 0 } }
+const next = {
+  action: { kind: 'click' as const, ref: 'e1' },
+  locator: { role: 'button', name: 'Next', nth: 0 },
+}
 const finding = (actions: Finding['actions']): Finding => ({
   id: 'F-r-1',
   verdict: 'suspected',
@@ -139,7 +168,13 @@ describe('replayFinding', () => {
 
   it('does not reproduce when the data cannot be reset', async () => {
     const { driver, judge, calls } = site(() => true)
-    const result = await replayFinding(finding([next, next]), { environment: ENV, driver, judge, reset: async () => false, attempts: 2 })
+    const result = await replayFinding(finding([next, next]), {
+      environment: ENV,
+      driver,
+      judge,
+      reset: async () => false,
+      attempts: 2,
+    })
     expect(result).toEqual({ attempts: 2, reproduced: 0, steps: 0 })
     expect(calls).toEqual([])
   })

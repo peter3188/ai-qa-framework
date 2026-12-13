@@ -71,7 +71,9 @@ class FakePage {
       nth: (n: number) => ({
         isVisible: async () => this.visible,
         click: async (options?: { clickCount?: number }) =>
-          this.record(`click ${label} #${n}${options?.clickCount ? ` x${options.clickCount}` : ''}`),
+          this.record(
+            `click ${label} #${n}${options?.clickCount ? ` x${options.clickCount}` : ''}`,
+          ),
         evaluate: async <R>(fn: (node: unknown) => R): Promise<R> =>
           fn({
             getAttribute: (name: string) => this.attributes[name] ?? null,
@@ -516,9 +518,18 @@ describe('track B3 additions', () => {
     page.snapshot = '- textbox "받는 사람"'
     await driver.observe()
     page.attributes = { type: 'text', maxlength: '20', required: '' }
-    expect(await driver.constraintsOf?.('e1')).toEqual({ type: 'text', required: true, maxLength: 20 })
+    expect(await driver.constraintsOf?.('e1')).toEqual({
+      type: 'text',
+      required: true,
+      maxLength: 20,
+    })
     page.attributes = { type: 'number', min: '1', max: '99', step: 'any' }
-    expect(await driver.constraintsOf?.('e1')).toEqual({ type: 'number', required: false, min: 1, max: 99 })
+    expect(await driver.constraintsOf?.('e1')).toEqual({
+      type: 'number',
+      required: false,
+      min: 1,
+      max: 99,
+    })
     expect(await driver.constraintsOf?.('e9')).toBeUndefined()
   })
 

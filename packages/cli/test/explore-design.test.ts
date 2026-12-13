@@ -60,7 +60,13 @@ function cart(behaviour: Behaviour) {
               { ref: 'e2', role: 'button', name: 'Change', disabled: false },
             ]
           : [{ ref: 'e1', role: 'button', name: 'Add', disabled: false }]
-      return { url: `${BASE}${path}`, title: path, snapshot: lines.join('\n'), elements, events: [] }
+      return {
+        url: `${BASE}${path}`,
+        title: path,
+        snapshot: lines.join('\n'),
+        elements,
+        events: [],
+      }
     },
     act: async (action: BrowserAction): Promise<ActionOutcome> => {
       calls.push(action.kind)
@@ -200,10 +206,15 @@ describe('qa explore run --req (design mode, track B3)', () => {
     // 2 below + 5 valid + 2 above + 3 invalid boundary rows, and the scenario that cannot run.
     expect(runJson.coverage.designRows).toBe(13)
     expect(runJson.notVerified).toEqual([
-      { reason: 'design-row-blocked', detail: 'REQ-900:AC1#s2: 요소를 찾지 못함: button "Missing" 클릭' },
+      {
+        reason: 'design-row-blocked',
+        detail: 'REQ-900:AC1#s2: 요소를 찾지 못함: button "Missing" 클릭',
+      },
     ])
     const designMd = await readFile(join(dir, 'design.md'), 'utf8')
-    expect(designMd).toContain('| REQ-900:AC1#b8 | REQ-900:AC1 | boundary-value | 수량 — max+1 | "100" |')
+    expect(designMd).toContain(
+      '| REQ-900:AC1#b8 | REQ-900:AC1 | boundary-value | 수량 — max+1 | "100" |',
+    )
     const results = await read('results.json')
     expect(results.results.summary).toMatchObject({ tests: 13, passed: 12, failed: 0, skipped: 1 })
     expect(results.results.tests[0].name).toBe('[REQ-900:AC1] (explore) 수량 — min-1 — 입력 "0"')
@@ -212,10 +223,12 @@ describe('qa explore run --req (design mode, track B3)', () => {
   it('confirms a boundary defect that every replay reproduces, with steps and the source AC', async () => {
     const { read } = await design({ max: 100, persist: true })
     const findings = await read('findings.json')
-    expect(findings.map((f: { verdict: string; oracle: string }) => [f.verdict, f.oracle])).toEqual([
-      ['confirmed', 'specification'],
-      ['confirmed', 'specification'],
-    ])
+    expect(findings.map((f: { verdict: string; oracle: string }) => [f.verdict, f.oracle])).toEqual(
+      [
+        ['confirmed', 'specification'],
+        ['confirmed', 'specification'],
+      ],
+    )
     expect(findings[0]).toMatchObject({
       refs: ['REQ-900:AC1'],
       source: 'REQ-900:AC1',
@@ -232,7 +245,9 @@ describe('qa explore run --req (design mode, track B3)', () => {
   it('finds a lost change with the consistency oracle (reload)', async () => {
     const { read } = await design({ max: 99, persist: false })
     const findings = await read('findings.json')
-    expect(new Set(findings.map((f: { oracle: string }) => f.oracle))).toEqual(new Set(['consistency']))
+    expect(new Set(findings.map((f: { oracle: string }) => f.oracle))).toEqual(
+      new Set(['consistency']),
+    )
     expect(findings.every((f: { verdict: string }) => f.verdict === 'confirmed')).toBe(true)
   })
 
@@ -249,22 +264,41 @@ describe('qa explore run --req (design mode, track B3)', () => {
 describe('loadRequirementSpecs', () => {
   it('reads the qa-checks of the repository requirements', async () => {
     const root = join(import.meta.dirname, '../../..')
-    const specs = await loadRequirementSpecs(root, ['REQ-006', 'REQ-007', 'REQ-008', 'REQ-009', 'REQ-010'])
-    expect(specs.map((s) => s.requirement)).toEqual(['REQ-006', 'REQ-007', 'REQ-008', 'REQ-009', 'REQ-010'])
+    const specs = await loadRequirementSpecs(root, [
+      'REQ-006',
+      'REQ-007',
+      'REQ-008',
+      'REQ-009',
+      'REQ-010',
+    ])
+    expect(specs.map((s) => s.requirement)).toEqual([
+      'REQ-006',
+      'REQ-007',
+      'REQ-008',
+      'REQ-009',
+      'REQ-010',
+    ])
     expect(specs.every((s) => s.checks.checks.length > 0)).toBe(true)
   })
 
   it('explains missing or broken hints', async () => {
     await writeFile(join(cwd, 'requirements/REQ-901.md'), '---\nid: REQ-901\n---\n')
-    await expect(loadRequirementSpecs(cwd, ['REQ-901'])).rejects.toThrow('REQ-901: no ```qa-checks block')
+    await expect(loadRequirementSpecs(cwd, ['REQ-901'])).rejects.toThrow(
+      'REQ-901: no ```qa-checks block',
+    )
     await writeFile(join(cwd, 'requirements/REQ-902.md'), '```qa-checks\nversion: 2\n```\n')
-    await expect(loadRequirementSpecs(cwd, ['REQ-902'])).rejects.toThrow('REQ-902: invalid qa-checks')
+    await expect(loadRequirementSpecs(cwd, ['REQ-902'])).rejects.toThrow(
+      'REQ-902: invalid qa-checks',
+    )
     await expect(loadRequirementSpecs(cwd, ['../x'])).rejects.toThrow('not a requirement id')
   })
 
   it('refuses to start when a requirement has no hints', async () => {
     await writeFile(join(cwd, 'requirements/REQ-901.md'), '---\nid: REQ-901\n---\n')
-    const result = await run(['explore', 'run', '--env', 'cart', '--req', 'req-901', '--max-steps', '0'], cwd)
+    const result = await run(
+      ['explore', 'run', '--env', 'cart', '--req', 'req-901', '--max-steps', '0'],
+      cwd,
+    )
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('REQ-901: no ```qa-checks block')
   })

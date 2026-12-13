@@ -31,12 +31,17 @@ const uniq = <T>(list: readonly T[]) => [...new Set(list)]
 export function integerValues(min: number, max: number): DomainValue[] {
   const out: DomainValue[] = []
   for (const v of uniq([min - 1, min - 10])) {
-    out.push({ value: String(v), inputClass: 'below', note: v === min - 1 ? 'min-1' : '음수/하한 밖' })
+    out.push({
+      value: String(v),
+      inputClass: 'below',
+      note: v === min - 1 ? 'min-1' : '음수/하한 밖',
+    })
   }
   const mid = Math.round((min + max) / 2)
   const valid = uniq([min, min + 1, mid, max - 1, max]).filter((v) => v >= min && v <= max)
   for (const v of valid) {
-    const note = v === min ? 'min' : v === max ? 'max' : v === mid ? '중간값' : v < mid ? 'min+1' : 'max-1'
+    const note =
+      v === min ? 'min' : v === max ? 'max' : v === mid ? '중간값' : v < mid ? 'min+1' : 'max-1'
     out.push({ value: String(v), inputClass: 'valid', note })
   }
   for (const v of uniq([max + 1, max * 10 + 1])) {
@@ -67,7 +72,9 @@ export function lengthValues(min: number, max: number): DomainValue[] {
  * The domain of an `html` field from its live attributes: numeric min/max → integer range,
  * minlength/maxlength → length range. Nothing usable → no rows (reported as not verified).
  */
-export function domainOfConstraints(c: FieldConstraints | undefined): SpecDomain['domain'] | undefined {
+export function domainOfConstraints(
+  c: FieldConstraints | undefined,
+): SpecDomain['domain'] | undefined {
   if (!c) return undefined
   if (c.min !== undefined && c.max !== undefined && (c.step ?? 1) === 1) {
     return { kind: 'integer', min: c.min, max: c.max }
@@ -82,7 +89,9 @@ export function domainOfConstraints(c: FieldConstraints | undefined): SpecDomain
  * All pairs of factor values (pairwise, §4.3): a greedy, deterministic reduction of the full
  * table that still covers every pair of values of two different factors.
  */
-export function allPairs(factors: Readonly<Record<string, readonly string[]>>): Record<string, string>[] {
+export function allPairs(
+  factors: Readonly<Record<string, readonly string[]>>,
+): Record<string, string>[] {
   const names = Object.keys(factors)
   if (names.length === 0) return []
   let combos: Record<string, string>[] = [{}]
@@ -131,7 +140,10 @@ function placeholders(step: SpecStep): string[] {
 }
 
 /** Steps of a row with variables applied; a step whose placeholders are all empty is dropped. */
-export function bindSteps(steps: readonly SpecStep[], vars: Readonly<Record<string, string>>): SpecStep[] {
+export function bindSteps(
+  steps: readonly SpecStep[],
+  vars: Readonly<Record<string, string>>,
+): SpecStep[] {
   return steps.filter((step) => {
     const names = placeholders(step)
     return names.length === 0 || names.some((n) => (vars[n] ?? '') !== '')
@@ -162,7 +174,11 @@ function tableRows(requirement: string, check: SpecTable): DesignRow[] {
   })
 }
 
-function domainRows(requirement: string, check: SpecDomain, domain: SpecDomain['domain']): DesignRow[] {
+function domainRows(
+  requirement: string,
+  check: SpecDomain,
+  domain: SpecDomain['domain'],
+): DesignRow[] {
   const values =
     domain.kind === 'integer'
       ? integerValues(domain.min, domain.max)
@@ -180,7 +196,10 @@ function domainRows(requirement: string, check: SpecDomain, domain: SpecDomain['
         ac: check.ac,
         technique: check.technique,
         title: `${check.title} — ${v.note}`,
-        input: v.value.length > 24 ? `${v.value.slice(0, 8)}… (${v.value.length}자)` : JSON.stringify(v.value),
+        input:
+          v.value.length > 24
+            ? `${v.value.slice(0, 8)}… (${v.value.length}자)`
+            : JSON.stringify(v.value),
         inputClass: v.inputClass,
         setup: check.setup,
         act: [{ fill: { target: check.field, value: '{value}' } }, ...check.submit],
@@ -204,7 +223,9 @@ export function expandChecks(
   return spec.checks.flatMap((check: SpecCheck, index): DesignRow[] => {
     if (check.technique === 'boundary-value') {
       const domain =
-        check.domain.kind === 'html' ? domainOfConstraints(htmlConstraints.get(index)) : check.domain
+        check.domain.kind === 'html'
+          ? domainOfConstraints(htmlConstraints.get(index))
+          : check.domain
       return domain ? domainRows(requirement, check, domain) : []
     }
     if (check.technique === 'decision-table') return tableRows(requirement, check)

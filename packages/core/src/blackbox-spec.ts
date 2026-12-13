@@ -186,9 +186,10 @@ export const CHECKS_FENCE = 'qa-checks'
  * YAML is the caller's job (core has no YAML dependency).
  */
 export function checksBlockOf(markdown: string): string | undefined {
-  const match = new RegExp(`^\`\`\`${CHECKS_FENCE}[ \\t]*\\r?\\n([\\s\\S]*?)^\`\`\`[ \\t]*$`, 'm').exec(
-    markdown,
-  )
+  const match = new RegExp(
+    `^\`\`\`${CHECKS_FENCE}[ \\t]*\\r?\\n([\\s\\S]*?)^\`\`\`[ \\t]*$`,
+    'm',
+  ).exec(markdown)
   return match?.[1]
 }
 

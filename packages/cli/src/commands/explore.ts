@@ -110,10 +110,13 @@ export async function loadRequirementSpecs(
     if (!/^REQ-\d{3,}$/.test(id)) throw new Error(`not a requirement id: ${id}`)
     const markdown = await readFile(resolve(cwd, dir, `${id}.md`), 'utf8')
     const block = checksBlockOf(markdown)
-    if (block === undefined) throw new Error(`${id}: no \`\`\`${CHECKS_FENCE} block (docs/blackbox-qa.md §4.3)`)
+    if (block === undefined)
+      throw new Error(`${id}: no \`\`\`${CHECKS_FENCE} block (docs/blackbox-qa.md §4.3)`)
     const parsed = requirementChecksSchema.safeParse(parseYaml(block))
     if (!parsed.success) {
-      throw new Error(`${id}: invalid ${CHECKS_FENCE}: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
+      throw new Error(
+        `${id}: invalid ${CHECKS_FENCE}: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      )
     }
     specs.push({ requirement: id, checks: parsed.data })
   }

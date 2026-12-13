@@ -62,7 +62,8 @@ const numberOf = (text: string) => Number(text.replaceAll(/[,\s]/g, ''))
 
 function firstMatch(text: string, pattern: string): string | undefined {
   const re = textPattern(pattern)
-  const regex = typeof re === 'string' ? new RegExp(re.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')) : re
+  const regex =
+    typeof re === 'string' ? new RegExp(re.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')) : re
   const match = regex.exec(text)
   return match ? (match[1] ?? match[0]) : undefined
 }

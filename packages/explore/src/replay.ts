@@ -51,13 +51,21 @@ export function retarget(
 }
 
 /** Does this run of the oracles show the finding's failure again? */
-export function sameFailure(finding: Pick<Finding, 'oracle' | 'actual'>, results: readonly OracleResult[]): boolean {
+export function sameFailure(
+  finding: Pick<Finding, 'oracle' | 'actual'>,
+  results: readonly OracleResult[],
+): boolean {
   return results.some(
-    (r) => !r.passed && r.oracle === finding.oracle && symptom(r.actual) === symptom(finding.actual),
+    (r) =>
+      !r.passed && r.oracle === finding.oracle && symptom(r.actual) === symptom(finding.actual),
   )
 }
 
-async function once(finding: Finding, options: ReplayOptions, actions: Finding['actions']): Promise<{ reproduced: boolean; steps: number }> {
+async function once(
+  finding: Finding,
+  options: ReplayOptions,
+  actions: Finding['actions'],
+): Promise<{ reproduced: boolean; steps: number }> {
   const { driver, judge } = options
   if (!(await options.reset())) return { reproduced: false, steps: 0 }
   await driver.open(options.environment)
@@ -66,7 +74,13 @@ async function once(finding: Finding, options: ReplayOptions, actions: Finding['
     let page = await driver.observe()
     // Failures seen on the first page (before any action) count too: page-load symptoms.
     if (actions.length === 0) {
-      return { reproduced: sameFailure(finding, await judge.check({ before: null, action: null, outcome: null, after: page })), steps }
+      return {
+        reproduced: sameFailure(
+          finding,
+          await judge.check({ before: null, action: null, outcome: null, after: page }),
+        ),
+        steps,
+      }
     }
     for (const recorded of actions) {
       const action = retarget(recorded, page)
@@ -86,7 +100,10 @@ async function once(finding: Finding, options: ReplayOptions, actions: Finding['
 }
 
 /** Replays a finding `attempts` times. */
-export async function replayFinding(finding: Finding, options: ReplayOptions): Promise<ReplayResult> {
+export async function replayFinding(
+  finding: Finding,
+  options: ReplayOptions,
+): Promise<ReplayResult> {
   let reproduced = 0
   let steps = 0
   for (let i = 0; i < options.attempts; i++) {

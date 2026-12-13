@@ -45,8 +45,16 @@ describe('lengthValues', () => {
 
 describe('domainOfConstraints (html attributes)', () => {
   it('turns min/max into an integer range and maxlength into a length range', () => {
-    expect(domainOfConstraints({ required: false, min: 1, max: 99 })).toEqual({ kind: 'integer', min: 1, max: 99 })
-    expect(domainOfConstraints({ required: true, maxLength: 20 })).toEqual({ kind: 'length', min: 1, max: 20 })
+    expect(domainOfConstraints({ required: false, min: 1, max: 99 })).toEqual({
+      kind: 'integer',
+      min: 1,
+      max: 99,
+    })
+    expect(domainOfConstraints({ required: true, maxLength: 20 })).toEqual({
+      kind: 'length',
+      min: 1,
+      max: 20,
+    })
     expect(domainOfConstraints({ required: false, min: 0, max: 1, step: 0.5 })).toBeUndefined()
     expect(domainOfConstraints({ required: false })).toBeUndefined()
     expect(domainOfConstraints(undefined)).toBeUndefined()
@@ -138,7 +146,15 @@ describe('expandChecks', () => {
 
   it('generates boundary rows only for classes the criterion decides', () => {
     const rows = expandChecks('REQ-008', spec).filter((r) => r.ac === 'AC2')
-    expect(rows.map((r) => r.inputClass)).toEqual(['valid', 'valid', 'valid', 'valid', 'valid', 'above', 'above'])
+    expect(rows.map((r) => r.inputClass)).toEqual([
+      'valid',
+      'valid',
+      'valid',
+      'valid',
+      'valid',
+      'above',
+      'above',
+    ])
     const max = rows.find((r) => r.vars.value === '99')
     expect(max).toMatchObject({
       id: 'REQ-008:AC2#b7',
@@ -167,7 +183,9 @@ describe('expandChecks', () => {
 
   it('keeps unspecified cases and reads html domains from the live constraints', () => {
     const rows = expandChecks('REQ-009', spec)
-    expect(rows.find((r) => r.ac === 'AC3')?.unspecified).toEqual({ acceptedIf: [{ textHidden: 'x' }] })
+    expect(rows.find((r) => r.ac === 'AC3')?.unspecified).toEqual({
+      acceptedIf: [{ textHidden: 'x' }],
+    })
     expect(rows.filter((r) => r.ac === 'AC4')).toEqual([])
     const html = expandChecks('REQ-009', spec, new Map([[3, { required: true, maxLength: 2 }]]))
     expect(html.filter((r) => r.ac === 'AC4').map((r) => r.vars.value)).toEqual(['a', 'aa'])
@@ -175,19 +193,32 @@ describe('expandChecks', () => {
 
   it('renders the design table before running it', () => {
     const markdown = renderDesignMarkdown(expandChecks('REQ-008', spec))
-    expect(markdown).toContain('| REQ-008:AC2#b7 | REQ-008:AC2 | boundary-value | 수량 — max | "99" | textVisible, 새로고침 후 유지 |')
+    expect(markdown).toContain(
+      '| REQ-008:AC2#b7 | REQ-008:AC2 | boundary-value | 수량 — max | "99" | textVisible, 새로고침 후 유지 |',
+    )
     expect(markdown).toContain('명세 없음 → 받아들이면 기획 확인')
   })
 })
 
 describe('steps', () => {
   it('binds variables and describes steps for reproduction', () => {
-    const steps = bindSteps([{ fill: { target: { role: 'textbox', name: 'Q', nth: 0 }, value: '{v}' } }, { press: 'Enter' }], { v: '' })
-    expect(steps).toEqual([{ press: 'Enter' }])
-    expect(describeStep({ fill: { target: { role: 'textbox', name: 'Q', nth: 0 }, value: '{v}' } }, { v: '100' })).toBe(
-      'textbox "Q" 에 "100" 입력',
+    const steps = bindSteps(
+      [
+        { fill: { target: { role: 'textbox', name: 'Q', nth: 0 }, value: '{v}' } },
+        { press: 'Enter' },
+      ],
+      { v: '' },
     )
-    expect(describeStep({ clickTwice: { role: 'button', name: '결제하기', nth: 0 } })).toBe('button "결제하기" 연속 두 번 클릭')
+    expect(steps).toEqual([{ press: 'Enter' }])
+    expect(
+      describeStep(
+        { fill: { target: { role: 'textbox', name: 'Q', nth: 0 }, value: '{v}' } },
+        { v: '100' },
+      ),
+    ).toBe('textbox "Q" 에 "100" 입력')
+    expect(describeStep({ clickTwice: { role: 'button', name: '결제하기', nth: 0 } })).toBe(
+      'button "결제하기" 연속 두 번 클릭',
+    )
     expect(describeStep({ navigate: '/cart' })).toBe('/cart 로 이동')
     expect(describeStep({ reload: true })).toBe('새로고침')
     expect(describeStep({ back: true })).toBe('뒤로 가기')
