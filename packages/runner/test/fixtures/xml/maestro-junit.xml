@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="emulator-5554" tests="2" failures="1" time="21">
+    <testcase id="cart" name="cart quantity [REQ-001:AC5]" classname="cart" time="12.5" status="SUCCESS">
+      <properties>
+        <property name="tags" value="REQ-001:AC5, @INC-2026-002"/>
+      </properties>
+    </testcase>
+    <testcase id="checkout" name="checkout" classname="checkout" time="8.5" status="ERROR">
+      <error>Element not found: Text matching regex: Pay</error>
+    </testcase>
+  </testsuite>
+</testsuites>

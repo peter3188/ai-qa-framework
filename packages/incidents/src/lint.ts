@@ -53,7 +53,9 @@ export function lintIncidents(input: IncidentLintInput): IncidentLintResult {
 
   const regressionTests = new Map<string, string[]>()
   for (const incident of incidents) {
-    const pattern = new RegExp(`\\b${incident.id}\\b`)
+    // `INC-2026-001` or the identifier form `INC_2026_001` (docs/multiplatform.md §5).
+    const [, year, number] = incident.id.split('-')
+    const pattern = new RegExp(`(?<![A-Za-z0-9])INC[-_]${year}[-_]${number}(?![0-9])`)
     const tests = input.tests.filter((t) => pattern.test(t.content)).map((t) => t.path)
     regressionTests.set(incident.id, tests)
     if (tests.length > 0) continue

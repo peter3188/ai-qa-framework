@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Failed(Child)" total="4" passed="2" failed="1" inconclusive="0" skipped="1" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-13 01:00:00Z" end-time="2026-12-13 01:00:02Z" duration="2.1">
+  <test-suite type="TestSuite" id="1000" name="SampleUnity" fullname="SampleUnity" runstate="Runnable" testcasecount="4" result="Failed" duration="2.1" total="4" passed="2" failed="1" inconclusive="0" skipped="1">
+    <test-suite type="Assembly" id="1001" name="Inventory.Tests.dll" fullname="/github/workspace/Library/ScriptAssemblies/Inventory.Tests.dll" result="Failed" duration="2.0">
+      <test-suite type="TestSuite" id="1002" name="Inventory" fullname="Inventory" result="Failed" duration="2.0">
+        <test-suite type="TestFixture" id="1003" name="InventoryTests" fullname="Inventory.InventoryTests" classname="Inventory.InventoryTests" result="Failed" duration="2.0">
+          <properties>
+            <property name="Category" value="REQ-001" />
+          </properties>
+          <test-case id="1004" name="AcceptsOneToNinetyNine" fullname="Inventory.InventoryTests.AcceptsOneToNinetyNine" methodname="AcceptsOneToNinetyNine" classname="Inventory.InventoryTests" runstate="Runnable" result="Passed" duration="0.012">
+            <properties>
+              <property name="Category" value="REQ-001:AC1" />
+            </properties>
+          </test-case>
+          <test-case id="1005" name="REQ_001_AC4_RejectsDecimals" fullname="Inventory.InventoryTests.REQ_001_AC4_RejectsDecimals" result="Failed" label="Error" duration="0.004">
+            <failure><message><![CDATA[Expected: False  But was: True]]></message></failure>
+          </test-case>
+          <test-case id="1006" name="Ignored" fullname="Inventory.InventoryTests.Ignored" result="Skipped" label="Ignored" duration="0" />
+          <test-case id="1007" name="Warns" fullname="Inventory.InventoryTests.Warns" result="Warning" duration="1.5" />
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -115,13 +115,13 @@ export default {
 
 | 플랫폼 | 요구사항 표기 | 장애 표기 |
 |---|---|---|
-| Kotlin (JUnit) | ``fun `[REQ-001:AC1] rejects zero`()`` 또는 `@DisplayName` | 이름에 `@INC-2026-001` |
+| Kotlin (JUnit 5) | `@DisplayName("[REQ-001:AC1] rejects zero")` 또는 ``fun `REQ_001_AC1 rejects zero`()`` (JVM에서는 메서드 이름에 `[`·`]`·`:`를 쓸 수 없음) | `@DisplayName("@INC-2026-001 …")` 또는 `INC_2026_001` |
 | Swift Testing | `@Test("[REQ-001:AC1] rejects zero")` | `@Test("@INC-2026-001 …")` |
 | XCTest | `func test_REQ_001_AC1_rejectsZero()` ← **대체 표기** | `test_INC_2026_001_…` |
 | Unity NUnit | `[Category("REQ-001:AC1")]` (카테고리 → 태그) | `[Category("INC-2026-001")]` |
 | Maestro | 흐름 파일의 `tags: ["REQ-001:AC1"]` | `tags: ["INC-2026-001"]` |
 
-대체 표기 `REQ_001_AC1`, `INC_2026_001`은 식별자에 `-`·`:`·`[`를 쓸 수 없는 언어용이다. 기존 표기와 같은 ID로 해석하며, 오탐을 막기 위해 단어 경계에서만 인식한다.
+대체 표기 `REQ_001_AC1`, `INC_2026_001`은 식별자에 `-`·`:`·`[`를 쓸 수 없는 언어용이다. 기존 표기와 같은 ID로 해석하며, 앞뒤가 영문자·숫자가 아닐 때만 인식한다(`test_REQ_001_AC1_x`는 인식, `PREREQ_001`·`REQ_001x`는 무시). 변경 영향 분석의 장애 테스트 항상 실행과 `qa incident lint`도 이 표기를 인식한다.
 
 ## 6. 샘플 앱 (SUT)
 

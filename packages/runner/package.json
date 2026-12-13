@@ -2,7 +2,7 @@
   "name": "@aqf/runner",
   "version": "0.0.0",
   "private": true,
-  "description": "Test result adapters (Vitest, Playwright) → @aqf/core schema",
+  "description": "Test result adapters (Vitest, Playwright, JUnit, NUnit, Stryker, PIT, JaCoCo, Cobertura) \u2192 @aqf/core schema",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@aqf/core": "0.0.0",
-    "zod": "^4.1.0"
+    "zod": "^4.1.0",
+    "fast-xml-parser": "~5.12.1"
   }
 }
