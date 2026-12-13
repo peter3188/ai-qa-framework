@@ -16,7 +16,11 @@ import { designTestRun, runDesign, type DesignJudge, type RowResult } from '../s
  * empty or longer than `maxLength`; a broken form also accepts those. `brokenOn` decides per
  * execution (opens) whether the defect shows.
  */
-function form(options: { maxLength: number; brokenOn: (open: number) => boolean; constraints?: boolean }) {
+function form(options: {
+  maxLength: number
+  brokenOn: (open: number) => boolean
+  constraints?: boolean
+}) {
   let opens = 0
   let path = '/'
   let draft = ''
@@ -43,7 +47,9 @@ function form(options: { maxLength: number; brokenOn: (open: number) => boolean;
       return {
         url: `http://f${path}`,
         title: path,
-        snapshot: [...elements().map((e) => `- ${e.role} "${e.name}"`), `- text: ${message}`].join('\n'),
+        snapshot: [...elements().map((e) => `- ${e.role} "${e.name}"`), `- text: ${message}`].join(
+          '\n',
+        ),
         elements: elements(),
         events: [],
       }
@@ -61,7 +67,10 @@ function form(options: { maxLength: number; brokenOn: (open: number) => boolean;
     },
     locatorOf: () => undefined,
     ...(options.constraints
-      ? { constraintsOf: async (ref: string) => (ref === 'e1' && path === '/form' ? { required: true, maxLength: 3 } : undefined) }
+      ? {
+          constraintsOf: async (ref: string) =>
+            ref === 'e1' && path === '/form' ? { required: true, maxLength: 3 } : undefined,
+        }
       : {}),
     startTrace: async () => {},
     stopTrace: async () => null,
@@ -81,7 +90,9 @@ const judge: DesignJudge = {
       ? 'pass'
       : result.oracle === 'spec-question'
         ? 'spec-question'
-        : reproduction && reproduction.attempts > 0 && reproduction.reproduced === reproduction.attempts
+        : reproduction &&
+            reproduction.attempts > 0 &&
+            reproduction.reproduced === reproduction.attempts
           ? 'confirmed'
           : 'suspected',
   expect: (expectations: readonly SpecExpectation[], ctx) =>
@@ -100,7 +111,9 @@ const judge: DesignJudge = {
       }
     }),
   unspecified: (acceptedIf, title, ctx) => {
-    const accepted = judge.expect(acceptedIf, { ...ctx, kind: 'specification' }).every((r) => r.passed)
+    const accepted = judge
+      .expect(acceptedIf, { ...ctx, kind: 'specification' })
+      .every((r) => r.passed)
     return {
       oracle: 'spec-question',
       kind: 'specification',
@@ -147,7 +160,10 @@ const SPEC = requirementChecksSchema.parse({
   ],
 })
 
-const run = (driver: BrowserDriver, extra: { reset?: () => Promise<boolean>; spec?: typeof SPEC } = {}) =>
+const run = (
+  driver: BrowserDriver,
+  extra: { reset?: () => Promise<boolean>; spec?: typeof SPEC } = {},
+) =>
   runDesign({
     environment: ENV,
     driver,
@@ -175,14 +191,20 @@ describe('runDesign', () => {
       ['공백 이름', 'spec-question'],
     ])
     // The requirement says nothing about blank names: accepting one is a question, not a defect.
-    expect(result.findings.map((f) => [f.id, f.verdict, f.oracle])).toEqual([['F-r-5', 'spec-question', 'spec-question']])
-    expect(calls.filter((c) => c === 'open')).toHaveLength(calls.filter((c) => c === 'close').length)
+    expect(result.findings.map((f) => [f.id, f.verdict, f.oracle])).toEqual([
+      ['F-r-5', 'spec-question', 'spec-question'],
+    ])
+    expect(calls.filter((c) => c === 'open')).toHaveLength(
+      calls.filter((c) => c === 'close').length,
+    )
     expect(result.steps).toBeGreaterThan(0)
   })
 
   it('confirms a defect every replay reproduces and keeps the minimized steps', async () => {
     const { driver, calls } = form({ maxLength: 4, brokenOn: () => false })
-    const result = await run(driver, { spec: { ...SPEC, checks: [SPEC.checks[0] as (typeof SPEC.checks)[number]] } })
+    const result = await run(driver, {
+      spec: { ...SPEC, checks: [SPEC.checks[0] as (typeof SPEC.checks)[number]] },
+    })
     const finding = result.findings[0]
     expect(finding).toMatchObject({
       verdict: 'confirmed',
@@ -195,14 +217,20 @@ describe('runDesign', () => {
       evidence: { screenshots: ['artifacts/r-REQ-950_AC1_b5.png'] },
     })
     // "navigate /" is not needed to fail (the link is on the first page anyway).
-    expect(finding?.steps).toEqual(['link "Form" 클릭', 'textbox "Name" 에 "aaaa" 입력', 'button "Save" 클릭'])
+    expect(finding?.steps).toEqual([
+      'link "Form" 클릭',
+      'textbox "Name" 에 "aaaa" 입력',
+      'button "Save" 클릭',
+    ])
     expect(calls).toContain('screenshot /tmp/r-REQ-950_AC1_b5.png')
     expect(statuses(result.rows).at(-1)).toEqual(['aaaa', 'confirmed'])
   })
 
   it('keeps an intermittent defect suspected', async () => {
     const { driver } = form({ maxLength: 3, brokenOn: (open) => open % 2 === 0 })
-    const result = await run(driver, { spec: { ...SPEC, checks: [SPEC.checks[0] as (typeof SPEC.checks)[number]] } })
+    const result = await run(driver, {
+      spec: { ...SPEC, checks: [SPEC.checks[0] as (typeof SPEC.checks)[number]] },
+    })
     for (const f of result.findings) {
       expect(f.verdict).toBe('suspected')
       expect(f.reproduction.reproduced).toBeLessThan(2)
@@ -213,7 +241,10 @@ describe('runDesign', () => {
     const { driver, calls } = form({ maxLength: 3, brokenOn: () => false })
     const result = await run(driver, { reset: async () => false })
     expect(result.rows.every((r) => r.status === 'not-verified')).toBe(true)
-    expect(result.notVerified[0]).toEqual({ reason: 'design-row-blocked', detail: 'REQ-950:AC1#b1: 테스트 데이터 초기화 실패' })
+    expect(result.notVerified[0]).toEqual({
+      reason: 'design-row-blocked',
+      detail: 'REQ-950:AC1#b1: 테스트 데이터 초기화 실패',
+    })
     expect(calls).toEqual([])
   })
 
@@ -239,7 +270,19 @@ describe('designTestRun', () => {
     const { driver } = form({ maxLength: 4, brokenOn: () => false })
     const result = await run(driver)
     const tests = designTestRun(result.rows, 1, 2).results
-    expect(tests.summary).toMatchObject({ tests: 6, passed: 4, failed: 1, skipped: 0, other: 1, start: 1, stop: 2 })
-    expect(tests.tests[0]).toMatchObject({ name: '[REQ-950:AC1] (explore) 이름 길이 — 길이 0 — 입력 ""', status: 'passed', suite: ['explore', 'REQ-950'] })
+    expect(tests.summary).toMatchObject({
+      tests: 6,
+      passed: 4,
+      failed: 1,
+      skipped: 0,
+      other: 1,
+      start: 1,
+      stop: 2,
+    })
+    expect(tests.tests[0]).toMatchObject({
+      name: '[REQ-950:AC1] (explore) 이름 길이 — 길이 0 — 입력 ""',
+      status: 'passed',
+      suite: ['explore', 'REQ-950'],
+    })
   })
 })
