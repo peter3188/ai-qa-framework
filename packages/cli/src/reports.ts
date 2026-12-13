@@ -116,6 +116,6 @@ export async function loadDeclaredReports(
   return out
 }
 
-/** Repository-relative test globs of declared projects, in the `*/*/<glob>` shape gate uses. */
+/** Test globs of declared projects (relative to each project, like workspace test globs). */
 export const projectTestGlobs = (projects: readonly ProjectConfig[]) =>
   [...new Set(projects.flatMap((p) => p.tests))]
