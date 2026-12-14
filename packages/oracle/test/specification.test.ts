@@ -89,7 +89,7 @@ describe('evaluateExpectations', () => {
     expect(one({ countEquals: { target: orders, count: 2 } })?.passed).toBe(true)
     expect(one({ countEquals: { target: orders, count: 3 } })).toMatchObject({
       passed: false,
-      actual: 'link (url /orders/\\d) 2개',
+      actual: 'link (url /orders/\\d) 2개 (http://shop/cart)',
     })
     expect(one({ countEquals: { line: '- alert', min: 1 } })?.passed).toBe(true)
     expect(one({ countEquals: { line: '- alert', min: 2 } })?.passed).toBe(false)

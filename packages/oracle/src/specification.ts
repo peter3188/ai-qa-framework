@@ -132,7 +132,8 @@ function check(expectation: SpecExpectation, ctx: ExpectationContext): Check {
     return {
       passed: (count === undefined || n === count) && (min === undefined || n >= min),
       expected: `${what} ${count !== undefined ? `${count}개` : `${min}개 이상`}`,
-      actual: `${what} ${n}개`,
+      // Where the count was taken: a wrong page (a log-in redirect …) explains a 0 at a glance.
+      actual: `${what} ${n}개 (${after.url})`,
     }
   }
   if ('noChange' in expectation) {
