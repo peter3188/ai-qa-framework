@@ -207,7 +207,8 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
       source: string,
       kind: 'specification' | 'consistency',
     ) => {
-      const judgeNow = () => judge.expect(list, { before, after: page, vars: row.vars, source, kind })
+      const judgeNow = () =>
+        judge.expect(list, { before, after: page, vars: row.vars, source, kind })
       let results = judgeNow()
       const deadline = Date.now() + (options.expectTimeoutMs ?? 3_000)
       while (results.some((r) => !r.passed) && Date.now() < deadline) {
