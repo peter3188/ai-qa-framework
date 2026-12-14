@@ -178,6 +178,14 @@ TypeScript로 작성되므로 파일 단위 변경 영향 분석·StrykerJS·lco
 
 계획: **Phase 14**에서 `apps/sample-electron`, `apps/sample-react-native`(Expo)를 추가한다. React Native E2E는 Phase 11·12의 에뮬레이터·시뮬레이터 잡을 재사용하므로 그 뒤에 진행한다.
 
+### 7.1 Electron 구현 (14a)
+
+- **npm workspace로 둔다** (`qa.config projects` 선언 아님). `apps/*` workspace라 변경 영향 분석(TS 그래프), unit·e2e·mutation 잡, 추적성·Gate가 웹 앱과 똑같이 적용된다. 별도 CI 잡이 필요 없다.
+- 구조: `src/quantity.ts`(REQ-001 규칙) · `src/main.ts`(메인 프로세스) · `src/renderer.ts` + `index.html`(창). `tsc`로 `dist/`에 빌드(`rewriteRelativeImportExtensions`), 번들러 없음.
+- 단위: Vitest `[REQ-001:ACn]` + Stryker(규칙 파일만). 커버리지도 규칙 파일만 — UI는 E2E가 맡는다(모바일 샘플과 같은 원칙, G5는 측정 안 된 파일을 건너뜀).
+- E2E: Playwright `_electron.launch`로 빌드된 앱 실행, `@REQ-001:ACn` 태그. Linux에서 `DISPLAY`가 없으면 `scripts/e2e.mjs`가 `xvfb-run -a`로 감싼다. CI 러너는 Electron 내장 Chromium의 setuid 샌드박스를 쓸 수 없어 `--no-sandbox`(CI에서만).
+- 참고: 모든 `npm ci`가 Electron 바이너리(약 100MB)를 내려받는다(`--ignore-scripts` 잡 제외). CI 시간이 문제가 되면 e2e 외 잡에 `ELECTRON_SKIP_BINARY_DOWNLOAD=1`을 둔다.
+
 ## 8. 리스크와 대응
 
 | 리스크 | 대응 |
@@ -192,4 +200,4 @@ TypeScript로 작성되므로 파일 단위 변경 영향 분석·StrykerJS·lco
 ## 9. 사용자 작업
 
 - Phase 10–12: 없음
-- Phase 13 시작 전: Unity Personal 라이선스 Secrets 3개 등록. 절차는 Phase 13 PR에서 안내한다.
+- Phase 13 시작 전: Unity Personal 라이선스 Secrets 3개 등록. 절차는 Phase 13 PR에서 안내한다. **현재 보류**(2026-12-14, Unity 계정 없음) — `docs/roadmap.md` Phase 13.

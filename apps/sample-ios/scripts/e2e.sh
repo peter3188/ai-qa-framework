@@ -23,4 +23,16 @@ xcrun simctl boot "$udid" 2>/dev/null || true
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" build/derived/Build/Products/Debug-iphonesimulator/SampleCart.app
 
-maestro --device "$udid" test --format junit --output build/maestro/report.xml .maestro/
+run_flows() {
+  maestro --device "$udid" test --format junit --output build/maestro/report.xml .maestro/
+}
+# Maestro's XCTest driver sometimes never comes up on hosted macOS runners ("iOS driver not ready
+# in time"). Retry once on a freshly booted simulator, like Playwright's `retries: 1` in CI: a real
+# assertion failure fails again, an infrastructure hiccup does not.
+if ! run_flows; then
+  echo "::warning::Maestro failed; rebooting the simulator and retrying once"
+  xcrun simctl shutdown "$udid" || true
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b
+  run_flows
+fi

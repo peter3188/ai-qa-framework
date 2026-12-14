@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>AQF Sample Cart</title>
+  </head>
+  <body>
+    <!-- REQ-001 cart line. Playwright finds these by role and accessible name. -->
+    <main>
+      <h1>샘플 상품</h1>
+      <output id="quantity" aria-label="현재 수량"></output>
+      <form id="cart">
+        <label for="quantity-input">수량</label>
+        <input id="quantity-input" type="text" inputmode="numeric" autocomplete="off" />
+        <button type="submit">변경</button>
+      </form>
+      <p id="error" role="alert" style="color: #b00020" hidden></p>
+    </main>
+    <script type="module" src="./renderer.js"></script>
+  </body>
+</html>

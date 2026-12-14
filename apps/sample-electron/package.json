@@ -1,0 +1,18 @@
+{
+  "name": "@aqf/sample-electron",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-html.mjs",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --coverage",
+    "test:e2e": "npm run build && node scripts/e2e.mjs",
+    "test:mutation": "stryker run"
+  },
+  "devDependencies": {
+    "electron": "~45.7.0"
+  }
+}

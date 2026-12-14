@@ -23,8 +23,8 @@
 | 10 | 멀티 플랫폼 공통 기반 | JUnit·NUnit·PIT·JaCoCo·Cobertura 어댑터, `qa.config projects` | 완료 |
 | 11 | Android | 샘플 앱, `android` CI 잡, `qa run --platform`, Gradle 모듈 단위 선택, wrapper, nightly | 완료 (11b PR 검토 중) |
 | 12 | iOS | SwiftPM·SwiftUI 샘플, `ios` 잡, SwiftPM 타깃 그래프 | 진행 (PR 검토 중) |
-| 13 | Unity | Unity 6 샘플, GameCI | 예정 (Secrets 필요) |
-| 14 | Electron · React Native | 두 샘플 | 예정 |
+| 13 | Unity | Unity 6 샘플, GameCI | **보류** (Unity 계정 없음, 2026-12-14) |
+| 14 | Electron · React Native | 두 샘플 | 14a Electron 진행 · 14b React Native 예정 |
 
 ### 트랙 B — Autonomous Black-box QA (설계: `docs/blackbox-qa.md`)
 
@@ -205,6 +205,8 @@ DoD: Android와 같음 (mutation 제외).
 
 ## Phase 13 — Unity
 
+> **보류 (2026-12-14, 사용자 결정)**: Unity 계정이 없어 GameCI 라이선스를 활성화할 수 없다. 재개 조건: Unity Personal 계정 생성 → 라이선스 활성화 → GitHub Secrets 3개(`UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`) 등록. 그 전까지 아래 계획은 유지만 하고, Phase 14를 먼저 진행한다. 결과 어댑터(NUnit 3·Cobertura→lcov)는 Phase 10에서 이미 준비되어 있어 재개 시 샘플·CI만 추가하면 된다.
+
 - `apps/sample-unity`: Unity 6 LTS 최소 프로젝트, 인벤토리 수량(REQ-001)
 - 테스트 구성: EditMode·PlayMode(NUnit 3), Code Coverage 패키지의 LCOV
 - mutation: 실용 도구 없음 → G7 "해당 없음"
@@ -220,7 +222,9 @@ DoD: Unity PR에서 Gate·추적성이 동작하고, REQ-001이 웹·Android·iO
 - `apps/sample-react-native`(Expo): Jest(`jest-junit`) + Stryker jest-runner + Maestro(Phase 11·12 인프라)
 - 변경 영향 분석: RN 플랫폼 확장자, Babel 별칭, Expo Router 라우트
 
-DoD: 두 샘플이 REQ-001을 구현하고, 추적성 매트릭스에 웹·Android·iOS·Unity·Electron·React Native가 모두 표시됨.
+진행 (14a, 2026-12-14): `apps/sample-electron`(Electron 45). npm workspace라 별도 프로젝트 선언·CI 잡 없이 기존 unit·e2e·mutation 잡과 변경 영향 분석이 그대로 적용된다. 규칙(`src/quantity.ts`)은 Vitest·Stryker, 창 UI는 Playwright `_electron`(Linux CI는 `xvfb-run`, `--no-sandbox`). 커버리지는 규칙 파일만 측정(UI는 E2E, 모바일 샘플과 같은 원칙).
+
+DoD: 두 샘플이 REQ-001을 구현하고, 추적성 매트릭스에 웹·Android·iOS·Electron·React Native가 모두 표시됨(Unity는 Phase 13 보류로 제외).
 
 후속(Phase 15 후보): 언어별 AI 테스트 생성 프로필(Kotlin·Swift·C#), Apartment_survival 저장소에 재사용 워크플로 도입.
 
