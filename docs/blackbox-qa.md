@@ -339,20 +339,27 @@ MCP는 생태계 호환을 위해 같은 인터페이스 뒤에 두되 기준 �
 
 ## 8. 회귀 테스트로 전환 (incidents · testgen 연결)
 
+구현(B5): `packages/cli/src/commands/explore-promote.ts`(조립), `packages/explore/src/regression.ts`(스펙 템플릿), `packages/incidents/src/finding.ts`(문서·Issue 본문).
+
 ```
-qa explore promote --finding F-…  [--issue]
-  1. 결정적 재실행으로 다시 확인 (실패하면 승격 거부)
-  2. INC 초안 생성: incidents의 문서 형식 그대로 (증상=actual, 재현 절차=steps, 기대 동작=expected, requirements=refs, status=open)
-     --issue: 같은 내용으로 GitHub Issue 본문 생성 → 기존 incident.yml 흐름(Issue Form → 초안 PR) 재사용
-  3. Playwright 회귀 스펙 생성: 저장된 로케이터 행동 + 실패한 기대 검사 → e2e/regression/INC-….spec.ts, tag @INC-…
-     - LLM 없이 템플릿으로 생성. 컴파일·실행이 실패할 때만 testgen 루프(오류 피드백 재시도)를 사용
-     - 채택 기준은 ADR-017 그대로: open 장애는 "지금 실패하는 테스트"만 채택(assertion 실패만 인정)
-  4. 결과는 사람이 검토하는 PR (자동 머지 대상 아님: incidents/** 추가 → 위험도 판단)
+qa explore promote --finding F-<run>-<n> [--run-id <run>] [--issue <issue.md>] [--out <dir>]
+  0. 확정(confirmed) 결함만 받는다(ADR-025). spec-question은 --question, suspected는 거부
+  1. LLM 없는 재실행으로 다시 확인: design 행은 저장된 행(Finding.row)을 runDesign으로 다시 실행,
+     탐색 결함은 replayFinding. maxReplayAttempts 전부 재현되지 않으면 승격 거부 (ADR-017: 열린 장애는 지금 실패하는 테스트만)
+  2. INC 초안: incidents 문서 형식 그대로 (status open, 증상=actual+출처, 재현 절차=최소화된 단계,
+     기대 동작=expected (출처 AC), requirements=refs). components는 비움(블랙박스는 소스를 모름)
+     --issue: 같은 내용을 incident Issue Form 본문으로 → `gh issue create --label incident` → incident.yml 흐름
+  3. Playwright 회귀 스펙: design 행의 단계·기대 검사 → <regressionDir>/INC-….spec.ts, tag @INC-… @REQ-…:ACn
+     - LLM 없이 템플릿으로 생성. 단계는 role + 접근 가능한 이름 로케이터, 텍스트 검사는 aria 스냅샷 기준(명세 오라클과 같은 판정)
+     - 클릭이 시작한 fetch까지 기다리는 quietNetwork, 기대 검사는 expect.poll(자동 대기)
+  4. 사람이 대상에서 실행해 "지금 실패"를 확인하고 PR로 올린다 (incidents/** 추가 → 위험도 판단)
+qa explore promote --question F-…   기획 확인 Issue 본문(라벨 spec-question)
 ```
 
-- `spec-question`은 승격 대신 `qa explore promote --question`으로 "기획 확인" Issue(라벨 `spec-question`) 초안을 만든다. 답이 나오면 REQ AC를 고치고 다시 탐색한다.
+- 스펙 위치: 환경의 `regressionDir`(예: sample-shop은 `apps/sample-shop/e2e/blackbox`) → 없으면 `blackbox.regressionDir`(기본 `e2e/blackbox`). `--out`을 주면 INC·스펙을 모두 그 폴더에 쓴다(CI 임시 폴더용).
+- 탐색(explore) 모드 결함은 design 행이 없어 스펙 템플릿이 없다. `--issue`로 등록하면 기존 incident 워크플로가 재현 테스트를 만든다. 템플릿 스펙이 컴파일되지 않을 때 testgen 보정 루프를 쓰는 것은 후속(현재는 템플릿만, 모든 기대 검사 종류를 지원).
+- DoD 검증: `explore.yml`을 `job=promote-demo`로 실행하면 F08(수량 100 허용)을 켠 sample-shop에서 결함 → INC 초안 → 회귀 스펙을 만들고, 스펙이 결함 ON에서 assertion으로 실패하고 OFF에서 통과하는지 확인한다. 결과물은 커밋하지 않는다(G3가 INC 테스트를 영구 보호하므로 데모용 INC를 저장소에 넣지 않음).
 - 승격된 INC는 기존 장치를 그대로 탄다: impact 항상 실행, G3 보호, incident lint(해결 시 회귀 테스트 필수), 대시보드 장애 회귀 섹션.
-- 저장소 밖 서비스가 대상이면 회귀 스펙의 위치는 `qa.config blackbox.regressionDir`(기본 `e2e/blackbox/`)이며, 실행은 같은 환경 정의(§9)를 쓰는 Playwright 프로젝트로 한다.
 
 ---
 

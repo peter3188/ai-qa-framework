@@ -14,7 +14,7 @@ Mutation Testing, Quality Gate, 운영 장애 기반 회귀 테스트, 통합 QA
 |---|---|
 | Phase 0–10 | 완료: 요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, Mutation, 로컬 LLM 테스트 생성, 장애 회귀, 대시보드, CLI 배포, 위험도 기반 자동 머지, 멀티 플랫폼 결과 어댑터 |
 | 트랙 A (플랫폼 확장) | Android(11)·iOS(12) 완료 → Unity(13), Electron·React Native(14) 예정 |
-| 트랙 B (Autonomous Black-box QA) | B0 설계·B1 브라우저 기반·안전 완료 → B2 결함 주입 평가 샘플(`apps/sample-shop`, `qa explore eval`) 완료 → B3 명세 기반 테스트(요구사항의 `qa-checks`, LLM 없는 재실행으로 결함 확정) 검토 중 → B4–B6 예정. 소스 없이 URL·요구사항·테스트 계정으로 브라우저를 조작하며 기능·탐색 테스트를 하는 에이전트 |
+| 트랙 B (Autonomous Black-box QA) | B0 설계·B1 브라우저 기반·안전 완료 → B2 결함 주입 평가 샘플(`apps/sample-shop`, `qa explore eval`) 완료 → B3 명세 기반 테스트(요구사항의 `qa-checks`, LLM 없는 재실행으로 결함 확정)·B5 결함 → 장애 초안·회귀 스펙(`qa explore promote`) 검토 중 → B4·B6 예정. 소스 없이 URL·요구사항·테스트 계정으로 브라우저를 조작하며 기능·탐색 테스트를 하는 에이전트 |
 
 자세한 진행 상태는 [`docs/roadmap.md`](docs/roadmap.md)의 "한눈에 보기" 표가 기준입니다.
 

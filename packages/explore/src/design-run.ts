@@ -71,6 +71,10 @@ export interface DesignRunOptions {
   firstFindingNumber?: number
   /** Absolute path of an artifact (screenshots), or nothing to skip screenshots. */
   artifactPath?: (name: string) => string
+  /**
+   * Rows to run instead of expanding `specs` (a stored row re-confirmed by `qa explore promote`).
+   */
+  rows?: readonly DesignRow[]
   /** Called with the expanded rows before any row runs (write design.md). */
   onDesign?: (rows: readonly DesignRow[]) => Promise<void>
   /**
@@ -165,8 +169,8 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
   let steps = 0
 
   // ---- html domains read their constraints from the live field first.
-  const rows: DesignRow[] = []
-  for (const spec of options.specs) {
+  const rows: DesignRow[] = [...(options.rows ?? [])]
+  for (const spec of options.rows ? [] : options.specs) {
     const html = new Map<number, FieldConstraints | undefined>()
     for (const [index, check] of spec.checks.checks.entries()) {
       if (!('domain' in check) || check.domain.kind !== 'html') continue
@@ -417,6 +421,7 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
           events: (first.after?.events ?? []).slice(0, 20),
         },
         url: first.after?.url ?? '',
+        row: { ...row, setup },
       })
     }
     if (statusRank === 0) status = 'pass'

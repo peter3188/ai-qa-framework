@@ -3,6 +3,7 @@ import { platformSchema } from '@aqf/core'
 import { dashboardCollect, dashboardPublish } from './commands/dashboard.ts'
 import { exploreRun } from './commands/explore.ts'
 import { exploreEval, exploreEvalMerge } from './commands/explore-eval.ts'
+import { explorePromote } from './commands/explore-promote.ts'
 import { flaky } from './commands/flaky.ts'
 import { gate } from './commands/gate.ts'
 import { risk } from './commands/risk.ts'
@@ -45,6 +46,8 @@ Usage:
   qa explore eval --faults <faults.yaml> [--repeat 3] [--only F01,F02] [--no-control] [--shard 1/4]
           [--max-steps <n>] [--labels-file <labels.yaml>] [--out reports/explore-eval] [--summary <file>]
   qa explore eval merge <eval.json>... --faults <faults.yaml> [--out reports/explore-eval] [--summary <file>]
+  qa explore promote --finding <F-run-n> [--run-id <run-id>] [--issue <issue.md>] [--out <dir>]
+  qa explore promote --question <F-run-n> [--run-id <run-id>] [--out <dir>]
 
 Commands:
   req lint       Validate requirement files (frontmatter, acceptance criteria, ids)
@@ -62,6 +65,7 @@ Commands:
   dashboard      collect: CI reports → snapshot.json; publish: add it to the qa-data history
   explore run    Black-box exploration of a declared test environment (docs/blackbox-qa.md)
   explore eval   Detection rate, false positives and cost against a fault-injected target (§10)
+  explore promote  Confirmed finding → incident draft + Playwright regression test (or Issue body) (§8)
 `
 
 const usage = (message: string): CommandResult => ({ exitCode: 1, stdout: `${message}\n\n${HELP}` })
@@ -121,6 +125,8 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       'no-control': { type: 'boolean', default: false },
       shard: { type: 'string' },
       'labels-file': { type: 'string' },
+      finding: { type: 'string' },
+      question: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
@@ -362,6 +368,21 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       ...(values['run-id'] ? { runId: values['run-id'] } : {}),
       ...(values.out ? { out: values.out } : {}),
       ...summary,
+    })
+  }
+
+  if (command === 'explore' && sub === 'promote') {
+    const finding = values.question ?? values.finding
+    if (!finding) return usage('explore promote needs --finding <F-run-n> or --question <F-run-n>')
+    if (values.question && values.finding)
+      return usage('explore promote takes --finding or --question, not both')
+    return explorePromote({
+      cwd,
+      finding,
+      mode: values.question ? 'question' : values.issue ? 'issue' : 'regression',
+      ...(values['run-id'] ? { run: values['run-id'] } : {}),
+      ...(values.issue ? { issueFile: values.issue } : {}),
+      ...(values.out ? { out: values.out } : {}),
     })
   }
 

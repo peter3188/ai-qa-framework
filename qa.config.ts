@@ -89,6 +89,8 @@ export default defineQaConfig({
         baseUrl: 'http://localhost:3200/',
         dataPolicy: 'mutable',
         resetCommand: 'node apps/sample-shop/scripts/shop.mjs reset',
+        // `qa explore promote` writes regression specs next to the shop's own e2e tests.
+        regressionDir: 'apps/sample-shop/e2e/blackbox',
       },
     ],
   },

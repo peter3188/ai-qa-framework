@@ -17,9 +17,10 @@
 
 ## 2. 저장소 상태
 
-- 진행 상태의 기준은 `docs/roadmap.md` "한눈에 보기" 표다. 2026-12-13 기준:
-  - 완료: Phase 0–10(요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, mutation, 로컬 LLM testgen, 장애 회귀, 대시보드, CLI v0.1.0·`qa.yml`, 위험도 기반 자동 머지, 멀티 플랫폼 어댑터), Phase 11a(Android 샘플·CI 잡)
-  - 진행 예정: 트랙 A Phase 11b–14(Android 모듈 그래프 → iOS → Unity → Electron·RN), 트랙 B B1–B6(블랙박스 QA, 지금은 설계만 있음)
+- 진행 상태의 기준은 `docs/roadmap.md` "한눈에 보기" 표다. 2026-12-14 기준:
+  - 완료: Phase 0–10(요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, mutation, 로컬 LLM testgen, 장애 회귀, 대시보드, CLI v0.1.0·`qa.yml`, 위험도 기반 자동 머지, 멀티 플랫폼 어댑터), 트랙 A Phase 11(Android)·12(iOS)·14a(Electron)·14b(React Native 단위·mutation), 트랙 B B0–B2
+  - 검토·진행 중: 트랙 A 14c(React Native E2E), 트랙 B B3(명세 기반 테스트)·B5(결함 → 장애 초안·회귀 스펙)
+  - 보류: Phase 13 Unity(Unity 계정·Secrets 없음, 재개 조건은 roadmap). 예정: 트랙 B B4(로컬 LLM 탐색)·B6
 - 기존 Unity 게임 저장소(`Apartment_survival`)와는 분리되어 있다(`docs/architecture.md` §1.3 결정 A).
   그 저장소의 파일은 이 프레임워크 작업에서 수정하지 않는다.
 
@@ -43,11 +44,14 @@
 ```
 apps/sample-app   # 프레임워크 검증용 Nuxt 앱(SUT). 실제 서비스 기능 X
 apps/dashboard    # QA 대시보드 (Nuxt, 정적 생성)
-apps/sample-android | sample-ios | sample-unity   # Phase 11–13 플랫폼별 검증 앱 (docs/multiplatform.md)
+apps/sample-android | sample-ios   # Phase 11–12 플랫폼별 검증 앱 (docs/multiplatform.md). sample-unity(Phase 13)는 보류
+apps/sample-electron   # Phase 14a, npm workspace (Vitest·Playwright _electron·Stryker)
+apps/sample-react-native   # Phase 14b, Expo. 자체 lockfile을 가진 선언 프로젝트(qa.config projects), npm workspace 아님
 apps/sample-shop  # (트랙 B2) 결함 주입 블랙박스 평가용 SUT. 결함은 evals/blackbox/faults.yaml, 기본은 모두 꺼짐
 packages/browser · explore · oracle   # (트랙 B1) 블랙박스 QA. 서로 import 금지, 조립은 cli
-evals/blackbox     # (트랙 B2) 결함 카탈로그·라벨. specs · charters 는 B3–B4 예정(기획서, 탐색 차터)
+evals/blackbox     # (트랙 B2) 결함 카탈로그·라벨. specs · charters 는 B4 예정(기획서, 탐색 차터)
 packages/*        # core, requirements, impact, testgen, runner, gate, incidents, cli
+                  # 루트 package.json `workspaces`: packages/*는 자동, apps는 명시 목록이다 — 새 npm 앱은 이 목록에 추가한다
 requirements/     # REQ-xxx.md
 incidents/        # INC-YYYY-NNN.md
 .github/workflows # CI 정의
@@ -114,6 +118,7 @@ npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --b
 npm run qa -- explore run --env <name> --max-steps 60   # (트랙 B) 선언된 테스트 환경 블랙박스 탐색 → .qa/explore/<run>/
 npm run qa -- explore run --env <name> --req REQ-008,REQ-009 --max-steps 0   # (트랙 B3) REQ의 qa-checks로 명세 기반 검증 → design.md · findings.json · results.json
 npm run qa -- trace --vitest <r> --results .qa/explore/<run>/results.json   # 블랙박스 판정을 추적성 매트릭스에 포함
+npm run qa -- explore promote --finding F-<run>-<n>   # (트랙 B5) 확정 결함 재확인 → incidents/INC-… 초안 + 회귀 스펙(환경 regressionDir). --issue <file>: 장애 Issue 본문, --question F-…: 기획 확인 Issue 본문
 npm run qa -- explore eval --faults evals/blackbox/faults.yaml --repeat 3   # (트랙 B) 결함 주입 sample-shop 평가 → reports/explore-eval/ (shop을 SHOP_TEST_API=1 로 먼저 실행, explore.yml 참고)
 ```
 

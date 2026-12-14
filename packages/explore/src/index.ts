@@ -58,3 +58,4 @@ export {
   type ReplayOptions,
   type ReplayResult,
 } from './replay.ts'
+export { regressionSpecFile, renderRegressionSpec, type RegressionSpecMeta } from './regression.ts'
