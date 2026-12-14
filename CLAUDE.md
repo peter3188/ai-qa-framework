@@ -18,8 +18,7 @@
 ## 2. 저장소 상태
 
 - 진행 상태의 기준은 `docs/roadmap.md` "한눈에 보기" 표다. 2026-12-14 기준:
-  - 완료: Phase 0–10(요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, mutation, 로컬 LLM testgen, 장애 회귀, 대시보드, CLI v0.1.0·`qa.yml`, 위험도 기반 자동 머지, 멀티 플랫폼 어댑터), 트랙 A Phase 11(Android)·12(iOS)·14a(Electron)·14b(React Native 단위·mutation), 트랙 B B0–B2
-  - 검토·진행 중: 트랙 A 14c(React Native E2E), 트랙 B B3(명세 기반 테스트)·B5(결함 → 장애 초안·회귀 스펙)
+  - 완료: Phase 0–10(요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, mutation, 로컬 LLM testgen, 장애 회귀, 대시보드, CLI v0.1.0·`qa.yml`, 위험도 기반 자동 머지, 멀티 플랫폼 어댑터), 트랙 A Phase 11(Android)·12(iOS)·14(Electron·React Native), 트랙 B B0–B3, B5(결함 → 장애 초안·회귀 스펙)
   - 보류: Phase 13 Unity(Unity 계정·Secrets 없음, 재개 조건은 roadmap). 예정: 트랙 B B4(로컬 LLM 탐색)·B6
 - 기존 Unity 게임 저장소(`Apartment_survival`)와는 분리되어 있다(`docs/architecture.md` §1.3 결정 A).
   그 저장소의 파일은 이 프레임워크 작업에서 수정하지 않는다.

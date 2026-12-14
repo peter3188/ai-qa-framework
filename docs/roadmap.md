@@ -32,10 +32,10 @@
 |---|---|---|---|---|---|
 | B0 | 설계 | `docs/blackbox-qa.md`, ADR-021~027 | — | — | 완료 (#22) |
 | B1 | 브라우저 기반·안전 | core 스키마·인터페이스, `packages/browser`(in-process), 환경 허용·요청 차단, 저널·체크포인트, 일반 오라클, 결정적 정책 | 2주 | B0 | 완료 (#24·#27·#29) |
-| B2 | 평가 샘플 | `apps/sample-shop`, 결함 카탈로그 20개, `qa explore eval`(기준선) | 1.5주 | B1 | PR 검토 중 (#31) |
-| B3 | 명세 기반 테스트 | `design` 모드, 기법별 후보 생성, 명세·일관성 오라클, 판정 5종, Replayer·최소화 | 2주 | B2 | PR 검토 중 (#34) — 탐지율 80%, 대조군 오탐 0 |
+| B2 | 평가 샘플 | `apps/sample-shop`, 결함 카탈로그 20개, `qa explore eval`(기준선) | 1.5주 | B1 | 완료 (#31) |
+| B3 | 명세 기반 테스트 | `design` 모드, 기법별 후보 생성, 명세·일관성 오라클, 판정 5종, Replayer·최소화 | 2주 | B2 | 완료 (#34) — 탐지율 80%, 대조군 오탐 0 |
 | B4 | LLM 탐색 | LLM 정책, `explore` 모드(차터·투어·오류 추정), 토큰 예산, resume | 2주 | B3 | 예정 |
-| B5 | 회귀 전환 | `promote`(INC 초안·Playwright 회귀 스펙·기획 확인 Issue), 판정 → `TestRunResult` → 추적성 | 1.5주 | B3 | PR 검토 중 (#37) |
+| B5 | 회귀 전환 | `promote`(INC 초안·Playwright 회귀 스펙·기획 확인 Issue), 판정 → `TestRunResult` → 추적성 | 1.5주 | B3 | 완료 (#37 → #38) |
 | B6 | 운영 연동 | `explore.yml` nightly, 대시보드 섹션, Playwright MCP 어댑터, G11·G12(warn) | 1.5주 | B4, B5 | 예정 |
 
 ---
