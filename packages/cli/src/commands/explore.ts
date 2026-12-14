@@ -282,7 +282,9 @@ export async function runExploration(options: ExplorationOptions): Promise<Explo
       firstFindingNumber: explored.length + 1,
       artifactPath: store.artifactPath,
       onDesign: (rows) => writeFile(join(store.dir, 'design.md'), renderDesignMarkdown(rows)),
-      ...(options.expectTimeoutMs !== undefined ? { expectTimeoutMs: options.expectTimeoutMs } : {}),
+      ...(options.expectTimeoutMs !== undefined
+        ? { expectTimeoutMs: options.expectTimeoutMs }
+        : {}),
     })
   }
   await reset('after')
