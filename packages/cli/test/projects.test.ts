@@ -132,6 +132,52 @@ describe('repoRelative (test file paths of declared reports)', () => {
 })
 
 describe('loadDeclaredReports', () => {
+  it('reads StrykerJS JSON of a declared project relative to its folder', async () => {
+    const stryker = {
+      schemaVersion: '2',
+      thresholds: { high: 80, low: 60 },
+      files: {
+        'src/quantity.ts': {
+          language: 'typescript',
+          source: '',
+          mutants: [
+            {
+              id: '1',
+              mutatorName: 'EqualityOperator',
+              replacement: 'value <= MIN_QUANTITY',
+              location: { start: { line: 4, column: 1 }, end: { line: 4, column: 9 } },
+              status: 'Killed',
+            },
+            {
+              id: '2',
+              mutatorName: 'StringLiteral',
+              location: { start: { line: 9, column: 1 }, end: { line: 9, column: 9 } },
+              status: 'Survived',
+            },
+          ],
+        },
+      },
+    }
+    await put('apps/rn/reports/mutation/mutation.json', JSON.stringify(stryker))
+    const reports = await loadDeclaredReports(
+      cwd,
+      defineQaConfig({
+        projects: [
+          {
+            dir: 'apps/rn',
+            platform: 'react-native',
+            reports: { mutation: [{ format: 'stryker', path: 'reports/mutation/mutation.json' }] },
+          },
+        ],
+      }).projects,
+    )
+    expect(reports.mutation).toHaveLength(1)
+    expect(reports.mutation[0]?.tool).toBe('stryker')
+    expect(reports.mutation[0]?.files.map((f) => [f.path, f.mutants.map((m) => m.status)])).toEqual(
+      [['apps/rn/src/quantity.ts', ['Killed', 'Survived']]],
+    )
+  })
+
   it('labels tests <platform>/<tool>, rebases coverage and reads mutation results', async () => {
     const reports = await loadDeclaredReports(cwd, config().projects)
 

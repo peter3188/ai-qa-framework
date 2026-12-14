@@ -331,11 +331,67 @@ jobs:
             apps/sample-ios/build/maestro/
           retention-days: 14
 
+  # React Native sample (docs/multiplatform.md §7.2, Phase 14b): an Expo app with its own lockfile,
+  # declared in qa.config.ts `projects` (not an npm workspace, so React Native stays out of every
+  # other job's `npm ci`). Rules: Vitest (JUnit + lcov) and Stryker. Screen E2E: Phase 14c.
+  react-native:
+    name: react-native (vitest · stryker)
+    needs: impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MUTATION_SCOPE: ${{ github.event_name == 'pull_request' && 'changed' || 'all' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/sample-react-native/package-lock.json
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: impact
+          path: reports/impact
+      - name: Plan (qa run --dry-run)
+        id: plan
+        run: |
+          steps() {
+            local out
+            out=$(npm run -s qa -- run "$@" --platform react-native --dry-run)
+            printf '%s\n' "$out" >> "$RUNNER_TEMP/plan.txt"
+            [[ "${out%%$'\n'*}" == *' 0 step(s)' ]] && echo false || echo true
+          }
+          {
+            echo "unit=$(steps unit --mode "$IMPACT_MODE")"
+            echo "mutation=$(steps mutation --scope "$MUTATION_SCOPE")"
+          } >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/plan.txt"
+      - name: qa run unit (typecheck + Vitest)
+        if: steps.plan.outputs.unit == 'true'
+        run: npm run qa -- run unit --platform react-native --mode "$IMPACT_MODE"
+      - name: qa run mutation (Stryker)
+        if: steps.plan.outputs.mutation == 'true'
+        run: npm run qa -- run mutation --platform react-native --scope "$MUTATION_SCOPE"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: react-native-reports
+          # package.json keeps the artifact root at apps/sample-react-native.
+          path: |
+            apps/sample-react-native/package.json
+            apps/sample-react-native/build/
+          retention-days: 14
+
   trace:
     name: trace (requirements)
     # Still report traceability when tests fail; skip only if a test job never ran.
     if: always() && needs.unit.result != 'skipped' && needs.e2e.result != 'skipped'
-    needs: [impact, unit, e2e, android, ios]
+    needs: [impact, unit, e2e, android, ios, react-native]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -367,6 +423,11 @@ jobs:
           name: ios-reports
           path: apps/sample-ios
       - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: react-native-reports
+          path: apps/sample-react-native
+      - uses: actions/download-artifact@v4
         with:
           name: impact
           path: reports/impact
@@ -395,7 +456,7 @@ jobs:
   quality-gate:
     name: quality-gate
     if: always()
-    needs: [static, impact, unit, e2e, mutation, android, ios, trace]
+    needs: [static, impact, unit, e2e, mutation, android, ios, react-native, trace]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -433,6 +494,11 @@ jobs:
         with:
           name: ios-reports
           path: apps/sample-ios
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: react-native-reports
+          path: apps/sample-react-native
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:

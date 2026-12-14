@@ -59,6 +59,22 @@ export default defineQaConfig({
         coverage: [{ format: 'lcov', path: 'build/reports/lcov.info' }],
       },
     },
+    {
+      // Expo app with its own package.json/lockfile (not an npm workspace, so React Native does
+      // not enter every job's `npm ci`). Rules: Vitest + Stryker; screen: Maestro (Phase 14c).
+      dir: 'apps/sample-react-native',
+      platform: 'react-native',
+      commands: {
+        unit: 'npm ci --no-audit --no-fund && npm run typecheck && npm run test:unit',
+        mutation: 'npm ci --no-audit --no-fund && npm run test:mutation',
+      },
+      tests: ['test/**'],
+      reports: {
+        unit: [{ format: 'junit', path: 'build/junit.xml', tool: 'vitest' }],
+        coverage: [{ format: 'lcov', path: 'build/lcov/lcov.info' }],
+        mutation: [{ format: 'stryker', path: 'build/stryker/mutation.json' }],
+      },
+    },
   ],
   // Track B evaluation target (docs/blackbox-qa.md §10): apps/sample-shop with SHOP_TEST_API=1,
   // started by .github/workflows/explore.yml. Mutable because every run resets the shop.

@@ -164,6 +164,34 @@ describe('projects', () => {
     expect(project?.reports.mutation[0]?.sourceRoot).toBe('.')
   })
 
+  it('accepts StrykerJS mutation reports for non-workspace JS projects', () => {
+    const [project] = defineQaConfig({
+      projects: [
+        {
+          dir: 'apps/rn',
+          platform: 'react-native',
+          reports: { mutation: [{ format: 'stryker', path: 'reports/mutation/mutation.json' }] },
+        },
+      ],
+    }).projects
+    expect(project?.reports.mutation[0]).toEqual({
+      format: 'stryker',
+      path: 'reports/mutation/mutation.json',
+      sourceRoot: '.',
+    })
+    expect(
+      qaConfigSchema.safeParse({
+        projects: [
+          {
+            dir: 'apps/rn',
+            platform: 'react-native',
+            reports: { mutation: [{ format: 'muter', path: 'm' }] },
+          },
+        ],
+      }).success,
+    ).toBe(false)
+  })
+
   it.each(['sample-android', 'apps/a/b', 'apps/my app', ''])(
     'requires <folder>/<name> dirs: %j',
     (dir) => {

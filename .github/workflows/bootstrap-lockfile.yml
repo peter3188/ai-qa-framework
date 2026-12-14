@@ -1,7 +1,8 @@
 # Generates package-lock.json on a feature branch when it is missing or stale
 # (e.g. when dependencies were edited in an environment without registry access).
 # Also adds the Gradle wrapper to Gradle projects under apps/ that do not have one yet
-# (the wrapper jar is a download, which such environments cannot do either).
+# (the wrapper jar is a download, which such environments cannot do either), and the lockfiles of
+# standalone npm projects under apps/ (not root workspaces, e.g. the Expo app).
 # Pushes made with GITHUB_TOKEN do not trigger other workflows, so this cannot loop.
 name: bootstrap-lockfile
 
@@ -88,6 +89,26 @@ jobs:
             echo "::endgroup::"
             exit 1
           fi
+      - name: Lockfiles of standalone npm projects (apps/* outside the root workspaces)
+        run: |
+          standalone=$(node -e '
+            const fs = require("node:fs")
+            const ws = new Set(JSON.parse(fs.readFileSync("package.json", "utf8")).workspaces)
+            const dirs = fs.readdirSync("apps").map((d) => `apps/${d}`)
+            console.log(dirs.filter((d) => fs.existsSync(`${d}/package.json`) && !ws.has(d) && !ws.has("apps/*")).join(" "))
+          ')
+          echo "standalone npm projects: ${standalone:-none}"
+          for dir in $standalone; do
+            (
+              cd "$dir"
+              npm install --no-audit --no-fund
+              # Expo pins react / react-native per SDK; align them before the lockfile is committed.
+              if node -e 'process.exit(require("./package.json").dependencies?.expo ? 0 : 1)'; then
+                npx expo install --fix
+                npm install --no-audit --no-fund
+              fi
+            )
+          done
       - name: Normalize formatting
         run: npx prettier --write .
       - name: Commit lockfile / formatting if changed
