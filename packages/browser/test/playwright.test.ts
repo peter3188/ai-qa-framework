@@ -473,6 +473,20 @@ describe('settle after an action', () => {
     expect(finished).toBe(true)
   })
 
+  it('also waits for a request that starts shortly after the click returns', async () => {
+    const { page, driver } = await openDriver()
+    page.snapshot = '- button "데모 계정으로 로그인"'
+    await driver.observe()
+    let finished = false
+    setTimeout(() => page.emit('request', {}), 30)
+    setTimeout(() => {
+      finished = true
+      page.emit('requestfinished', {})
+    }, 90)
+    expect(await driver.act({ kind: 'click', ref: 'e1' })).toMatchObject({ ok: true })
+    expect(finished).toBe(true)
+  })
+
   it('counts failed (blocked) requests as finished', async () => {
     const { page, driver } = await openDriver()
     page.snapshot = '- button "저장"'

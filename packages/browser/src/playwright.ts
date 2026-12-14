@@ -74,15 +74,23 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
   }
   /** Requests the page started and that have not finished (fetch/XHR included). */
   let inFlight = 0
+  /** Last time a request started or ended. */
+  let lastActivity = 0
   const settle = async () => {
     await opened()
       .page.waitForLoadState('networkidle', { timeout: settleTimeout })
       .catch(() => undefined)
-    // The load state is reached once per document: a client-side fetch started by a click (log in,
-    // add to cart) is not covered, and the next step would run before it lands.
-    const deadline = Date.now() + settleTimeout
-    while (inFlight > 0 && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 25))
+    // The load state is reached once per document: fetches a click starts later (log in, add to
+    // cart) are not covered. Wait until no request is in flight and the network has been quiet for
+    // `quiet` ms — a handler often chains requests (log in → refresh session → navigate), and the
+    // first one may not have started yet when the click returns.
+    const quiet = Math.min(100, settleTimeout)
+    const started = Date.now()
+    const deadline = started + settleTimeout
+    lastActivity = Math.max(lastActivity, started)
+    while (Date.now() < deadline) {
+      if (inFlight === 0 && Date.now() - lastActivity >= quiet) return
+      await new Promise((resolve) => setTimeout(resolve, 20))
     }
   }
 
@@ -226,9 +234,11 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
       inFlight = 0
       p.on('request', () => {
         inFlight++
+        lastActivity = Date.now()
       })
       const done = () => {
         inFlight = Math.max(0, inFlight - 1)
+        lastActivity = Date.now()
       }
       p.on('requestfinished', done)
       p.on('requestfailed', done)
