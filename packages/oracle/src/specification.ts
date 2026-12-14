@@ -3,6 +3,7 @@ import {
   matchingElements,
   namePatternOf,
   substitute,
+  unquoteAriaLine,
   type Observation,
   type OracleResult,
   type SpecExpectation,
@@ -38,7 +39,8 @@ function contains(haystack: string, text: string): boolean {
 }
 
 /** The visible text of one aria snapshot line: `- term: 할인` → 할인, `- link "사과"` → 사과. */
-export function lineText(line: string): string {
+export function lineText(raw: string): string {
+  const line = unquoteAriaLine(raw)
   const quoted = /^\s*- [a-z]+ "((?:[^"\\]|\\.)*)"/.exec(line)
   const colon = /^\s*- [a-z/]+(?: "[^"]*")?(?: \[[^\]]*\])*:\s*(.*)$/.exec(line)
   const value = colon?.[1]?.trim()

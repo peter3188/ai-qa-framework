@@ -216,6 +216,17 @@ export interface DesignRow {
 }
 
 /** `"/^주문 #/i"` → RegExp; anything else is an exact name. */
+/**
+ * Playwright writes an aria snapshot line as a YAML key and quotes it when the text would not be
+ * plain YAML, e.g. a name with `#`: `- 'link "주문 #4"':`. Returns the line without that quoting
+ * (`- link "주문 #4":`), so line parsers see one form.
+ */
+export function unquoteAriaLine(line: string): string {
+  const quoted = /^(\s*- )'((?:[^']|'')*)'(:.*)?$/.exec(line)
+  if (!quoted) return line
+  return `${quoted[1]}${(quoted[2] ?? '').replaceAll("''", "'")}${quoted[3] ?? ''}`
+}
+
 export function namePatternOf(name: string): RegExp | string {
   const match = /^\/(.+)\/([imsu]*)$/.exec(name)
   if (!match?.[1]) return name

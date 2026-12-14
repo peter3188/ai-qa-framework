@@ -200,12 +200,6 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
       return { blocked: '테스트 데이터 초기화 실패', failures, steps: 0, trail }
     await driver.open(environment)
     let page = await driver.observe()
-    const debugEvents: Observation['events'] = [...page.events] // TEMP(debug B3 eval)
-    const observeAndLog = async () => {
-      const o = await driver.observe()
-      debugEvents.push(...o.events)
-      return o
-    }
     /** Expectations on the current page, re-checked on fresh observations until they pass. */
     const eventually = async (
       list: readonly SpecExpectation[],
@@ -219,7 +213,7 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
       const deadline = Date.now() + (options.expectTimeoutMs ?? 3_000)
       while (results.some((r) => !r.passed) && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, options.expectIntervalMs ?? 250))
-        page = await observeAndLog()
+        page = await driver.observe()
         results = judgeNow()
       }
       return results
@@ -236,7 +230,7 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
         count++
         trail.push({ action, ...(locator ? { locator } : {}), step: describeStep(step, row.vars) })
         if (outcome.stop) return `안전 중단: ${outcome.stop}`
-        page = await observeAndLog()
+        page = await driver.observe()
         last = { before, outcome, action }
       }
       return last as { before: Observation; outcome: ActionOutcome; action: BrowserAction }
@@ -275,15 +269,6 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
       }
       for (const r of await eventually(row.expect, start, source, 'specification')) {
         if (!r.passed) failures.push(r)
-      }
-      // TEMP(debug B3 eval): show what the page looked like when a count check failed.
-      if (process.env.AQF_DEBUG_SNAPSHOT && failures.some((f) => /개 \(/.test(f.actual))) {
-        const responses = debugEvents
-          .filter((e) => e.kind === 'response' && /\/api\//.test(e.url))
-          .map((e) => (e.kind === 'response' ? `${e.method} ${e.url} ${e.status}` : ''))
-        process.stdout.write(
-          `DEBUG ${row.id} ${page.url}\n${responses.join('\n')}\n${page.snapshot.slice(0, 600)}\nDEBUG-END\n`,
-        )
       }
       const after = page
       const ctx = { before: start, after, vars: row.vars, source }

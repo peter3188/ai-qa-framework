@@ -118,6 +118,7 @@ describe('evaluateExpectations', () => {
       actual: '할인 = 0원',
     })
     expect(lineText('- link "사과"')).toBe('사과')
+    expect(lineText(`- 'link "주문 #4"':`)).toBe('주문 #4')
     expect(lineText('- text: "— 3,000원"')).toBe('— 3,000원')
   })
 

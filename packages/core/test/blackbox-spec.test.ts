@@ -7,6 +7,7 @@ import {
   requirementChecksSchema,
   specExpectationSchema,
   substitute,
+  unquoteAriaLine,
 } from '../src/index.ts'
 
 const doc = (block: string) =>
@@ -127,5 +128,14 @@ describe('target helpers', () => {
     expect(substitute('{value}개 {missing}', { value: '7' })).toBe('7개 {missing}')
     expect(describeTarget({ role: 'button', name: '변경', nth: 1 })).toBe('button "변경" #2')
     expect(describeTarget({ role: 'link', url: '/orders/', nth: 0 })).toBe('link (url /orders/)')
+  })
+})
+
+describe('unquoteAriaLine', () => {
+  it('removes the YAML quoting Playwright adds to lines with #', () => {
+    expect(unquoteAriaLine(`    - 'link "주문 #4"':`)).toBe('    - link "주문 #4":')
+    expect(unquoteAriaLine(`- 'button "It''s #1"'`)).toBe('- button "It\'s #1"')
+    expect(unquoteAriaLine('- link "사과"')).toBe('- link "사과"')
+    expect(unquoteAriaLine("- text: 'quoted value'")).toBe("- text: 'quoted value'")
   })
 })
