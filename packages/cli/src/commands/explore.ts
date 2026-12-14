@@ -70,7 +70,7 @@ function defaultRunId(now: Date): string {
 }
 
 /** The Playwright driver is loaded only here, so the rest of the CLI never needs a browser. */
-async function playwrightDriver(): Promise<BrowserDriver> {
+export async function playwrightDriver(): Promise<BrowserDriver> {
   try {
     const { createPlaywrightDriver } = await import('@aqf/browser')
     return createPlaywrightDriver()

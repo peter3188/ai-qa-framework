@@ -195,6 +195,26 @@ export function checksBlockOf(markdown: string): string | undefined {
   return match?.[1]
 }
 
+/**
+ * A design row as stored in a finding (`Finding.row`), so `qa explore promote` can replay it and
+ * turn it into a regression test without expanding the requirement again (track B5).
+ */
+export const designRowSchema = z.object({
+  id: z.string().min(1),
+  requirement: z.string().regex(/^REQ-\d{3,}$/),
+  ac: z.string().regex(/^AC\d+$/),
+  technique: z.string(),
+  title: z.string(),
+  input: z.string(),
+  inputClass: z.string().optional(),
+  setup: z.array(specStepSchema),
+  act: z.array(specStepSchema),
+  expect: z.array(specExpectationSchema),
+  consistency: specConsistencySchema.optional(),
+  unspecified: z.object({ acceptedIf: z.array(specExpectationSchema) }).optional(),
+  vars: z.record(z.string(), z.string()),
+})
+
 /** One generated row of the design table: setup + steps under test + expectations. */
 export interface DesignRow {
   /** `REQ-008:AC2#3` — stable within one expansion. */
@@ -205,17 +225,16 @@ export interface DesignRow {
   title: string
   /** Generated input value (boundary rows) and its class, for the design table. */
   input: string
-  inputClass?: string
+  inputClass?: string | undefined
   setup: SpecStep[]
   act: SpecStep[]
   expect: SpecExpectation[]
-  consistency?: SpecConsistency
-  unspecified?: { acceptedIf: SpecExpectation[] }
+  consistency?: SpecConsistency | undefined
+  unspecified?: { acceptedIf: SpecExpectation[] } | undefined
   /** `{name}` placeholders → values. */
   vars: Record<string, string>
 }
 
-/** `"/^주문 #/i"` → RegExp; anything else is an exact name. */
 /**
  * Playwright writes an aria snapshot line as a YAML key and quotes it when the text would not be
  * plain YAML, e.g. a name with `#`: `- 'link "주문 #4"':`. Returns the line without that quoting
@@ -227,6 +246,7 @@ export function unquoteAriaLine(line: string): string {
   return `${quoted[1]}${(quoted[2] ?? '').replaceAll("''", "'")}${quoted[3] ?? ''}`
 }
 
+/** `"/^주문 #/i"` → RegExp; anything else is an exact name. */
 export function namePatternOf(name: string): RegExp | string {
   const match = /^\/(.+)\/([imsu]*)$/.exec(name)
   if (!match?.[1]) return name
