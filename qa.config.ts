@@ -61,16 +61,20 @@ export default defineQaConfig({
     },
     {
       // Expo app with its own package.json/lockfile (not an npm workspace, so React Native does
-      // not enter every job's `npm ci`). Rules: Vitest + Stryker; screen: Maestro (Phase 14c).
+      // not enter every job's `npm ci`). Rules: Vitest + Stryker; screen: Maestro on an Android
+      // emulator with a release APK built without EAS (scripts/build-android.sh, Phase 14c).
       dir: 'apps/sample-react-native',
       platform: 'react-native',
       commands: {
         unit: 'npm ci --no-audit --no-fund && npm run typecheck && npm run test:unit',
+        // Runs on an emulator with the release APK installed (.github/actions/android-e2e).
+        e2e: 'mkdir -p build/maestro && maestro test --format junit --output build/maestro/report.xml .maestro/',
         mutation: 'npm ci --no-audit --no-fund && npm run test:mutation',
       },
-      tests: ['test/**'],
+      tests: ['test/**', '.maestro/**'],
       reports: {
         unit: [{ format: 'junit', path: 'build/junit.xml', tool: 'vitest' }],
+        e2e: [{ format: 'junit', path: 'build/maestro/report.xml', tool: 'maestro' }],
         coverage: [{ format: 'lcov', path: 'build/lcov/lcov.info' }],
         mutation: [{ format: 'stryker', path: 'build/stryker/mutation.json' }],
       },
