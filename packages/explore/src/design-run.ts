@@ -73,6 +73,14 @@ export interface DesignRunOptions {
   artifactPath?: (name: string) => string
   /** Called with the expanded rows before any row runs (write design.md). */
   onDesign?: (rows: readonly DesignRow[]) => Promise<void>
+  /**
+   * How long failing expectations are re-checked on fresh observations, like Playwright's
+   * auto-waiting `expect`: a page that renders after its data arrives (an SPA list) is judged once
+   * it settles, not on the first frame. Default 3000; 0 = judge once.
+   */
+  expectTimeoutMs?: number
+  /** Gap between two re-checks. Default 250. */
+  expectIntervalMs?: number
 }
 
 export type RowStatus = 'pass' | 'confirmed' | 'suspected' | 'spec-question' | 'not-verified'
@@ -192,6 +200,23 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
       return { blocked: '테스트 데이터 초기화 실패', failures, steps: 0, trail }
     await driver.open(environment)
     let page = await driver.observe()
+    /** Expectations on the current page, re-checked on fresh observations until they pass. */
+    const eventually = async (
+      list: readonly SpecExpectation[],
+      before: Observation,
+      source: string,
+      kind: 'specification' | 'consistency',
+    ) => {
+      const judgeNow = () => judge.expect(list, { before, after: page, vars: row.vars, source, kind })
+      let results = judgeNow()
+      const deadline = Date.now() + (options.expectTimeoutMs ?? 3_000)
+      while (results.some((r) => !r.passed) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, options.expectIntervalMs ?? 250))
+        page = await driver.observe()
+        results = judgeNow()
+      }
+      return results
+    }
     const perform = async (
       step: SpecStep,
     ): Promise<{ before: Observation; outcome: ActionOutcome; action: BrowserAction } | string> => {
@@ -241,11 +266,11 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
           if (!r.passed && !r.environmentError) failures.push(r)
         }
       }
-      const after = page
-      const ctx = { before: start, after, vars: row.vars, source }
-      for (const r of judge.expect(row.expect, { ...ctx, kind: 'specification' })) {
+      for (const r of await eventually(row.expect, start, source, 'specification')) {
         if (!r.passed) failures.push(r)
       }
+      const after = page
+      const ctx = { before: start, after, vars: row.vars, source }
       if (row.unspecified) {
         const r = judge.unspecified(row.unspecified.acceptedIf, row.title ?? '', ctx)
         if (!r.passed) failures.push(r)
@@ -257,13 +282,7 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
         if (!list) continue
         const done = await perform(kind === 'reload' ? { reload: true } : { back: true })
         if (typeof done === 'string') return { blocked: done, failures, steps: count, trail }
-        for (const r of judge.expect(list, {
-          before: after,
-          after: page,
-          vars: row.vars,
-          source,
-          kind: 'consistency',
-        })) {
+        for (const r of await eventually(list, after, source, 'consistency')) {
           if (!r.passed) failures.push(r)
         }
       }

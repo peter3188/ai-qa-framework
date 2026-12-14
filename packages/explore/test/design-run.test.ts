@@ -20,11 +20,14 @@ function form(options: {
   maxLength: number
   brokenOn: (open: number) => boolean
   constraints?: boolean
+  /** The message shows only on the n-th observation after Save (a page still rendering). */
+  renderAfter?: number
 }) {
+  let pending = 0
   let opens = 0
   let path = '/'
   let draft = ''
-  let message = ''
+  let shown = ''
   const calls: string[] = []
   const elements = () =>
     path === '/form'
@@ -39,11 +42,14 @@ function form(options: {
       opens++
       path = '/'
       draft = ''
-      message = ''
+      shown = ''
+      pending = 0
       calls.push('open')
     },
     observe: async (o = {}): Promise<Observation> => {
       if (o.screenshot) calls.push(`screenshot ${o.screenshot}`)
+      if (pending > 0) pending--
+      const message = pending > 0 ? '' : shown
       return {
         url: `http://f${path}`,
         title: path,
@@ -61,7 +67,8 @@ function form(options: {
       else if (action.kind === 'fill') draft = typeof action.value === 'string' ? action.value : ''
       else if (action.kind === 'click' && path === '/form') {
         const ok = draft !== '' && draft.length <= options.maxLength
-        message = ok || options.brokenOn(opens) ? `saved: ${draft}` : 'error'
+        shown = ok || options.brokenOn(opens) ? `saved: ${draft}` : 'error'
+        pending = options.renderAfter ?? 0
       }
       return { ok: true, durationMs: 1 }
     },
@@ -162,9 +169,11 @@ const SPEC = requirementChecksSchema.parse({
 
 const run = (
   driver: BrowserDriver,
-  extra: { reset?: () => Promise<boolean>; spec?: typeof SPEC } = {},
+  extra: { reset?: () => Promise<boolean>; spec?: typeof SPEC; expectTimeoutMs?: number } = {},
 ) =>
   runDesign({
+    expectTimeoutMs: extra.expectTimeoutMs ?? 0,
+    expectIntervalMs: 1,
     environment: ENV,
     driver,
     judge,
@@ -179,6 +188,15 @@ const run = (
 const statuses = (rows: RowResult[]) => rows.map((r) => [r.row.vars.value ?? r.row.title, r.status])
 
 describe('runDesign', () => {
+  it('re-checks failing expectations on fresh observations (a page that renders late)', async () => {
+    const late = form({ maxLength: 3, brokenOn: () => false, renderAfter: 3 })
+    const patient = await run(late.driver, { expectTimeoutMs: 1_000 })
+    expect(patient.rows.filter((r) => r.status === 'confirmed')).toEqual([])
+    // Judged on the first frame, the same late page looks broken.
+    const hasty = await run(form({ maxLength: 3, brokenOn: () => false, renderAfter: 3 }).driver)
+    expect(hasty.rows.filter((r) => r.status === 'confirmed').length).toBeGreaterThan(0)
+  })
+
   it('passes a correct form and asks about the blank name it accepts (unspecified)', async () => {
     const { driver, calls } = form({ maxLength: 3, brokenOn: () => false })
     const result = await run(driver)
