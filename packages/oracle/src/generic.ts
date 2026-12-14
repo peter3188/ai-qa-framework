@@ -83,12 +83,18 @@ export const consoleErrorOracle = oracle('console-error', '콘솔 error 없음',
   ),
 )
 
+/** API calls answer 404 for a missing item by design: a broken link is a document or resource. */
+const API_REQUESTS = new Set(['fetch', 'xhr'])
+
 export const brokenLinkOracle = oracle(
   'broken-link',
   '같은 호스트의 문서·리소스가 404가 아님',
   (input) =>
     input.after.events.flatMap((event) =>
-      event.kind === 'response' && event.status === 404 && sameHost(input, event.url)
+      event.kind === 'response' &&
+      event.status === 404 &&
+      !API_REQUESTS.has(event.resourceType) &&
+      sameHost(input, event.url)
         ? [
             {
               actual: `${event.method} ${event.url} → 404 (${event.resourceType})`,
