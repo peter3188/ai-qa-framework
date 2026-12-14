@@ -72,10 +72,18 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
     if (!page || !context || !environment) throw new Error('the browser is not open')
     return { page, context, environment }
   }
+  /** Requests the page started and that have not finished (fetch/XHR included). */
+  let inFlight = 0
   const settle = async () => {
     await opened()
       .page.waitForLoadState('networkidle', { timeout: settleTimeout })
       .catch(() => undefined)
+    // The load state is reached once per document: a client-side fetch started by a click (log in,
+    // add to cart) is not covered, and the next step would run before it lands.
+    const deadline = Date.now() + settleTimeout
+    while (inFlight > 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
   }
 
   /** The aria snapshot once two reads `stableInterval` apart agree (at most `settleTimeout`). */
@@ -215,6 +223,15 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
       await context.route('**/*', (route) => guard(route, env))
       const p = await context.newPage()
       page = p
+      inFlight = 0
+      p.on('request', () => {
+        inFlight++
+      })
+      const done = () => {
+        inFlight = Math.max(0, inFlight - 1)
+      }
+      p.on('requestfinished', done)
+      p.on('requestfailed', done)
       p.on('response', (response) => {
         events.push({
           kind: 'response',

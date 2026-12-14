@@ -458,6 +458,33 @@ describe('act', () => {
   })
 })
 
+describe('settle after an action', () => {
+  it('waits for requests the click started (a client-side log-in) before returning', async () => {
+    const { page, driver } = await openDriver()
+    page.snapshot = '- button "로그인"'
+    await driver.observe()
+    page.emit('request', {})
+    let finished = false
+    setTimeout(() => {
+      finished = true
+      page.emit('requestfinished', {})
+    }, 60)
+    expect(await driver.act({ kind: 'click', ref: 'e1' })).toMatchObject({ ok: true })
+    expect(finished).toBe(true)
+  })
+
+  it('counts failed (blocked) requests as finished', async () => {
+    const { page, driver } = await openDriver()
+    page.snapshot = '- button "저장"'
+    await driver.observe()
+    page.emit('request', {})
+    page.emit('requestfailed', {})
+    const started = Date.now()
+    expect(await driver.act({ kind: 'click', ref: 'e1' })).toMatchObject({ ok: true })
+    expect(Date.now() - started).toBeLessThan(1_000)
+  })
+})
+
 describe('secrets (docs/blackbox-qa.md §9.3)', () => {
   it('types secrets from the environment and never reports their value', async () => {
     const { page, driver, calls } = await openDriver({}, { QA_PASSWORD: 's3cr3t!' })
