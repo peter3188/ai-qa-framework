@@ -26,18 +26,19 @@ concurrency:
 
 env:
   NODE_VERSION: 24
-  SHARDS: 4
+  SHARDS: 8
   SHOP_URL: http://localhost:3200
 
 jobs:
   eval:
-    name: eval ${{ matrix.shard }}/4
+    name: eval ${{ matrix.shard }}/8
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Design rows (track B3) run in a fresh browser on reset data each: ~5–8 min per scenario.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

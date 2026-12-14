@@ -321,6 +321,7 @@ describe('fault catalog (docs/blackbox-qa.md §10.2)', () => {
       apply: "x faults '{faults}' {seed}",
       allowRisky: false,
       maxSteps: 60,
+      requirements: [],
     })
     expect(parsed.faults[0]?.heldOut).toBe(false)
     expect(faultCatalogSchema.parse(catalog([{ ...fault, ref: 'REQ-009' }])).faults[0]?.ref).toBe(

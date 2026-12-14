@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { FieldConstraints } from './blackbox-spec.ts'
 
 /*
  * Autonomous Black-box QA (docs/blackbox-qa.md, track B). Schemas, interfaces and the safety rules
@@ -247,7 +248,12 @@ export const inputValueSchema = z.union([z.string(), z.strictObject({ secret: en
 export const browserActionSchema = z.discriminatedUnion('kind', [
   /** Relative to the environment's baseUrl; absolute URLs are not accepted. */
   z.object({ kind: z.literal('navigate'), path: z.string().regex(/^\/(?!\/)/) }),
-  z.object({ kind: z.literal('click'), ref: z.string().min(1) }),
+  z.object({
+    kind: z.literal('click'),
+    ref: z.string().min(1),
+    /** 2 = a double click: two click events without waiting (double submit). */
+    count: z.number().int().min(1).max(2).optional(),
+  }),
   z.object({ kind: z.literal('hover'), ref: z.string().min(1) }),
   z.object({ kind: z.literal('fill'), ref: z.string().min(1), value: inputValueSchema }),
   z.object({ kind: z.literal('select'), ref: z.string().min(1), option: z.string() }),
@@ -296,6 +302,8 @@ export interface BrowserDriver {
   act(action: BrowserAction): Promise<ActionOutcome>
   /** The replayable form of an element ref of the latest observation. */
   locatorOf(ref: string): Locator | undefined
+  /** HTML constraints (type, min/max, length, pattern, required) of an input (track B3). */
+  constraintsOf?(ref: string): Promise<FieldConstraints | undefined>
   startTrace(): Promise<void>
   /**
    * Writes the trace and returns its path, or `null` when it was discarded: traces record typed
@@ -403,6 +411,10 @@ export const explorationRunSchema = z.object({
   coverage: z.object({
     states: z.number().int().nonnegative(),
     transitions: z.number().int().nonnegative(),
+    /** Distinct pairs of consecutive transitions (1-switch coverage, §4.3). */
+    transitionPairs: z.number().int().nonnegative().default(0),
+    /** Design rows run / passed (design mode, track B3). */
+    designRows: z.number().int().nonnegative().default(0),
   }),
   verdicts: z.object({
     confirmed: z.number().int().nonnegative(),
@@ -537,7 +549,9 @@ export const faultCatalogSchema = z.object({
     apply: z.string().includes('{faults}'),
     /** The charter of the evaluation may allow irreversible actions (the target is reset). */
     allowRisky: z.boolean().default(false),
-    maxSteps: z.number().int().positive().default(60),
+    maxSteps: z.number().int().nonnegative().default(60),
+    /** Requirements whose ```qa-checks rows run in design mode after the exploration (B3). */
+    requirements: z.array(z.string().regex(/^REQ-\d{3,}$/)).default([]),
   }),
   faults: z
     .array(faultSchema)
@@ -567,6 +581,8 @@ export const evalRunSchema = z.object({
       actual: z.string(),
       /** The fault this finding was recognised as, or null (noise, or the control build). */
       matched: faultIdSchema.nullable(),
+      /** Replays without the LLM (track B3); absent in reports of earlier versions. */
+      reproduction: findingSchema.shape.reproduction.optional(),
     }),
   ),
 })

@@ -135,6 +135,22 @@ describe('generic oracles (docs/blackbox-qa.md §5.2)', () => {
     ])
   })
 
+  it('does not count an API answering 404 (fetch, xhr) as a broken link', async () => {
+    // "Not found" pages ask the API for a missing item on purpose (REQ-007 AC5, REQ-010 AC4).
+    const results = await brokenLinkOracle.check(
+      input(
+        page([
+          response(404, 'http://127.0.0.1:3100/api/products/999', 'fetch'),
+          response(404, 'http://127.0.0.1:3100/api/orders/1', 'xhr'),
+          response(404, 'http://127.0.0.1:3100/logo.png', 'image'),
+        ]),
+      ),
+    )
+    expect(results.map((r) => [r.passed, r.actual])).toEqual([
+      [false, 'GET http://127.0.0.1:3100/logo.png → 404 (image)'],
+    ])
+  })
+
   it('reports 404s on the same host only', async () => {
     const results = await brokenLinkOracle.check(
       input(

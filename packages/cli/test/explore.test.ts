@@ -116,7 +116,7 @@ describe('qa explore run: refusals (docs/blackbox-qa.md §9.1)', () => {
 })
 
 describe('qa explore run', () => {
-  it('explores with the generic oracles and writes run.json, report.md and the journal', async () => {
+  it('explores with the generic oracles, replays the findings and writes run.json, report.md and the journal', async () => {
     await config({ environments: [ENV] })
     const calls: string[] = []
     const summary = join(cwd, 'summary.md')
@@ -138,10 +138,15 @@ describe('qa explore run', () => {
     expect(
       runJson.findings.map((f: { oracle: string; verdict: string }) => [f.oracle, f.verdict]),
     ).toEqual([
-      ['http-5xx', 'suspected'],
-      ['raw-value-leak', 'suspected'],
+      // Deterministic oracles whose failure every replay (no LLM) reproduced (ADR-025).
+      ['http-5xx', 'confirmed'],
+      ['raw-value-leak', 'confirmed'],
     ])
-    expect(runJson.usage.steps).toBeLessThanOrEqual(3)
+    expect(runJson.findings[0].reproduction).toEqual({ attempts: 3, reproduced: 3 })
+    // Exploration steps (≤ 3) + one replayed click per attempt and finding.
+    expect(runJson.usage.steps).toBeLessThanOrEqual(3 + 2 * 3)
+    expect(calls.filter((c) => c.startsWith('open'))).toHaveLength(1 + 2 * 3)
+    expect(JSON.parse(await readFile(join(dir, 'findings.json'), 'utf8'))).toHaveLength(2)
     expect(await readFile(join(dir, 'report.md'), 'utf8')).toBe(await readFile(summary, 'utf8'))
     expect(result.stdout).toContain('## 블랙박스 탐색 r1')
     expect(result.stdout).toContain(`결과: ${dir}`)
@@ -180,7 +185,8 @@ describe('qa explore run', () => {
       runner: runner(0),
     })
     expect(ok.exitCode).toBe(0)
-    expect(commands).toEqual(['sh -c npm run reset', 'sh -c npm run reset'])
+    // Before, before every replay (2 findings × 3), after.
+    expect(commands).toEqual(Array.from({ length: 8 }, () => 'sh -c npm run reset'))
 
     const calls: string[] = []
     const failed = await exploreRun({
@@ -197,10 +203,10 @@ describe('qa explore run', () => {
 
   it('checks its arguments', async () => {
     expect((await run(['explore', 'run'], cwd)).stdout).toContain('explore run needs --env <name>')
-    for (const bad of ['0', '1.5', 'many']) {
+    for (const bad of ['1.5', 'many']) {
       const result = await run(['explore', 'run', '--env', 'local', '--max-steps', bad], cwd)
       expect(result.exitCode, bad).toBe(1)
-      expect(result.stdout).toContain(`--max-steps must be a positive integer (got ${bad})`)
+      expect(result.stdout).toContain(`--max-steps must be 0 or a positive integer (got ${bad})`)
     }
     // A declared-environment check happens before any browser is needed.
     const refused = await run(

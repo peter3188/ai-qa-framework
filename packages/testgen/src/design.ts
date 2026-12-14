@@ -57,6 +57,7 @@ const TECHNIQUE: Record<TestDesign['cases'][number]['technique'], string> = {
   'decision-table': '결정 테이블',
   'state-transition': '상태 전이',
   'error-guessing': '오류 추측',
+  exploratory: '탐색적',
 }
 
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')

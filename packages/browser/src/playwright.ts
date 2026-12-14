@@ -1,5 +1,6 @@
 import {
   decideRequest,
+  fieldConstraintsSchema,
   hostOf,
   isHostAllowed,
   observationSchema,
@@ -7,6 +8,7 @@ import {
   type BrowserAction,
   type BrowserDriver,
   type BrowserEvent,
+  type FieldConstraints,
   type InputValue,
   type Locator,
   type Observation,
@@ -70,10 +72,26 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
     if (!page || !context || !environment) throw new Error('the browser is not open')
     return { page, context, environment }
   }
+  /** Requests the page started and that have not finished (fetch/XHR included). */
+  let inFlight = 0
+  /** Last time a request started or ended. */
+  let lastActivity = 0
   const settle = async () => {
     await opened()
       .page.waitForLoadState('networkidle', { timeout: settleTimeout })
       .catch(() => undefined)
+    // The load state is reached once per document: fetches a click starts later (log in, add to
+    // cart) are not covered. Wait until no request is in flight and the network has been quiet for
+    // `quiet` ms — a handler often chains requests (log in → refresh session → navigate), and the
+    // first one may not have started yet when the click returns.
+    const quiet = Math.min(100, settleTimeout)
+    const started = Date.now()
+    const deadline = started + settleTimeout
+    lastActivity = Math.max(lastActivity, started)
+    while (Date.now() < deadline) {
+      if (inFlight === 0 && Date.now() - lastActivity >= quiet) return
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
   }
 
   /** The aria snapshot once two reads `stableInterval` apart agree (at most `settleTimeout`). */
@@ -173,7 +191,7 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
         return
       }
       case 'click':
-        return target(action.ref).click()
+        return target(action.ref).click(action.count ? { clickCount: action.count } : undefined)
       case 'hover':
         return target(action.ref).hover()
       case 'fill':
@@ -201,6 +219,11 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
     name: 'playwright',
 
     async open(env: ResolvedEnvironment) {
+      // A driver may be reopened for every design row and replay: start clean each time.
+      stopReason = undefined
+      events = []
+      elements = []
+      secrets.clear()
       environment = env
       browser = await launch()
       context = await browser.newContext({ baseURL: env.baseUrl, serviceWorkers: 'block' })
@@ -208,6 +231,17 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
       await context.route('**/*', (route) => guard(route, env))
       const p = await context.newPage()
       page = p
+      inFlight = 0
+      p.on('request', () => {
+        inFlight++
+        lastActivity = Date.now()
+      })
+      const done = () => {
+        inFlight = Math.max(0, inFlight - 1)
+        lastActivity = Date.now()
+      }
+      p.on('requestfinished', done)
+      p.on('requestfailed', done)
       p.on('response', (response) => {
         events.push({
           kind: 'response',
@@ -293,6 +327,38 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
 
     locatorOf(ref: string): Locator | undefined {
       return elements.find((e) => e.ref === ref)?.locator
+    },
+
+    async constraintsOf(ref: string): Promise<FieldConstraints | undefined> {
+      if (!elements.some((e) => e.ref === ref)) return undefined
+      try {
+        const raw = await target(ref).evaluate((node) => {
+          // No DOM lib in this package: only the two attribute methods are needed.
+          const el = node as unknown as {
+            getAttribute(name: string): string | null
+            hasAttribute(name: string): boolean
+          }
+          const num = (name: string) => {
+            const v = el.getAttribute(name)
+            return v === null || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v)
+          }
+          return {
+            type: el.getAttribute('type') ?? undefined,
+            required: el.hasAttribute('required'),
+            min: num('min'),
+            max: num('max'),
+            step: num('step'),
+            minLength: num('minlength'),
+            maxLength: num('maxlength'),
+            pattern: el.getAttribute('pattern') ?? undefined,
+          }
+        })
+        return fieldConstraintsSchema.parse(
+          Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined)),
+        )
+      } catch {
+        return undefined
+      }
     },
 
     async startTrace() {

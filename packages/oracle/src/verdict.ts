@@ -31,6 +31,8 @@ export interface Reproduction {
 export function verdictOf(result: OracleResult, reproduction?: Reproduction): Verdict {
   if (result.passed) return 'pass'
   if (result.environmentError) return 'not-verified'
+  // The requirement does not decide the case: a question for the planner, never a defect.
+  if (result.oracle === 'spec-question') return 'spec-question'
   const trustedSource = result.source === 'generic' || /^REQ-\d+/.test(result.source)
   const reproducedEveryTime =
     reproduction !== undefined &&

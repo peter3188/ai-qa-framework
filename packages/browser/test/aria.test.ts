@@ -19,6 +19,22 @@ const SNAPSHOT = `- banner:
 `
 
 describe('parseAriaSnapshot', () => {
+  it('reads lines Playwright quotes as YAML (a name with #)', () => {
+    const elements = parseAriaSnapshot(
+      [
+        '- list:',
+        '  - listitem:',
+        `    - 'link "주문 #4"':`,
+        '      - /url: /orders/4',
+        `    - 'button "It''s #1"'`,
+      ].join('\n'),
+    )
+    expect(elements.map((e) => [e.role, e.name, e.url])).toEqual([
+      ['link', '주문 #4', '/orders/4'],
+      ['button', "It's #1", undefined],
+    ])
+  })
+
   it('lists interactive elements in order with refs, values and disabled state', () => {
     const elements = parseAriaSnapshot(SNAPSHOT)
     expect(elements.map((e) => [e.ref, e.role, e.name, e.disabled, e.value])).toEqual([

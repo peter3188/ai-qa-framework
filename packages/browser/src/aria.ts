@@ -1,4 +1,4 @@
-import type { Locator, PageElement } from '@aqf/core'
+import { unquoteAriaLine, type Locator, type PageElement } from '@aqf/core'
 
 /** Roles the explorer can act on. Everything else in the snapshot is context. */
 export const INTERACTIVE_ROLES = new Set([
@@ -49,7 +49,8 @@ export interface ParsedElement extends PageElement {
 export function parseAriaSnapshot(snapshot: string): ParsedElement[] {
   const elements: ParsedElement[] = []
   const seen = new Map<string, number>()
-  for (const line of snapshot.split('\n')) {
+  for (const raw of snapshot.split('\n')) {
+    const line = unquoteAriaLine(raw)
     const url = URL_LINE.exec(line)
     const last = elements.at(-1)
     if (url && last?.role === 'link' && last.url === undefined) {

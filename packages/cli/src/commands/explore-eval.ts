@@ -138,6 +138,7 @@ export async function exploreEval(options: ExploreEvalOptions): Promise<CommandR
         out: join(out, 'runs'),
         runId,
         maxSteps: options.maxSteps ?? catalog.target.maxSteps,
+        requirements: catalog.target.requirements,
         allowRisky: catalog.target.allowRisky,
         ...(options.driver ? { driver: options.driver() } : {}),
         runner,
