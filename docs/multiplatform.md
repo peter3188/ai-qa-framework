@@ -193,7 +193,13 @@ TypeScript로 작성되므로 파일 단위 변경 영향 분석·StrykerJS·lco
 - Mutation: Stryker(vitest-runner) JSON → 선언 프로젝트용 `stryker` 형식(`reports.mutation[].format`)을 추가했다. 보고서는 `build/` 아래에 두어 CI의 workspace 탐색 경로(`*/reports/mutation/mutation.json`, `*/coverage/lcov.info`)와 겹치지 않게 했다(이중 집계 방지).
 - 변경 영향: 선언 프로젝트이므로 폴더 단위(바뀌면 프로젝트 전체). 플랫폼 확장자(`.ios.tsx`)·별칭 해석은 모듈 단위 선택이 필요해질 때 추가한다.
 - lockfile: 오프라인 작업 환경을 위해 `bootstrap-lockfile.yml`이 workspace 밖 `apps/*` npm 프로젝트의 lockfile을 만들고, Expo 프로젝트는 `expo install --fix`로 SDK에 맞는 버전을 맞춘다.
-- E2E(14c): `expo prebuild` → Gradle 빌드 → Android 에뮬레이터 + Maestro(`.github/actions/android-e2e` 재사용).
+
+### 7.3 React Native 화면 E2E (14c)
+
+- 빌드: `scripts/build-android.sh` = `npx expo prebuild --platform android --no-install` → `./gradlew assembleRelease -PreactNativeArchitectures=x86_64`. Continuous Native Generation이라 `android/`는 커밋하지 않고(`.gitignore`) CI에서 매번 생성한다. Release 빌드는 JS 번들을 APK에 내장하므로 에뮬레이터에 Metro 서버가 필요 없고, 생성된 템플릿은 release를 debug 키스토어로 서명하므로 스토어 배포용이 아닌 테스트 설치에는 충분하다. EAS(유료 구독 가능 서비스)는 쓰지 않는다.
+- 실행: `.github/actions/android-e2e`를 재사용한다. 입력 `project`·`platform`·`build`·`apk`를 추가했고 기본값은 기존 Android 샘플 그대로다.
+- 흐름: `.maestro/req-001-ac*.yaml`(appId `dev.aqf.sample.rn`). React Native의 `testID`는 Android에서 Maestro `id`로 찾는다. 키보드가 버튼을 가리지 않도록 `hideKeyboard` 후 `변경`을 누른다. 결과는 JUnit(`build/maestro/report.xml`, tool `maestro`) → 추적성에 `react-native/maestro`로 표시.
+- 비용: 네이티브 빌드(약 5–6분) + 에뮬레이터 때문에 PR에서는 enforce 선택(이 폴더가 바뀌었거나 전체 실행)일 때만 돈다. iOS 시뮬레이터 E2E는 Android와 같은 흐름이 이미 화면을 검증하므로 추가하지 않았다(필요 시 `expo prebuild --platform ios` + `ios-e2e` 재사용).
 
 ## 8. 리스크와 대응
 

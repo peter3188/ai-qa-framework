@@ -113,6 +113,60 @@ jobs:
             apps/sample-android/build/maestro/
           retention-days: 14
 
+  # React Native (Expo) sample in full (Phase 14c): Vitest, Stryker and the Maestro E2E on an
+  # emulator with a release APK built without EAS. Single run, like android.
+  react-native:
+    name: react-native (full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MAESTRO_VERSION: 2.13.0
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/sample-react-native/package-lock.json
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Impact report (empty diff)
+        run: npm run qa -- impact --base HEAD --head HEAD
+      - name: qa run unit
+        run: npm run qa -- run unit --platform react-native --mode shadow
+      - name: qa run mutation
+        if: always()
+        run: npm run qa -- run mutation --platform react-native --scope all
+      - name: qa run e2e
+        if: always()
+        uses: ./.github/actions/android-e2e
+        with:
+          mode: shadow
+          maestro-version: ${{ env.MAESTRO_VERSION }}
+          project: apps/sample-react-native
+          platform: react-native
+          build: npm ci --no-audit --no-fund && ./scripts/build-android.sh
+          apk: android/app/build/outputs/apk/release/app-release.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-react-native-reports
+          # package.json keeps the artifact root at apps/sample-react-native.
+          path: |
+            apps/sample-react-native/package.json
+            apps/sample-react-native/build/
+          retention-days: 14
+
   ios:
     name: ios (full)
     runs-on: macos-latest

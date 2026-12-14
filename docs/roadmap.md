@@ -24,7 +24,7 @@
 | 11 | Android | 샘플 앱, `android` CI 잡, `qa run --platform`, Gradle 모듈 단위 선택, wrapper, nightly | 완료 (11b PR 검토 중) |
 | 12 | iOS | SwiftPM·SwiftUI 샘플, `ios` 잡, SwiftPM 타깃 그래프 | 진행 (PR 검토 중) |
 | 13 | Unity | Unity 6 샘플, GameCI | **보류** (Unity 계정 없음, 2026-12-14) |
-| 14 | Electron · React Native | 두 샘플 | 14a Electron · 14b React Native(단위·mutation) 진행 · 14c RN E2E 예정 |
+| 14 | Electron · React Native | 두 샘플 | 완료 (14a Electron · 14b RN 단위·mutation · 14c RN 화면 E2E) |
 
 ### 트랙 B — Autonomous Black-box QA (설계: `docs/blackbox-qa.md`)
 
@@ -226,7 +226,9 @@ DoD: Unity PR에서 Gate·추적성이 동작하고, REQ-001이 웹·Android·iO
 
 진행 (14b, 2026-12-14): `apps/sample-react-native`(Expo SDK 58). 자체 lockfile을 가진 **선언 프로젝트**(`qa.config projects`, platform `react-native`)로 두어 React Native 의존성이 다른 잡의 `npm ci`에 들어가지 않게 했다(루트 workspaces를 `apps/*`에서 명시 목록으로 변경). 규칙은 Vitest(JUnit·lcov)·Stryker(선언 프로젝트용 `stryker` mutation 형식 추가), CI는 `react-native` 잡(영향받을 때만). Jest + `jest-junit` 대신 Vitest를 쓴 이유: `jest-junit`의 마지막 릴리스가 6개월 규칙을 넘고, 규칙 파일은 순수 TS라 Vitest로 충분하다. 화면은 14c(Maestro, Android 에뮬레이터)에서 검증한다.
 
-DoD: 두 샘플이 REQ-001을 구현하고, 추적성 매트릭스에 웹·Android·iOS·Electron·React Native가 모두 표시됨(Unity는 Phase 13 보류로 제외).
+진행 (14c, 2026-12-14): React Native 화면 E2E. `scripts/build-android.sh`가 `expo prebuild --platform android`로 네이티브 프로젝트를 CI에서 생성하고(`android/`는 커밋하지 않음) `assembleRelease`로 JS 번들을 내장한 APK를 만든다 — EAS·Metro 서버 불필요, 생성된 템플릿이 release를 debug 키로 서명하므로 에뮬레이터 설치에 충분, ABI는 `x86_64`만. Maestro 흐름 5개(`[REQ-001:ACn]`)는 `.github/actions/android-e2e`(project·platform·build·apk 입력 추가, Android 기본값 유지)로 돈다. CI는 `react-native` 잡에서 enforce 선택일 때만, nightly는 전체 실행. 첫 CI: APK 빌드 약 5분 30초, Maestro 5/5 통과(49초).
+
+DoD: 두 샘플이 REQ-001을 구현하고, 추적성 매트릭스에 웹·Android·iOS·Electron·React Native가 모두 표시됨(Unity는 Phase 13 보류로 제외). — **충족** (14c로 React Native 화면 테스트까지 표시)
 
 후속(Phase 15 후보): 언어별 AI 테스트 생성 프로필(Kotlin·Swift·C#), Apartment_survival 저장소에 재사용 워크플로 도입.
 

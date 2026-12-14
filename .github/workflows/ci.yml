@@ -335,12 +335,13 @@ jobs:
   # declared in qa.config.ts `projects` (not an npm workspace, so React Native stays out of every
   # other job's `npm ci`). Rules: Vitest (JUnit + lcov) and Stryker. Screen E2E: Phase 14c.
   react-native:
-    name: react-native (vitest · stryker)
+    name: react-native (vitest · stryker · maestro)
     needs: impact
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       MUTATION_SCOPE: ${{ github.event_name == 'pull_request' && 'changed' || 'all' }}
+      MAESTRO_VERSION: 2.13.0
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -369,6 +370,7 @@ jobs:
           {
             echo "unit=$(steps unit --mode "$IMPACT_MODE")"
             echo "mutation=$(steps mutation --scope "$MUTATION_SCOPE")"
+            echo "e2e=$(steps e2e --mode enforce)"
           } >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/plan.txt"
       - name: qa run unit (typecheck + Vitest)
@@ -377,6 +379,25 @@ jobs:
       - name: qa run mutation (Stryker)
         if: steps.plan.outputs.mutation == 'true'
         run: npm run qa -- run mutation --platform react-native --scope "$MUTATION_SCOPE"
+      # Screen E2E (Phase 14c): release APK built without EAS, Maestro on an emulator. Like the
+      # native apps, only for the enforce selection (the emulator and the native build are slow).
+      - if: steps.plan.outputs.e2e == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - if: steps.plan.outputs.e2e == 'true'
+        uses: gradle/actions/setup-gradle@v6
+      - name: qa run e2e (Maestro on an emulator)
+        if: steps.plan.outputs.e2e == 'true'
+        uses: ./.github/actions/android-e2e
+        with:
+          mode: enforce
+          maestro-version: ${{ env.MAESTRO_VERSION }}
+          project: apps/sample-react-native
+          platform: react-native
+          build: npm ci --no-audit --no-fund && ./scripts/build-android.sh
+          apk: android/app/build/outputs/apk/release/app-release.apk
       - if: always()
         uses: actions/upload-artifact@v4
         with:

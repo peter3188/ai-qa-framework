@@ -1,0 +1,17 @@
+# [REQ-001:AC1] 1~99 정수는 수량으로 반영된다
+appId: dev.aqf.sample.rn
+name: '[REQ-001:AC1] 1~99 정수는 수량으로 반영된다'
+tags:
+  - REQ-001:AC1
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: 'quantity_input'
+- inputText: '99'
+- hideKeyboard
+- tapOn:
+    id: 'apply'
+- assertVisible: '수량: 99'
+- assertNotVisible:
+    id: 'error'

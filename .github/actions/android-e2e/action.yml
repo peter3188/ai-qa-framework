@@ -1,7 +1,8 @@
-# Maestro E2E of apps/sample-android on an emulator, shared by ci.yml and nightly.yml.
+# Maestro E2E of an Android app on an emulator, shared by ci.yml and nightly.yml: the native
+# sample (apps/sample-android) and the Expo sample (apps/sample-react-native, Phase 14c).
 # Expects Java, the Gradle setup and `npm ci` (for the qa CLI) to be done by the caller.
 name: android-e2e
-description: Build the debug APK and run `qa run e2e --platform android` on an Android emulator
+description: Build an APK and run `qa run e2e --platform <platform>` on an Android emulator
 
 inputs:
   mode:
@@ -13,14 +14,26 @@ inputs:
   api-level:
     description: Emulator API level
     default: '34'
+  project:
+    description: Folder of the app (the qa.config project dir)
+    default: apps/sample-android
+  platform:
+    description: qa.config platform whose e2e command runs
+    default: android
+  build:
+    description: Command that builds the APK, run in `project`
+    default: ./gradlew --no-daemon :app:assembleDebug
+  apk:
+    description: Path of the built APK, relative to `project`
+    default: app/build/outputs/apk/debug/app-debug.apk
 
 runs:
   using: composite
   steps:
-    - name: Build the debug APK
+    - name: Build the APK
       shell: bash
-      working-directory: apps/sample-android
-      run: ./gradlew --no-daemon :app:assembleDebug
+      working-directory: ${{ inputs.project }}
+      run: ${{ inputs.build }}
     - name: Enable KVM (hardware-accelerated emulator)
       shell: bash
       run: |
@@ -40,4 +53,4 @@ runs:
         api-level: ${{ inputs.api-level }}
         arch: x86_64
         disable-animations: true
-        script: adb install -r apps/sample-android/app/build/outputs/apk/debug/app-debug.apk && npm run qa -- run e2e --platform android --mode ${{ inputs.mode }}
+        script: adb install -r ${{ inputs.project }}/${{ inputs.apk }} && npm run qa -- run e2e --platform ${{ inputs.platform }} --mode ${{ inputs.mode }}
