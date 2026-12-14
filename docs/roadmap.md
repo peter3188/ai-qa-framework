@@ -35,7 +35,7 @@
 | B2 | 평가 샘플 | `apps/sample-shop`, 결함 카탈로그 20개, `qa explore eval`(기준선) | 1.5주 | B1 | PR 검토 중 (#31) |
 | B3 | 명세 기반 테스트 | `design` 모드, 기법별 후보 생성, 명세·일관성 오라클, 판정 5종, Replayer·최소화 | 2주 | B2 | PR 검토 중 (#34) — 탐지율 80%, 대조군 오탐 0 |
 | B4 | LLM 탐색 | LLM 정책, `explore` 모드(차터·투어·오류 추정), 토큰 예산, resume | 2주 | B3 | 예정 |
-| B5 | 회귀 전환 | `promote`(INC 초안·Playwright 회귀 스펙·기획 확인 Issue), 판정 → `TestRunResult` → 추적성 | 1.5주 | B3 | 예정 |
+| B5 | 회귀 전환 | `promote`(INC 초안·Playwright 회귀 스펙·기획 확인 Issue), 판정 → `TestRunResult` → 추적성 | 1.5주 | B3 | PR 검토 중 (#37) |
 | B6 | 운영 연동 | `explore.yml` nightly, 대시보드 섹션, Playwright MCP 어댑터, G11·G12(warn) | 1.5주 | B4, B5 | 예정 |
 
 ---
@@ -323,6 +323,12 @@ DoD: 같은 예산에서 LLM 정책과 결정적 기준선의 지표를 비교�
 - 판정 → `TestRunResult` 내보내기 → 추적성 매트릭스에 `explore` 결과 표시
 
 DoD: 주입 결함 1개를 탐지 → INC → 회귀 스펙 → (open이면 실패, 수정 후 통과) → G3 보호까지 한 번에 확인한다.
+
+구현 메모 (B5, #37):
+- 판정 → `TestRunResult`(`results.json`, `qa trace --results`)는 B3에서 이미 들어왔다.
+- `qa explore promote`: 확정 결함만, LLM 없는 재실행으로 재확인 후 INC 초안 + 회귀 스펙(템플릿). `--issue`는 incident Issue Form 본문, `--question`은 기획 확인 Issue 본문.
+- 회귀 스펙은 design 행에서만 만든다. 탐색 결함은 `--issue` → incident 워크플로. testgen 보정 루프는 쓰지 않았다(템플릿이 모든 기대 검사 종류를 지원).
+- DoD 증거: `explore.yml` `job=promote-demo` (F08 ON → 스펙 assertion 실패, OFF → 통과). G3 보호는 기존 장치 그대로이며, 데모 INC는 커밋하지 않는다.
 
 ### B6 — 운영 연동
 
