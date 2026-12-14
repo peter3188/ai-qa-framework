@@ -28,6 +28,7 @@ env:
   NODE_VERSION: 24
   SHARDS: 8
   SHOP_URL: http://localhost:3200
+  AQF_DEBUG_SNAPSHOT: "1" # TEMP(debug B3 eval)
 
 jobs:
   eval:

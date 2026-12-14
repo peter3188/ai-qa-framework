@@ -270,6 +270,10 @@ export async function runDesign(options: DesignRunOptions): Promise<DesignRunRes
       for (const r of await eventually(row.expect, start, source, 'specification')) {
         if (!r.passed) failures.push(r)
       }
+      // TEMP(debug B3 eval): show what the page looked like when a count check failed.
+      if (process.env.AQF_DEBUG_SNAPSHOT && failures.some((f) => /개 \(/.test(f.actual))) {
+        process.stdout.write(`DEBUG ${row.id} ${page.url}\n${page.snapshot.slice(0, 1500)}\nDEBUG-END\n`)
+      }
       const after = page
       const ctx = { before: start, after, vars: row.vars, source }
       if (row.unspecified) {
