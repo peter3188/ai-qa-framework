@@ -27,4 +27,8 @@ runs:
     # apps/sample-ios/scripts/e2e.sh builds, boots a simulator, installs the app and runs Maestro.
     - name: qa run e2e (Maestro on an iOS simulator)
       shell: bash
+      env:
+        # Maestro's XCTest driver sometimes takes longer than the default to start on hosted
+        # macOS runners ("iOS driver not ready in time", seen on PR #31). Milliseconds.
+        MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
       run: npm run qa -- run e2e --platform ios --mode ${{ inputs.mode }}
