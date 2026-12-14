@@ -53,6 +53,8 @@ export interface ExploreRunOptions {
   summary?: string
   /** For tests: a driver instead of Playwright. */
   driver?: BrowserDriver
+  /** For tests: how long failing design expectations are re-checked (default 3000 ms). */
+  expectTimeoutMs?: number
   runner?: ProcessRunner
   now?: () => Date
 }
@@ -137,6 +139,8 @@ export interface ExplorationOptions {
   /** Charter permission for irreversible actions (mutable environments that are reset). */
   allowRisky?: boolean
   driver?: BrowserDriver
+  /** How long failing design expectations are re-checked (default 3000 ms). */
+  expectTimeoutMs?: number
   runner: ProcessRunner
   now?: () => Date
 }
@@ -278,6 +282,7 @@ export async function runExploration(options: ExplorationOptions): Promise<Explo
       firstFindingNumber: explored.length + 1,
       artifactPath: store.artifactPath,
       onDesign: (rows) => writeFile(join(store.dir, 'design.md'), renderDesignMarkdown(rows)),
+      ...(options.expectTimeoutMs !== undefined ? { expectTimeoutMs: options.expectTimeoutMs } : {}),
     })
   }
   await reset('after')
@@ -340,6 +345,7 @@ export async function exploreRun(options: ExploreRunOptions): Promise<CommandRes
     ...(options.maxSteps !== undefined ? { maxSteps: options.maxSteps } : {}),
     ...(options.requirements ? { requirements: options.requirements } : {}),
     ...(options.driver ? { driver: options.driver } : {}),
+    ...(options.expectTimeoutMs !== undefined ? { expectTimeoutMs: options.expectTimeoutMs } : {}),
     runner: options.runner ?? createProcessRunner(),
     now,
   })

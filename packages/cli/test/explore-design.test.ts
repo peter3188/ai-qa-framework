@@ -191,6 +191,7 @@ const design = async (behaviour: Behaviour, runId = 'd1') => {
     maxSteps: 0,
     requirements: ['REQ-900'],
     driver: fake.driver,
+    expectTimeoutMs: 0,
     runner: fake.runner,
   })
   const dir = join(cwd, '.qa/explore', runId)
