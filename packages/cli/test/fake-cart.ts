@@ -161,4 +161,3 @@ checks:
       - click: { role: button, name: Missing }
 \`\`\`
 `
-

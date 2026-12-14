@@ -9,12 +9,7 @@ import {
   type ProcessRunner,
   type ResolvedEnvironment,
 } from '@aqf/core'
-import {
-  regressionSpecFile,
-  renderRegressionSpec,
-  replayFinding,
-  runDesign,
-} from '@aqf/explore'
+import { regressionSpecFile, renderRegressionSpec, replayFinding, runDesign } from '@aqf/explore'
 import { incidentFromFinding, issueBodyFromFinding, specQuestionBody } from '@aqf/incidents'
 import { createProcessRunner } from '@aqf/runner'
 import { loadQaConfig } from '../config.ts'
@@ -108,7 +103,9 @@ export async function explorePromote(options: ExplorePromoteOptions): Promise<Co
   // ---- Spec questions: an issue body for the planner, nothing to replay.
   if (options.mode === 'question') {
     if (finding.verdict !== 'spec-question') {
-      return fail([`${finding.id}는 ${finding.verdict}입니다. --question 은 spec-question 결함만 받습니다.`])
+      return fail([
+        `${finding.id}는 ${finding.verdict}입니다. --question 은 spec-question 결함만 받습니다.`,
+      ])
     }
     const path = join(out('reports/explore-promote'), `${finding.id}-question.md`)
     await write(path, specQuestionBody(finding, source))
@@ -156,12 +153,15 @@ export async function explorePromote(options: ExplorePromoteOptions): Promise<Co
       replayAttempts: attempts,
       maxMinimizeTries: 0,
       runId: `promote-${runId}`,
-      ...(options.expectTimeoutMs !== undefined ? { expectTimeoutMs: options.expectTimeoutMs } : {}),
+      ...(options.expectTimeoutMs !== undefined
+        ? { expectTimeoutMs: options.expectTimeoutMs }
+        : {}),
     })
     reproduced = design.rows[0]?.status === 'confirmed' ? attempts : 0
   } else {
-    reproduced = (await replayFinding(finding, { environment, driver, judge: genericJudge, reset, attempts }))
-      .reproduced
+    reproduced = (
+      await replayFinding(finding, { environment, driver, judge: genericJudge, reset, attempts })
+    ).reproduced
   }
   await reset()
   if (reproduced < attempts) {

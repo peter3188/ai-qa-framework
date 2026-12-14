@@ -101,9 +101,7 @@ function expectationCode(
     return [`await expect(${elementCode(target, vars)}).toHaveValue(${str(s(value))})`]
   }
   if ('urlMatches' in expectation) {
-    return [
-      `await expect(page).toHaveURL(new RegExp(${str(s(expectation.urlMatches))}))`,
-    ]
+    return [`await expect(page).toHaveURL(new RegExp(${str(s(expectation.urlMatches))}))`]
   }
   if ('elementState' in expectation) {
     const { target, state } = expectation.elementState
@@ -243,13 +241,17 @@ export function renderRegressionSpec(row: DesignRow, meta: RegressionSpecMeta): 
     }
   })
   run(row.act)
-  row.expect.forEach((expectation, index) => body.push(...expectationCode(expectation, vars, index)))
+  row.expect.forEach((expectation, index) =>
+    body.push(...expectationCode(expectation, vars, index)),
+  )
   for (const [kind, list] of [
     ['reload', row.consistency?.afterReload],
     ['back', row.consistency?.afterBack],
   ] as const) {
     if (!list || list.length === 0) continue
-    body.push(`// Consistency: the same expectations after ${kind === 'reload' ? 'a reload' : 'going back'}`)
+    body.push(
+      `// Consistency: the same expectations after ${kind === 'reload' ? 'a reload' : 'going back'}`,
+    )
     run([kind === 'reload' ? { reload: true } : { back: true }])
     list.forEach((expectation, index) => {
       if ('noChange' in expectation) return // no "before" for consistency checks

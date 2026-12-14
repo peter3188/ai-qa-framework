@@ -108,8 +108,12 @@ describe('qa explore promote (track B5)', () => {
 
     const spec = await readFile(join(cwd, 'apps/cart/e2e/blackbox/INC-2026-005.spec.ts'), 'utf8')
     expect(spec).toContain('tag: ["@INC-2026-005", "@REQ-900:AC1"]')
-    expect(spec).toContain(`await page.getByRole("textbox", { name: "Qty", exact: true }).nth(0).fill("100")`)
-    expect(spec).toContain('await expect.poll(() => snapshot(page)).toContain("수량은 99 이하여야 합니다")')
+    expect(spec).toContain(
+      `await page.getByRole("textbox", { name: "Qty", exact: true }).nth(0).fill("100")`,
+    )
+    expect(spec).toContain(
+      'await expect.poll(() => snapshot(page)).toContain("수량은 99 이하여야 합니다")',
+    )
   })
 
   it('refuses a finding that no longer reproduces (fixed since the run, ADR-017)', async () => {
@@ -122,10 +126,14 @@ describe('qa explore promote (track B5)', () => {
 
   it('writes an incident Issue Form body instead with --issue', async () => {
     const [first] = await designRun({ max: 100, persist: true })
-    const result = await promote(first?.id ?? '', { max: 100, persist: true }, {
-      mode: 'issue',
-      issueFile: 'out/issue.md',
-    })
+    const result = await promote(
+      first?.id ?? '',
+      { max: 100, persist: true },
+      {
+        mode: 'issue',
+        issueFile: 'out/issue.md',
+      },
+    )
     expect(result.exitCode, result.stdout).toBe(0)
     const body = await readFile(join(cwd, 'out/issue.md'), 'utf8')
     expect(body).toContain('### 관련 요구사항\n\nREQ-900')
@@ -154,7 +162,10 @@ describe('qa explore promote (track B5)', () => {
   })
 
   it('is reachable from the command line', async () => {
-    const both = await run(['explore', 'promote', '--finding', 'F-d1-1', '--question', 'F-d1-1'], cwd)
+    const both = await run(
+      ['explore', 'promote', '--finding', 'F-d1-1', '--question', 'F-d1-1'],
+      cwd,
+    )
     expect(both.stdout).toContain('not both')
     const none = await run(['explore', 'promote'], cwd)
     expect(none.stdout).toContain('explore promote needs --finding')

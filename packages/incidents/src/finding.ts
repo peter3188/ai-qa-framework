@@ -24,11 +24,15 @@ const requirementsOf = (finding: Finding) => [
   ...new Set(finding.refs.map((ref) => /REQ-\d{3,}/.exec(ref)?.[0]).filter((r) => r !== undefined)),
 ]
 
-const numbered = (steps: readonly string[]) => steps.map((step, i) => `${i + 1}. ${step}`).join('\n')
+const numbered = (steps: readonly string[]) =>
+  steps.map((step, i) => `${i + 1}. ${step}`).join('\n')
 
 /** One paragraph on where the finding came from (run, oracle, reproduction, evidence). */
 function provenance(finding: Finding, runId: string): string {
-  const evidence = [...finding.evidence.screenshots, ...(finding.evidence.trace ? [finding.evidence.trace] : [])]
+  const evidence = [
+    ...finding.evidence.screenshots,
+    ...(finding.evidence.trace ? [finding.evidence.trace] : []),
+  ]
   return [
     `블랙박스 탐색(\`qa explore\`) 실행 \`${runId}\`의 ${finding.id}에서 생성했습니다.`,
     `판정: ${VERDICT_LABEL[finding.verdict]} · 오라클: ${finding.oracle} · LLM 없는 재실행 ${finding.reproduction.reproduced}/${finding.reproduction.attempts}회 재현 · 화면: ${finding.url}`,
