@@ -237,8 +237,10 @@ export const projectConfigSchema = z
         mutation: z
           .array(
             z.object({
-              format: z.literal('pit'),
+              /** pit: PIT mutations.xml (JVM). stryker: StrykerJS JSON (non-workspace JS projects). */
+              format: z.enum(['pit', 'stryker']),
               path: z.string().min(1),
+              /** Folder the report's file paths are relative to (relative to `dir`). */
               sourceRoot: z.string().default('.'),
             }),
           )
