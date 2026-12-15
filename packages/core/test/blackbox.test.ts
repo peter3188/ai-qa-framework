@@ -46,6 +46,7 @@ describe('blackbox config', () => {
       },
       regressionDir: 'e2e/blackbox',
       runsDir: '.qa/explore',
+      llm: blackboxConfigSchema.parse({}).llm,
     })
     expect(env()).toMatchObject({
       dataPolicy: 'read-only',
