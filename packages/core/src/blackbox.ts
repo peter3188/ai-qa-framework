@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { FieldConstraints } from './blackbox-spec.ts'
+import { designRowSchema, type FieldConstraints } from './blackbox-spec.ts'
 
 /*
  * Autonomous Black-box QA (docs/blackbox-qa.md, track B). Schemas, interfaces and the safety rules
@@ -37,6 +37,11 @@ export const blackboxEnvironmentSchema = z.object({
   /** A production environment is never explored (there is no override). */
   production: z.boolean().default(false),
   accounts: z.array(testAccountSchema).default([]),
+  /**
+   * Where `qa explore promote` writes regression specs for this environment, e.g. the e2e folder
+   * of a repo-internal target. Default: `blackbox.regressionDir`.
+   */
+  regressionDir: z.string().min(1).optional(),
 })
 
 /** Budgets of one exploration run (docs/blackbox-qa.md §4.5). */
@@ -377,6 +382,11 @@ export const findingSchema = z.object({
     events: z.array(browserEventSchema).default([]),
   }),
   url: z.string(),
+  /**
+   * The design row that failed (design-mode findings, minimized setup). Lets `qa explore promote`
+   * replay it and write the regression test from the requirement's own checks (track B5).
+   */
+  row: designRowSchema.optional(),
 })
 
 export const notVerifiedSchema = z.object({ reason: z.string().min(1), detail: z.string() })

@@ -14,6 +14,11 @@ on:
       max_steps:
         description: Browser actions per exploration (empty = faults.yaml target.maxSteps)
         default: ''
+      job:
+        description: 'eval: detection rate etc. · promote-demo: finding → incident → regression spec (track B5)'
+        type: choice
+        options: [eval, promote-demo]
+        default: eval
   schedule:
     - cron: '17 18 * * 0' # Monday 03:17 KST
 
@@ -32,6 +37,7 @@ env:
 jobs:
   eval:
     name: eval ${{ matrix.shard }}/8
+    if: inputs.job != 'promote-demo'
     runs-on: ubuntu-latest
     # Design rows (track B3) run in a fresh browser on reset data each: ~5–8 min per scenario.
     timeout-minutes: 120
@@ -84,7 +90,7 @@ jobs:
   merge:
     name: merge
     needs: eval
-    if: always()
+    if: always() && inputs.job != 'promote-demo'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -109,3 +115,85 @@ jobs:
           name: explore-eval
           path: reports/explore-eval/
           retention-days: 90
+
+  # Track B5 DoD (docs/blackbox-qa.md §8): with fault F08 on, design mode confirms a finding,
+  # `qa explore promote` turns it into an incident draft and a Playwright regression spec, and the
+  # spec fails with the fault on (an assertion, ADR-017) and passes with it off. Nothing is
+  # committed: the incident and spec are written to a scratch folder under .qa/.
+  promote-demo:
+    name: promote demo (F08)
+    if: inputs.job == 'promote-demo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DEMO: .qa/promote-demo
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: Build and start the sample shop (test API on)
+        run: |
+          npm run build --workspace @aqf/sample-shop
+          SHOP_TEST_API=1 PORT=3200 nohup node apps/sample-shop/.output/server/index.mjs > "$RUNNER_TEMP/shop.log" 2>&1 &
+          for _ in $(seq 60); do
+            curl -fsS "$SHOP_URL/api/session" > /dev/null && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/shop.log"
+          exit 1
+      - name: Design run of REQ-008 with F08 (quantity 100 accepted)
+        run: |
+          node apps/sample-shop/scripts/shop.mjs faults F08 1
+          npm run qa -- explore run --env sample-shop --req REQ-008 --max-steps 0 --run-id promote-demo
+      - name: qa explore promote
+        id: promote
+        run: |
+          id=$(jq -r '[.[] | select(.verdict == "confirmed" and .row != null and .source == "REQ-008:AC2")][0].id // empty' .qa/explore/promote-demo/findings.json)
+          test -n "$id" || { echo "no confirmed REQ-008:AC2 finding"; exit 1; }
+          npm run qa -- explore promote --finding "$id" --out "$DEMO"
+          echo "---- incident"; cat "$DEMO"/INC-*.md
+          echo "---- regression spec"; cat "$DEMO"/INC-*.spec.ts
+          cat > "$DEMO/playwright.config.mjs" <<'CONFIG'
+          export default {
+            testDir: '.',
+            reporter: 'list',
+            retries: 0,
+            workers: 1,
+            use: { baseURL: process.env.SHOP_URL },
+          }
+          CONFIG
+      - name: The regression spec fails with the fault on (assertion failure)
+        run: |
+          node apps/sample-shop/scripts/shop.mjs reset
+          if npx playwright test -c "$DEMO/playwright.config.mjs" > "$RUNNER_TEMP/on.log" 2>&1; then
+            cat "$RUNNER_TEMP/on.log"; echo "expected a failure with F08 on"; exit 1
+          fi
+          cat "$RUNNER_TEMP/on.log"
+          grep -q 'Error: expect' "$RUNNER_TEMP/on.log" || { echo "the failure is not an assertion"; exit 1; }
+      - name: The regression spec passes with the fault off
+        run: |
+          node apps/sample-shop/scripts/shop.mjs faults '' 1
+          node apps/sample-shop/scripts/shop.mjs reset
+          npx playwright test -c "$DEMO/playwright.config.mjs"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: promote-demo
+          path: |
+            .qa/promote-demo/
+            .qa/explore/promote-demo/
+          include-hidden-files: true
+          retention-days: 14
+      - if: failure()
+        run: cat "$RUNNER_TEMP/shop.log" || true
