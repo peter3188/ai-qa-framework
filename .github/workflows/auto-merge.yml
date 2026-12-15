@@ -3,28 +3,39 @@
 # (gate rules, workflows, security, dependencies, deleted tests, large or breaking changes) gets
 # the `risk:high` label and waits for a person. The label `hold` stops auto-merge.
 #
-# Security: runs this repository's default-branch code; the pull request's commits are only diffed,
-# never executed. Fork pull requests are skipped.
+# It also re-evaluates without re-running CI when a pull request becomes ready for review or its
+# `hold` / `risk:*` labels change: the result of the latest `ci` run for the head commit is reused.
+#
+# Security: runs this repository's default-branch code (`workflow_run` and `pull_request_target`
+# both do); the pull request's commits are only fetched and diffed, never checked out or executed.
+# Fork pull requests are skipped. Labels set by this job use GITHUB_TOKEN and start no new run.
 name: auto-merge
 
 on:
   workflow_run:
     workflows: [ci]
     types: [completed]
+  pull_request_target:
+    types: [ready_for_review, labeled, unlabeled]
 
 permissions:
   contents: read
 
 concurrency:
-  group: auto-merge-${{ github.event.workflow_run.head_branch }}
+  group: auto-merge-${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
   cancel-in-progress: true
 
 jobs:
   decide:
     if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.pull_requests[0].number
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.pull_requests[0].number) ||
+      (github.event_name == 'pull_request_target' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.action == 'ready_for_review' ||
+        github.event.label.name == 'hold' || startsWith(github.event.label.name, 'risk:')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -34,21 +45,43 @@ jobs:
       actions: write
     env:
       GH_TOKEN: ${{ github.token }}
-      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
-      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-      CI_RESULT: ${{ github.event.workflow_run.conclusion }}
+      PR: ${{ github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
     steps:
-      - uses: actions/checkout@v5
+      # Without CI_RESULT the job stops before `qa risk`: on a label or ready event it is the
+      # conclusion of the latest `ci` run for the head commit (none finished yet = wait for it).
+      - name: CI result
+        id: ci
+        env:
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          if [ -n "$RUN_CONCLUSION" ]; then
+            result=$RUN_CONCLUSION
+          else
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=20" \
+              --jq '[.workflow_runs[] | select(.status == "completed")] | sort_by(.run_started_at) | last | .conclusion // ""')
+          fi
+          echo "CI for $HEAD_SHA: ${result:-not finished}"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "CI_RESULT=$result" >> "$GITHUB_ENV"
+      # pull_request_target checks out the base branch by default; keep it explicit.
+      - if: steps.ci.outputs.result
+        uses: actions/checkout@v5
         with:
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - if: steps.ci.outputs.result
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
       - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        if: steps.ci.outputs.result
         run: npm install -g npm@11
-      - run: npm ci --ignore-scripts
+      - if: steps.ci.outputs.result
+        run: npm ci --ignore-scripts
       - name: Pull request state
+        if: steps.ci.outputs.result
         id: pr
         run: |
           gh pr view "$PR" --json state,isDraft,headRefOid,baseRefOid,title,labels > "$RUNNER_TEMP/pr.json"

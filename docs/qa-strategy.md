@@ -97,6 +97,8 @@
 - 기준은 `qa.config`의 `autoMerge`(`highRiskPaths`, `maxChangedLines`)로 바꿀 수 있다. 단 `qa.config` 변경 자체가 높음이라 사람이 본다.
 - `hold` 라벨이 있으면 자동 머지하지 않는다. Draft PR도 머지하지 않는다.
 - 판정은 PR이 아닌 main의 코드로 실행하며 PR 커밋은 diff만 본다. fork PR은 대상이 아니다.
+- **다시 판정하는 시점**: ci 완료 때와, PR이 Draft에서 Ready로 바뀌거나 `hold`·`risk:*` 라벨이 바뀔 때(`pull_request_target`). 뒤의 경우 CI를 다시 돌리지 않고 **head 커밋의 마지막 ci 결과**를 쓴다. 그 커밋의 ci가 아직 안 끝났으면 아무것도 하지 않고 ci 완료 이벤트를 기다린다. 그래서 `hold`를 떼거나 Draft를 Ready로 바꾸면 바로 머지된다(CI 통과·낮음일 때).
+- `pull_request_target`도 main의 워크플로·코드로 실행되며 PR 브랜치를 체크아웃하지 않는다(커밋은 fetch해서 diff만). 이 잡이 붙이는 라벨은 GITHUB_TOKEN으로 붙여서 다시 이벤트를 만들지 않는다.
 - **후속 지표**: 자동 머지된 PR 중 이후 장애(INC)·되돌리기로 이어진 비율을 대시보드에 추가하고, 이 비율이 낮게 유지되면 높음 기준을 좁힌다.
 
 ### 5.2 결과 표시
@@ -117,7 +119,7 @@
 | `qa.yml` | `workflow_call` | 다른 저장소용 재사용 파이프라인 (docs/adoption.md) |
 | `qa-selftest.yml` | PR(qa.yml·번들 설정 변경 시), `workflow_dispatch` | 이 저장소에서 `qa.yml`을 로컬 빌드 CLI로 실행해 검증 |
 | `release.yml` | 태그 `v*`, `workflow_dispatch` | CLI 번들 → GitHub Packages 배포 + GitHub Release |
-| `auto-merge.yml` | `workflow_run`(ci 완료, 같은 저장소 PR) | `qa risk` → 낮음은 자동 머지 + main CI 실행, 높음은 라벨·코멘트 (§5.4) |
+| `auto-merge.yml` | `workflow_run`(ci 완료, 같은 저장소 PR), `pull_request_target`(Ready 전환, `hold`·`risk:*` 라벨 변경) | `qa risk` → 낮음은 자동 머지 + main CI 실행, 높음은 라벨·코멘트 (§5.4) |
 | `dashboard.yml` | `workflow_run`(ci 완료, 같은 저장소만), `workflow_dispatch` | 스냅샷을 `qa-data`에 기록 → 대시보드 빌드 → Pages 배포 |
 
 ### 6.2 `ci.yml` 작업 그래프
