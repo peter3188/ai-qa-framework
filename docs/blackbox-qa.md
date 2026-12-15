@@ -480,6 +480,20 @@ blackbox: {
 | B1 | 구현 (PR #24·#27·B1-3) | core 스키마·안전 함수, Playwright 드라이버·네트워크 가드, 결정적 정책·상태 모델·예산·저널, 일반 오라클 6종, `qa explore run`. 결함 후보는 재실행 전까지 `suspected` |
 | B2 | 구현 (PR #31) | `apps/sample-shop`, 결함 20개, `qa explore eval`, `explore.yml` |
 | B3 | 구현 (PR #34) | `qa-checks`(§4.3.1), design 모드, 명세·일관성 오라클, `spec-question`, Replayer·최소화(탐색·설계 모두), `results.json` → `qa trace --results`, 평가의 재현율 |
+| B4 | 구현 (이 PR) | LLM 정책(`--policy llm`, 후보 id 선택, ADR-024), 판단 오라클(`--judge`, ADR-023/025), SBTM 차터(`--charter`), 오류 추정 목록 + INC 근본 원인, 토큰·호출 예산(`LlmProvider.completeWithUsage`), `qa explore stop`·`resume`, 평가의 정책 비교 — §10.6 |
+
+## 10.6 B4: LLM 정책 구현 메모
+
+- **정책 인터페이스**: `Policy.choose(context)`가 아직 시도하지 않은 후보 중 하나를 고른다. 결정적 정책(기준선)은 첫 후보, LLM 정책은 모델이 고른 후보. 후보는 코드가 만든다(실제 요소 ref, 결정적 입력값) — 모델은 `{"candidateId","reason"}`만 답하고, JSON 스키마의 `enum`이 제시한 id 밖의 답을 막는다.
+- **언제 묻는가**: 새 상태를 처음 볼 때와 `blackbox.llm.consultEvery`(기본 4) 단계마다. 나머지 단계는 결정적 순서. CPU의 소형 모델로 매 단계 묻기에는 시간 예산이 모자라기 때문이다. 묻는 후보는 `maxCandidates`(24)개: 클릭 전부 → 입력란마다 입력 클래스 3개 → 새로고침·뒤로.
+- **실패해도 멈추지 않음**: 잘못된 답, 런타임 오류, `maxLlmCalls`·`maxTokens` 소진 → 결정적 순서. 저널의 `decide` 이벤트에 모델의 이유 또는 대체 사유(`fallback`)와 토큰이 남는다.
+- **토큰**: `LlmProvider.completeWithUsage`(선택). Ollama는 마지막 NDJSON의 `prompt_eval_count`·`eval_count`를 쓰고, 없으면 4자 ≈ 1토큰으로 추정해 `estimated`로 표시한다.
+- **모델**: `blackbox.llm.model` 기본 `qwen3.5:2b`(약 2.7 GB, Ollama). GitHub 러너(4코어, 16 GB, GPU 없음)에서 돌아가는 크기 중 도구 호출·구조화 출력을 지원하는 최신 소형 모델. `think: false`로 추론 토큰을 생략한다(짧은 선택 답에는 불필요하고 CPU에서 몇 배 느려짐). testgen과 같은 Ollama 서버를 쓰고, 모델만 다르다.
+- **판단 오라클**(§5.2): `--judge unchecked`(qa-checks 행이 없는 AC만) 또는 `all`. 화면(경로, 숫자 무시)마다 한 번, 호출 예산은 `maxLlmCalls`의 절반. 정책과 다른 프롬프트이고 탐색의 이유를 보지 않는다(ADR-023). 결정적이지 않으므로 재현돼도 `suspected`까지(ADR-025). `--judge`가 켜지면 qa-checks가 없는 REQ도 거부하지 않고 판단 대상으로 쓴다.
+- **차터·오류 추정**: `--charter <md>`의 본문과, 고정 오류 추정 목록 + `incidents/INC-*.md`의 `## 근본 원인` 첫 줄을 프롬프트에 넣는다.
+- **중지·재개**: `qa explore stop <run>`은 실행 폴더에 `STOP` 파일을 두고, 탐색기는 매 단계 확인한다. `qa explore resume <run>`은 `options.json`(시작 옵션)과 `checkpoint.json`(시도한 행동·상태·단계·LLM 사용량·마지막 URL)으로 이어서 탐색한다. 단계 예산은 실행 전체 기준이다. 결정적 정책이면 같은 순서를 그대로 이어 가고, 저널 재생 대신 마지막 URL로 이동한다(§4.5의 "재생 후 불일치 표시"는 하지 않음).
+- **평가 결과**: roadmap B4 절. 요약 — LLM 정책 탐지율 85%(결정적 80%), 판정 정확도 88%(100%), 시간 2.7배. 기본값은 결정적 정책.
+- **F16(결제 두 번)**: 결함 F16은 서버의 중복 키 검사를 끄지만, 첫 주문이 장바구니를 비우므로 두 번째 요청은 "장바구니가 비어 있습니다"(400)로 끝나 주문이 하나만 생긴다. 브라우저 연속 클릭은 실제로 두 요청을 보낸다(B3 디버그에서 확인) — 에이전트의 한계가 아니라 **UI에서 도달할 수 없는 결함**이다. 결함 동작은 바꾸지 않았다(사용자 결정 필요, roadmap B4).
 
 ## 11. 패키지·코드 배치
 

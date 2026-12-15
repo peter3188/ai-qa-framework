@@ -1,7 +1,13 @@
 import { parseArgs } from 'node:util'
 import { platformSchema } from '@aqf/core'
 import { dashboardCollect, dashboardPublish } from './commands/dashboard.ts'
-import { exploreRun } from './commands/explore.ts'
+import {
+  exploreResume,
+  exploreRun,
+  exploreStop,
+  type ExplorePolicy,
+  type JudgeMode,
+} from './commands/explore.ts'
 import { exploreEval, exploreEvalMerge } from './commands/explore-eval.ts'
 import { explorePromote } from './commands/explore-promote.ts'
 import { flaky } from './commands/flaky.ts'
@@ -44,7 +50,9 @@ Usage:
   qa dashboard publish --snapshot <snapshot.json> --data <qa-data dir> [--keep 200]
           [--run-id/--run-url/--sha/--ref/--event/--pr: trusted values that override the snapshot]
   qa explore run --env <name> [--req REQ-008,REQ-009] [--max-steps <n>|0] [--run-id <id>] [--out .qa/explore] [--summary <file>]
-  qa explore eval --faults <faults.yaml> [--repeat 3] [--only F01,F02] [--no-control] [--shard 1/4]
+          [--policy deterministic|llm] [--charter charters/x.md] [--judge off|unchecked|all] [--model <ollama model>]
+  qa explore stop <run-id>     qa explore resume <run-id>
+  qa explore eval --faults <faults.yaml> [--repeat 3] [--only F01,F02] [--no-control] [--shard 1/4] [--policy …] [--charter …] [--model …]
           [--max-steps <n>] [--labels-file <labels.yaml>] [--out reports/explore-eval] [--summary <file>]
   qa explore eval merge <eval.json>... --faults <faults.yaml> [--out reports/explore-eval] [--summary <file>]
   qa explore promote --finding <F-run-n> [--run-id <run-id>] [--issue <issue.md>] [--out <dir>]
@@ -65,6 +73,7 @@ Commands:
   incident test  Generate a regression test (open: must fail now, resolved: must pass)
   dashboard      collect: CI reports → snapshot.json; publish: add it to the qa-data history
   explore run    Black-box exploration of a declared test environment (docs/blackbox-qa.md)
+  explore stop|resume  Stop a running exploration at its next step / continue it from its checkpoint
   explore eval   Detection rate, false positives and cost against a fault-injected target (§10)
   explore promote  Confirmed finding → incident draft + Playwright regression test (or Issue body) (§8)
 `
@@ -123,6 +132,9 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       'dry-run': { type: 'boolean', default: false },
       env: { type: 'string' },
       'max-steps': { type: 'string' },
+      policy: { type: 'string' },
+      charter: { type: 'string' },
+      judge: { type: 'string' },
       faults: { type: 'string' },
       repeat: { type: 'string', default: '3' },
       only: { type: 'string' },
@@ -361,6 +373,29 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
     return usage(`--max-steps must be 0 or a positive integer (got ${values['max-steps']})`)
   }
   const steps = maxSteps !== undefined ? { maxSteps } : {}
+  if (command === 'explore' && values.policy && !['deterministic', 'llm'].includes(values.policy)) {
+    return usage(`--policy must be deterministic or llm (got ${values.policy})`)
+  }
+  if (
+    command === 'explore' &&
+    values.judge &&
+    !['off', 'unchecked', 'all'].includes(values.judge)
+  ) {
+    return usage(`--judge must be off, unchecked or all (got ${values.judge})`)
+  }
+  const llmChoices = {
+    ...(values.policy ? { policy: values.policy as ExplorePolicy } : {}),
+    ...(values.charter ? { charter: values.charter } : {}),
+    ...(values.judge ? { judge: values.judge as JudgeMode } : {}),
+    ...(values.model ? { model: values.model } : {}),
+  }
+
+  if (command === 'explore' && (sub === 'resume' || sub === 'stop')) {
+    const runId = positionals[2]
+    if (!runId) return usage(`explore ${sub} needs a run id (folder name under .qa/explore)`)
+    const control = { cwd, runId, ...(values.out ? { out: values.out } : {}) }
+    return sub === 'stop' ? exploreStop(control) : exploreResume(control)
+  }
 
   if (command === 'explore' && sub === 'run') {
     if (!values.env)
@@ -374,6 +409,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
         : {}),
       ...(values['run-id'] ? { runId: values['run-id'] } : {}),
       ...(values.out ? { out: values.out } : {}),
+      ...llmChoices,
       ...summary,
     })
   }
@@ -418,6 +454,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       ...(values['no-control'] ? { control: false } : {}),
       ...(values.shard ? { shard: values.shard } : {}),
       ...(values['labels-file'] ? { labels: values['labels-file'] } : {}),
+      ...llmChoices,
       ...out,
       ...summary,
     })

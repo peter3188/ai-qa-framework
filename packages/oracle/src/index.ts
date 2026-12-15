@@ -15,3 +15,10 @@ export {
   lineText,
   type ExpectationContext,
 } from './specification.ts'
+export {
+  createJudgmentOracle,
+  judgmentPrompt,
+  parseViolations,
+  type Criterion,
+  type JudgmentOptions,
+} from './judgment.ts'

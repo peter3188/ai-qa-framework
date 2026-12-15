@@ -5,6 +5,7 @@ import {
   blackboxBudgetsSchema,
   blackboxEnvironmentSchema,
   checkEnvironment,
+  explorerCheckpointSchema,
   type ActionOutcome,
   type BrowserAction,
   type BrowserDriver,
@@ -21,7 +22,9 @@ import {
   explore,
   readJournal,
   renderRunMarkdown,
+  requestStop,
   type Judge,
+  type Policy,
 } from '../src/index.ts'
 
 const BASE = 'http://127.0.0.1:3100'
@@ -413,6 +416,63 @@ describe('explore (deterministic policy)', () => {
   })
 })
 
+describe('explore with a policy, stop and resume (track B4)', () => {
+  it('lets the policy pick among the untried candidates and journals its reasons', async () => {
+    const picks: string[][] = []
+    const policy: Policy = {
+      name: 'llm:fake',
+      usage: () => ({ llmCalls: picks.length, tokens: picks.length * 10 }),
+      async choose({ open }) {
+        picks.push(open.map((c) => c.element?.name ?? c.action.kind))
+        // Prefer clicks on links named "Home" or "Cart"; else the last candidate.
+        const preferred = open.find((c) => c.element?.name === 'Continue') ?? open.at(-1)!
+        return { candidate: preferred, by: 'llm', reason: 'try the order button', tokens: 10 }
+      },
+    }
+    const { result, events } = await run(new FakeSite(SITE), { policy })
+    expect(result.policy).toBe('llm:fake')
+    expect(result.usage).toMatchObject({ llmCalls: picks.length, tokens: picks.length * 10 })
+    const decided = events.filter((e) => e.type === 'decide')
+    expect(decided.length).toBe(picks.length)
+    expect(decided[0]).toMatchObject({ by: 'llm', reason: 'try the order button', tokens: 10 })
+    // The policy only ever sees untried candidates.
+    expect(picks.every((p) => p.length > 0)).toBe(true)
+  })
+
+  it('stops at the next step when a stop was requested', async () => {
+    const memory = memoryStore()
+    let asked = 0
+    const result = await explore({
+      runId: 'r1',
+      environment: environment(),
+      driver: new FakeSite(SITE),
+      judge,
+      store: { ...memory.store, stopRequested: async () => ++asked > 2 },
+      budgets: budgets(),
+      candidateOptions: { inputs: ['x'] },
+      now: clock(),
+    })
+    expect(result.stopReason).toBe('stopped-by-user')
+    expect(result.usage.steps).toBe(2)
+    expect(memory.events.at(-1)).toMatchObject({ type: 'stop', detail: 'qa explore stop' })
+  })
+
+  it('resumes from a checkpoint: same tried set, starts on the saved page, counts on', async () => {
+    const first = await run(new FakeSite(SITE), { budgets: budgets({ maxSteps: 1 }) })
+    const checkpoint = explorerCheckpointSchema.parse(first.checkpoints.at(-1))
+    expect(checkpoint.url).toBe(`${BASE}/cart`)
+    const site = new FakeSite(SITE)
+    const second = await run(site, { resumeFrom: checkpoint })
+    expect(site.calls[1]).toBe('navigate /cart')
+    const clicked = second.events.flatMap((e) =>
+      e.type === 'act' && e.locator ? [e.locator.name] : [],
+    )
+    expect(clicked).not.toContain('Cart')
+    expect(second.result.usage.steps).toBeGreaterThan(checkpoint.step)
+    expect(second.events.find((e) => e.type === 'act')).toMatchObject({ step: checkpoint.step + 1 })
+  })
+})
+
 describe('file store + report', () => {
   let dir: string | undefined
   afterEach(async () => {
@@ -452,6 +512,14 @@ describe('file store + report', () => {
     expect(renderRunMarkdown({ ...result, findings: [], notVerified: [] })).toContain(
       '결함 후보 없음',
     )
+  })
+
+  it('a STOP file in the run folder asks the run to stop', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'aqf-explore-'))
+    const store = await createFileStore(join(dir, 'r1'))
+    expect(await store.stopRequested?.()).toBe(false)
+    await requestStop(store.dir)
+    expect(await store.stopRequested?.()).toBe(true)
   })
 
   it('rethrows unreadable checkpoints', async () => {

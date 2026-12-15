@@ -14,6 +14,7 @@ import {
   hostOf,
   isHostAllowed,
   isRiskyActionName,
+  explorerCheckpointSchema,
   journalEventSchema,
   type ResolvedEnvironment,
 } from '../src/index.ts'
@@ -45,6 +46,7 @@ describe('blackbox config', () => {
       },
       regressionDir: 'e2e/blackbox',
       runsDir: '.qa/explore',
+      llm: blackboxConfigSchema.parse({}).llm,
     })
     expect(env()).toMatchObject({
       dataPolicy: 'read-only',
@@ -296,6 +298,42 @@ describe('actions, journal and run schemas', () => {
       journalEventSchema.parse({ type: 'stop', at: 't', reason: 'max-steps', detail: '200' }).type,
     ).toBe('stop')
     expect(() => journalEventSchema.parse({ type: 'stop', at: 't', reason: 'bored' })).toThrow()
+    const decide = {
+      type: 'decide',
+      at: 't',
+      step: 3,
+      by: 'llm',
+      signature: 's|click|link|장바구니',
+      reason: '장바구니를 아직 보지 않음',
+      tokens: 812,
+    }
+    expect(journalEventSchema.parse(decide)).toEqual(decide)
+    expect(() => journalEventSchema.parse({ ...decide, by: 'oracle' })).toThrow()
+  })
+
+  it('checkpoints of the explorer default the usage and url of older runs', () => {
+    expect(
+      explorerCheckpointSchema.parse({ step: 2, states: {}, tried: { a: 1 }, banned: [] }),
+    ).toEqual({
+      step: 2,
+      url: '',
+      states: {},
+      tried: { a: 1 },
+      banned: [],
+      usage: { llmCalls: 0, tokens: 0 },
+    })
+  })
+
+  it('the LLM settings of black-box exploration default to a small local model (§14.1)', () => {
+    expect(blackboxConfigSchema.parse({}).llm).toEqual({
+      model: 'qwen3.5:2b',
+      temperature: 0,
+      contextLength: 8192,
+      timeoutMs: 120_000,
+      think: false,
+      consultEvery: 4,
+      maxCandidates: 24,
+    })
   })
 })
 

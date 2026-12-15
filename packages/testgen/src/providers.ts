@@ -1,7 +1,7 @@
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { Readable } from 'node:stream'
-import type { LlmProvider, LlmRequest } from '@aqf/core'
+import { estimateTokens, type LlmCompletion, type LlmProvider, type LlmRequest } from '@aqf/core'
 
 /** `fetch` is injected so tests (and proxies) can replace it. */
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
@@ -39,6 +39,11 @@ export interface ProviderOptions {
   timeoutMs: number
   /** Ollama only: context window (`options.num_ctx`). */
   contextLength?: number
+  /**
+   * Ollama only: `think` for reasoning models (Qwen3, Gemma 4 …). `false` skips the hidden reasoning
+   * a short structured answer does not need — much faster on a CPU. Unset = the model's default.
+   */
+  think?: boolean
   /** OpenAI-compatible runtimes that require a key. */
   apiKey?: string
   fetch?: Fetch
@@ -109,29 +114,49 @@ const messages = (request: LlmRequest) => [
 
 /** Ollama's native chat API: structured output via `format`, context size via `num_ctx`. */
 export function createOllamaProvider(options: ProviderOptions): LlmProvider {
+  async function completeWithUsage(request: LlmRequest): Promise<LlmCompletion> {
+    const response = await open(options, '/api/chat', {
+      model: options.model,
+      messages: messages(request),
+      stream: true,
+      ...(request.schema ? { format: request.schema } : {}),
+      ...(options.think !== undefined ? { think: options.think } : {}),
+      options: {
+        temperature: options.temperature,
+        ...(options.contextLength ? { num_ctx: options.contextLength } : {}),
+      },
+    })
+    // NDJSON: {"message":{"content":"…"},"done":false} … {"done":true,"prompt_eval_count":…,"eval_count":…}
+    let text = ''
+    let input: number | undefined
+    let output: number | undefined
+    for await (const line of lines(response, options)) {
+      const part = JSON.parse(line) as {
+        message?: { content?: string }
+        error?: string
+        prompt_eval_count?: number
+        eval_count?: number
+      }
+      if (part.error) throw new Error(`Ollama: ${part.error}`)
+      text += part.message?.content ?? ''
+      if (typeof part.prompt_eval_count === 'number') input = part.prompt_eval_count
+      if (typeof part.eval_count === 'number') output = part.eval_count
+    }
+    if (text === '') throw new Error('Ollama returned no message content')
+    const estimated = input === undefined || output === undefined
+    return {
+      text,
+      usage: {
+        input: input ?? estimateTokens(request.system) + estimateTokens(request.prompt),
+        output: output ?? estimateTokens(text),
+        estimated,
+      },
+    }
+  }
   return {
     name: `ollama:${options.model}`,
-    async complete(request) {
-      const response = await open(options, '/api/chat', {
-        model: options.model,
-        messages: messages(request),
-        stream: true,
-        ...(request.schema ? { format: request.schema } : {}),
-        options: {
-          temperature: options.temperature,
-          ...(options.contextLength ? { num_ctx: options.contextLength } : {}),
-        },
-      })
-      // NDJSON: {"message":{"content":"…"},"done":false} … {"done":true}
-      let text = ''
-      for await (const line of lines(response, options)) {
-        const part = JSON.parse(line) as { message?: { content?: string }; error?: string }
-        if (part.error) throw new Error(`Ollama: ${part.error}`)
-        text += part.message?.content ?? ''
-      }
-      if (text === '') throw new Error('Ollama returned no message content')
-      return text
-    },
+    completeWithUsage,
+    complete: async (request) => (await completeWithUsage(request)).text,
   }
 }
 
