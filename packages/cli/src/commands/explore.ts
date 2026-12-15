@@ -237,7 +237,10 @@ export async function runExploration(options: ExplorationOptions): Promise<Explo
   }
 
   const store = await createFileStore(resolve(options.cwd, options.out, options.runId))
-  const saved: Omit<LlmRunOptions, 'llm'> & { requirements?: readonly string[]; maxSteps?: number } = {
+  const saved: Omit<LlmRunOptions, 'llm'> & {
+    requirements?: readonly string[]
+    maxSteps?: number
+  } = {
     policy: options.policy ?? 'deterministic',
     judge: options.judge ?? 'off',
     ...(options.charter ? { charter: options.charter } : {}),

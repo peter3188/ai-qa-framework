@@ -74,7 +74,10 @@ export function parseViolations(
     const { criterion, evidence } = (item ?? {}) as { criterion?: unknown; evidence?: unknown }
     const found = criteria.find((c) => c.id === criterion)
     if (!found || out.some((o) => o.criterion.id === found.id)) continue
-    out.push({ criterion: found, evidence: typeof evidence === 'string' ? evidence.slice(0, 200) : '' })
+    out.push({
+      criterion: found,
+      evidence: typeof evidence === 'string' ? evidence.slice(0, 200) : '',
+    })
   }
   return out
 }

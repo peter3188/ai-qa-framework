@@ -103,9 +103,7 @@ export function policyPrompt(
   options: Pick<LlmPolicyOptions, 'charter' | 'hints'>,
 ) {
   const ids = offered.map((_, i) => `c${i + 1}`)
-  const page = context.observation.snapshot
-    .slice(0, PAGE_CHARS)
-    .replaceAll('</page>', '<\\/page>')
+  const page = context.observation.snapshot.slice(0, PAGE_CHARS).replaceAll('</page>', '<\\/page>')
   const lines = [
     options.charter ? `Charter (mission of this session):\n${options.charter.trim()}\n` : '',
     options.hints && options.hints.length > 0

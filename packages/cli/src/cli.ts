@@ -369,7 +369,11 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
   if (command === 'explore' && values.policy && !['deterministic', 'llm'].includes(values.policy)) {
     return usage(`--policy must be deterministic or llm (got ${values.policy})`)
   }
-  if (command === 'explore' && values.judge && !['off', 'unchecked', 'all'].includes(values.judge)) {
+  if (
+    command === 'explore' &&
+    values.judge &&
+    !['off', 'unchecked', 'all'].includes(values.judge)
+  ) {
     return usage(`--judge must be off, unchecked or all (got ${values.judge})`)
   }
   const llmChoices = {

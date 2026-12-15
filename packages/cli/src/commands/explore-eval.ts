@@ -190,7 +190,8 @@ export async function exploreEvalMerge(options: ExploreEvalMergeOptions): Promis
     runs.push(...report.runs)
     policies.add(report.policy)
   }
-  if (policies.size > 1) return fail(`정책이 다른 결과는 합칠 수 없습니다: ${[...policies].join(', ')}`)
+  if (policies.size > 1)
+    return fail(`정책이 다른 결과는 합칠 수 없습니다: ${[...policies].join(', ')}`)
   const seen = new Set<string>()
   for (const run of runs) {
     const key = `${run.scenario}#${run.repeat}`

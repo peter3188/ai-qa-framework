@@ -174,8 +174,7 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
       if (lastOutcome?.stop) stop = { reason: 'safety-stop', detail: lastOutcome.stop }
       else if (await store.stopRequested?.()) {
         stop = { reason: 'stopped-by-user', detail: 'qa explore stop' }
-      }
-      else if (environmentErrors >= MAX_ENVIRONMENT_ERRORS) {
+      } else if (environmentErrors >= MAX_ENVIRONMENT_ERRORS) {
         stop = { reason: 'environment-error', detail: `${environmentErrors} environment errors` }
       } else if (step >= budgets.maxSteps) stop = { reason: 'max-steps', detail: `${step} steps` }
       else if (elapsedMs >= budgets.maxWallMinutes * 60_000) {

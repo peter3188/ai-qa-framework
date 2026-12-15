@@ -1,6 +1,12 @@
 import type { LlmProvider, LlmRequest, Observation } from '@aqf/core'
 import { describe, expect, it } from 'vitest'
-import { checkAll, createJudgmentOracle, judgmentPrompt, parseViolations, verdictOf } from '../src/index.ts'
+import {
+  checkAll,
+  createJudgmentOracle,
+  judgmentPrompt,
+  parseViolations,
+  verdictOf,
+} from '../src/index.ts'
 
 const CRITERIA = [
   { id: 'REQ-009:AC2', text: '배송비 안내 문구를 결제 화면에 표시한다' },

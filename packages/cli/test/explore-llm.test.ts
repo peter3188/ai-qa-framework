@@ -85,7 +85,10 @@ function fakeLlm() {
         properties: { candidateId?: { enum: string[] }; violations?: unknown }
       }
       const text = schema.properties.candidateId
-        ? JSON.stringify({ candidateId: schema.properties.candidateId.enum.at(-1), reason: 'B 먼저' })
+        ? JSON.stringify({
+            candidateId: schema.properties.candidateId.enum.at(-1),
+            reason: 'B 먼저',
+          })
         : JSON.stringify({ violations: [{ criterion: 'REQ-001:AC2', evidence: '합계가 없음' }] })
       return { text, usage: { input: 50, output: 5, estimated: false } }
     },
@@ -307,9 +310,7 @@ describe('qa explore eval --policy llm', () => {
       now,
     })
     expect(result.exitCode).toBe(0)
-    const report = JSON.parse(
-      await readFile(join(cwd, 'reports/explore-eval/eval.json'), 'utf8'),
-    )
+    const report = JSON.parse(await readFile(join(cwd, 'reports/explore-eval/eval.json'), 'utf8'))
     expect(report.policy).toBe('llm:fake:m')
     expect(report.metrics.cost.llmCalls).toBeGreaterThan(0)
   })
@@ -317,9 +318,9 @@ describe('qa explore eval --policy llm', () => {
 
 describe('qa explore: arguments', () => {
   it('checks --policy, --judge and the run id of stop/resume', async () => {
-    expect((await run(['explore', 'run', '--env', 'x', '--policy', 'smart'], cwd)).stdout).toContain(
-      '--policy must be deterministic or llm (got smart)',
-    )
+    expect(
+      (await run(['explore', 'run', '--env', 'x', '--policy', 'smart'], cwd)).stdout,
+    ).toContain('--policy must be deterministic or llm (got smart)')
     expect((await run(['explore', 'run', '--env', 'x', '--judge', 'maybe'], cwd)).stdout).toContain(
       '--judge must be off, unchecked or all (got maybe)',
     )
