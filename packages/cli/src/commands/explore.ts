@@ -1,27 +1,34 @@
-import { appendFile, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
   CHECKS_FENCE,
   checkEnvironment,
   checksBlockOf,
   explorationRunSchema,
+  explorerCheckpointSchema,
   requirementChecksSchema,
   testRunResultSchema,
   type BlackboxConfig,
   type BrowserDriver,
   type ExplorationRun,
+  type ExplorerCheckpoint,
   type Finding,
+  type LlmProvider,
   type ProcessRunner,
   type TestRunResult,
 } from '@aqf/core'
 import {
   createFileStore,
+  createLlmPolicy,
   designTestRun,
   explore,
   minimizeFinding,
+  readJournal,
   renderDesignMarkdown,
+  STOP_FILE,
   renderRunMarkdown,
   replayFinding,
+  requestStop,
   runDesign,
   type DesignJudge,
   type DesignRunResult,
@@ -30,6 +37,7 @@ import {
 } from '@aqf/explore'
 import {
   checkAll,
+  createJudgmentOracle,
   evaluateExpectations,
   evaluateUnspecified,
   findingKey,
@@ -39,9 +47,27 @@ import {
 import { createProcessRunner } from '@aqf/runner'
 import { parse as parseYaml } from 'yaml'
 import { loadQaConfig } from '../config.ts'
+import { errorGuessingHints, explorationProvider, judgmentCriteria } from './explore-llm.ts'
 import type { CommandResult } from './req-lint.ts'
 
-export interface ExploreRunOptions {
+/** How the explorer picks actions (track B4): the deterministic baseline or the local LLM. */
+export type ExplorePolicy = 'deterministic' | 'llm'
+/** The judgment oracle (§5.2): off, criteria without ```qa-checks only, or every criterion. */
+export type JudgeMode = 'off' | 'unchecked' | 'all'
+
+/** LLM choices of one run, saved as `options.json` so `qa explore resume` repeats them. */
+export interface LlmRunOptions {
+  policy?: ExplorePolicy
+  /** Charter file (SBTM), relative to cwd. */
+  charter?: string
+  judge?: JudgeMode
+  /** Overrides `blackbox.llm.model`. */
+  model?: string
+  /** For tests: the model instead of the local runtime. */
+  llm?: LlmProvider
+}
+
+export interface ExploreRunOptions extends LlmRunOptions {
   cwd: string
   env: string
   /** Folder for runs; default qa.config `blackbox.runsDir`. */
@@ -106,12 +132,15 @@ export async function loadRequirementSpecs(
   cwd: string,
   ids: readonly string[],
   dir = 'requirements',
+  /** With the judgment oracle on, a requirement without hints is judged instead of tested. */
+  allowMissing = false,
 ): Promise<RequirementSpec[]> {
   const specs: RequirementSpec[] = []
   for (const id of ids) {
     if (!/^REQ-\d{3,}$/.test(id)) throw new Error(`not a requirement id: ${id}`)
     const markdown = await readFile(resolve(cwd, dir, `${id}.md`), 'utf8')
     const block = checksBlockOf(markdown)
+    if (block === undefined && allowMissing) continue
     if (block === undefined)
       throw new Error(`${id}: no \`\`\`${CHECKS_FENCE} block (docs/blackbox-qa.md §4.3)`)
     const parsed = requirementChecksSchema.safeParse(parseYaml(block))
@@ -125,7 +154,7 @@ export async function loadRequirementSpecs(
   return specs
 }
 
-export interface ExplorationOptions {
+export interface ExplorationOptions extends LlmRunOptions {
   cwd: string
   config: BlackboxConfig
   env: string
@@ -141,6 +170,8 @@ export interface ExplorationOptions {
   driver?: BrowserDriver
   /** How long failing design expectations are re-checked (default 3000 ms). */
   expectTimeoutMs?: number
+  /** `qa explore resume`: continue the exploration from its checkpoint. */
+  resumeFrom?: ExplorerCheckpoint
   runner: ProcessRunner
   now?: () => Date
 }
@@ -183,7 +214,12 @@ export async function runExploration(options: ExplorationOptions): Promise<Explo
   }
   let specs: RequirementSpec[] = []
   try {
-    specs = await loadRequirementSpecs(options.cwd, options.requirements ?? [])
+    specs = await loadRequirementSpecs(
+      options.cwd,
+      options.requirements ?? [],
+      'requirements',
+      (options.judge ?? 'off') !== 'off',
+    )
   } catch (error) {
     return { ok: false, reasons: [(error as Error).message] }
   }
@@ -201,6 +237,36 @@ export async function runExploration(options: ExplorationOptions): Promise<Explo
   }
 
   const store = await createFileStore(resolve(options.cwd, options.out, options.runId))
+  const saved: Omit<LlmRunOptions, 'llm'> & { requirements?: readonly string[]; maxSteps?: number } = {
+    policy: options.policy ?? 'deterministic',
+    judge: options.judge ?? 'off',
+    ...(options.charter ? { charter: options.charter } : {}),
+    ...(options.model ? { model: options.model } : {}),
+    ...(options.requirements ? { requirements: options.requirements } : {}),
+    ...(options.maxSteps !== undefined ? { maxSteps: options.maxSteps } : {}),
+  }
+  if (!options.resumeFrom) {
+    await writeFile(join(store.dir, 'options.json'), `${JSON.stringify(saved, null, 2)}\n`)
+  }
+  const usesLlm = saved.policy === 'llm' || saved.judge !== 'off'
+  let llm: LlmProvider | undefined
+  if (usesLlm) {
+    llm =
+      options.llm ??
+      explorationProvider(
+        (await loadQaConfig(options.cwd)).testgen,
+        config.llm,
+        options.model ? { model: options.model } : {},
+      )
+  }
+  let charterText: string | undefined
+  if (options.charter) {
+    try {
+      charterText = await readFile(resolve(options.cwd, options.charter), 'utf8')
+    } catch (error) {
+      return { ok: false, reasons: [`차터를 읽지 못했습니다: ${(error as Error).message}`] }
+    }
+  }
   const budgets = {
     ...config.budgets,
     ...(options.maxSteps !== undefined ? { maxSteps: options.maxSteps } : {}),
@@ -211,18 +277,56 @@ export async function runExploration(options: ExplorationOptions): Promise<Explo
 
   // ---- 1. Exploration with the generic oracles (skipped with --max-steps 0).
   let run: ExplorationRun | undefined
+  let judgmentUsage = { calls: 0, tokens: 0 }
   if (budgets.maxSteps > 0) {
+    const policy =
+      saved.policy === 'llm' && llm
+        ? createLlmPolicy({
+            provider: llm,
+            ...(charterText ? { charter: charterText } : {}),
+            hints: await errorGuessingHints(options.cwd),
+            maxCandidates: config.llm.maxCandidates,
+            consultEvery: config.llm.consultEvery,
+            budgets,
+            ...(options.resumeFrom ? { spent: options.resumeFrom.usage } : {}),
+          })
+        : undefined
+    let judge: Judge = genericJudge
+    let judgment: ReturnType<typeof createJudgmentOracle> | undefined
+    if (saved.judge !== 'off' && llm) {
+      let criteria
+      try {
+        criteria = await judgmentCriteria(
+          options.cwd,
+          options.requirements ?? [],
+          saved.judge === 'all' ? 'all' : 'unchecked',
+        )
+      } catch (error) {
+        return { ok: false, reasons: [(error as Error).message] }
+      }
+      // Its own call budget: half of maxLlmCalls, so the policy keeps the other half (§4.5).
+      const oracle = createJudgmentOracle({
+        provider: llm,
+        criteria,
+        maxCalls: Math.floor(budgets.maxLlmCalls / 2),
+      })
+      judgment = oracle
+      judge = { ...genericJudge, check: (input) => checkAll([...genericOracles(), oracle], input) }
+    }
     run = await explore({
       runId: options.runId,
       environment,
       driver,
-      judge: genericJudge,
+      judge,
       store,
       budgets,
       artifactPath: store.artifactPath,
       ...(options.allowRisky ? { candidateOptions: { allowRisky: true } } : {}),
+      ...(policy ? { policy } : {}),
+      ...(options.resumeFrom ? { resumeFrom: options.resumeFrom } : {}),
       now,
     })
+    if (judgment) judgmentUsage = judgment.usage()
   }
 
   // ---- 2. Replay every exploration finding without the LLM; confirm only full reproductions.
@@ -299,14 +403,14 @@ export async function runExploration(options: ExplorationOptions): Promise<Explo
     environment: environment.name,
     baseUrl: environment.baseUrl,
     mode: design ? 'design' : 'explore',
-    policy: 'deterministic',
+    policy: run?.policy ?? 'deterministic',
     startedAt: run?.startedAt ?? new Date(started).toISOString(),
     finishedAt: finished.toISOString(),
     stopReason: run?.stopReason ?? 'goal-reached',
     usage: {
       steps: (run?.usage.steps ?? 0) + replaySteps + (design?.steps ?? 0),
-      llmCalls: 0,
-      tokens: 0,
+      llmCalls: (run?.usage.llmCalls ?? 0) + judgmentUsage.calls,
+      tokens: (run?.usage.tokens ?? 0) + judgmentUsage.tokens,
       wallMs: finished.getTime() - started,
     },
     coverage: {
@@ -348,11 +452,99 @@ export async function exploreRun(options: ExploreRunOptions): Promise<CommandRes
     ...(options.requirements ? { requirements: options.requirements } : {}),
     ...(options.driver ? { driver: options.driver } : {}),
     ...(options.expectTimeoutMs !== undefined ? { expectTimeoutMs: options.expectTimeoutMs } : {}),
+    ...llmRunOptions(options),
     runner: options.runner ?? createProcessRunner(),
     now,
   })
   if (!result.ok) return refuse(result.reasons)
   const markdown = renderRunMarkdown(result.run)
   if (options.summary) await appendFile(options.summary, markdown)
+  return { exitCode: 0, stdout: `${markdown}\n결과: ${result.dir}\n` }
+}
+
+/** The LLM-related options that are set (exactOptionalPropertyTypes-safe spread). */
+export function llmRunOptions(options: LlmRunOptions): LlmRunOptions {
+  return {
+    ...(options.policy ? { policy: options.policy } : {}),
+    ...(options.charter ? { charter: options.charter } : {}),
+    ...(options.judge ? { judge: options.judge } : {}),
+    ...(options.model ? { model: options.model } : {}),
+    ...(options.llm ? { llm: options.llm } : {}),
+  }
+}
+
+export interface ExploreControlOptions {
+  cwd: string
+  runId: string
+  out?: string
+  /** For tests. */
+  driver?: BrowserDriver
+  llm?: LlmProvider
+  runner?: ProcessRunner
+  now?: () => Date
+}
+
+async function runDir(options: ExploreControlOptions): Promise<string> {
+  if (!/^[\w-]+$/.test(options.runId)) throw new Error(`not a run id: ${options.runId}`)
+  const config = (await loadQaConfig(options.cwd)).blackbox
+  return resolve(options.cwd, options.out ?? config.runsDir, options.runId)
+}
+
+/** `qa explore stop <run-id>`: the run stops at its next step (§9.5). */
+export async function exploreStop(options: ExploreControlOptions): Promise<CommandResult> {
+  const dir = await runDir(options)
+  try {
+    await readFile(join(dir, 'journal.ndjson'), 'utf8')
+  } catch {
+    return { exitCode: 1, stdout: `실행 ${options.runId} 을(를) 찾지 못했습니다: ${dir}\n` }
+  }
+  await requestStop(dir)
+  return { exitCode: 0, stdout: `중지를 요청했습니다: ${options.runId} (다음 단계에서 멈춥니다)\n` }
+}
+
+/**
+ * `qa explore resume <run-id>` (§4.5): continues a stopped or interrupted exploration from its
+ * checkpoint with the options it started with (`options.json`), then replays and reports as usual.
+ */
+export async function exploreResume(options: ExploreControlOptions): Promise<CommandResult> {
+  const dir = await runDir(options)
+  let saved: Omit<LlmRunOptions, 'llm'> & { requirements?: string[]; maxSteps?: number }
+  let checkpoint: ExplorerCheckpoint
+  let env: string
+  try {
+    const journal = await readJournal(dir)
+    const start = journal.find((e) => e.type === 'start')
+    if (!start || start.type !== 'start') throw new Error('journal has no start event')
+    env = start.environment
+    saved = JSON.parse(await readFile(join(dir, 'options.json'), 'utf8'))
+    checkpoint = explorerCheckpointSchema.parse(
+      JSON.parse(await readFile(join(dir, 'checkpoint.json'), 'utf8')),
+    )
+  } catch (error) {
+    return {
+      exitCode: 1,
+      stdout: `실행 ${options.runId} 을(를) 이어서 할 수 없습니다: ${(error as Error).message}\n`,
+    }
+  }
+  const config = (await loadQaConfig(options.cwd)).blackbox
+  const now = options.now ?? (() => new Date())
+  // A STOP request belongs to the stopped session, not to this one.
+  await rm(join(dir, STOP_FILE), { force: true })
+  const result = await runExploration({
+    cwd: options.cwd,
+    config,
+    env,
+    out: options.out ?? config.runsDir,
+    runId: options.runId,
+    ...(saved.maxSteps !== undefined ? { maxSteps: saved.maxSteps } : {}),
+    ...(saved.requirements ? { requirements: saved.requirements } : {}),
+    ...llmRunOptions({ ...saved, ...(options.llm ? { llm: options.llm } : {}) }),
+    ...(options.driver ? { driver: options.driver } : {}),
+    resumeFrom: checkpoint,
+    runner: options.runner ?? createProcessRunner(),
+    now,
+  })
+  if (!result.ok) return refuse(result.reasons)
+  const markdown = renderRunMarkdown(result.run)
   return { exitCode: 0, stdout: `${markdown}\n결과: ${result.dir}\n` }
 }

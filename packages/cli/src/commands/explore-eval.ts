@@ -20,10 +20,10 @@ import {
 import { createProcessRunner } from '@aqf/runner'
 import { parse as parseYaml } from 'yaml'
 import { loadQaConfig } from '../config.ts'
-import { runExploration } from './explore.ts'
+import { llmRunOptions, runExploration, type LlmRunOptions } from './explore.ts'
 import type { CommandResult } from './req-lint.ts'
 
-export interface ExploreEvalOptions {
+export interface ExploreEvalOptions extends LlmRunOptions {
   cwd: string
   /** Fault catalog (docs/blackbox-qa.md §10.2), e.g. evals/blackbox/faults.yaml. */
   faults: string
@@ -84,10 +84,11 @@ async function write(
   environment: string,
   now: () => Date,
   summary?: string,
+  policy = 'deterministic',
 ): Promise<CommandResult> {
   const report = summarize(catalog, runs, {
     environment,
-    policy: 'deterministic',
+    policy,
     generatedAt: now().toISOString(),
   })
   const dir = resolve(cwd, out)
@@ -124,6 +125,7 @@ export async function exploreEval(options: ExploreEvalOptions): Promise<CommandR
   const now = options.now ?? (() => new Date())
   const out = options.out ?? 'reports/explore-eval'
   const runs: EvalRun[] = []
+  let policy = options.policy ?? 'deterministic'
   for (const scenario of list) {
     for (let r = 1; r <= repeat; r++) {
       const command = applyCommand(catalog.target.apply, scenario, r)
@@ -141,10 +143,12 @@ export async function exploreEval(options: ExploreEvalOptions): Promise<CommandR
         requirements: catalog.target.requirements,
         allowRisky: catalog.target.allowRisky,
         ...(options.driver ? { driver: options.driver() } : {}),
+        ...llmRunOptions(options),
         runner,
         now,
       })
       if (!result.ok) return fail(`${result.reasons.join('\n')}\n평가를 중단했습니다.`)
+      policy = result.run.policy
       runs.push(evalRunOf(scenario, r, result.run, catalog, labels))
     }
   }
@@ -152,7 +156,16 @@ export async function exploreEval(options: ExploreEvalOptions): Promise<CommandR
   await runner.run('sh', ['-c', applyCommand(catalog.target.apply, CONTROL_SCENARIO, 1)], {
     cwd: options.cwd,
   })
-  return write(options.cwd, out, runs, catalog, catalog.target.environment, now, options.summary)
+  return write(
+    options.cwd,
+    out,
+    runs,
+    catalog,
+    catalog.target.environment,
+    now,
+    options.summary,
+    policy,
+  )
 }
 
 export interface ExploreEvalMergeOptions {
@@ -170,11 +183,14 @@ export async function exploreEvalMerge(options: ExploreEvalMergeOptions): Promis
   if (options.inputs.length === 0) return fail('explore eval merge needs eval.json files')
   const catalog = await readCatalog(resolve(options.cwd, options.faults))
   const runs: EvalRun[] = []
+  const policies = new Set<string>()
   for (const input of options.inputs) {
     const path = resolve(options.cwd, input)
     const report = evalReportSchema.parse(JSON.parse(await readFile(path, 'utf8')))
     runs.push(...report.runs)
+    policies.add(report.policy)
   }
+  if (policies.size > 1) return fail(`정책이 다른 결과는 합칠 수 없습니다: ${[...policies].join(', ')}`)
   const seen = new Set<string>()
   for (const run of runs) {
     const key = `${run.scenario}#${run.repeat}`
@@ -189,5 +205,6 @@ export async function exploreEvalMerge(options: ExploreEvalMergeOptions): Promis
     catalog.target.environment,
     options.now ?? (() => new Date()),
     options.summary,
+    [...policies][0],
   )
 }

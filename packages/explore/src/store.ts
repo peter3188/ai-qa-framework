@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import {
   explorationRunSchema,
@@ -12,6 +12,14 @@ export interface FileStore extends ExplorationStore {
   readonly dir: string
   /** Absolute path of an artifact (Playwright writes screenshots and traces itself). */
   artifactPath(name: string): string
+}
+
+/** `qa explore stop <run-id>` drops this file in the run folder; the run stops at its next step. */
+export const STOP_FILE = 'STOP'
+
+/** Asks a running exploration to stop (it checks once a step). */
+export async function requestStop(dir: string): Promise<void> {
+  await writeFile(join(dir, STOP_FILE), `${new Date().toISOString()}\n`)
 }
 
 const safeName = (name: string) => basename(name).replaceAll(/[^\w.-]/g, '_')
@@ -51,6 +59,14 @@ export async function createFileStore(dir: string): Promise<FileStore> {
       const file = safeName(name)
       await writeFile(join(dir, 'artifacts', file), data)
       return `artifacts/${file}`
+    },
+    async stopRequested() {
+      try {
+        await access(join(dir, STOP_FILE))
+        return true
+      } catch {
+        return false
+      }
     },
     async saveRun(run: ExplorationRun) {
       await writeAtomically(

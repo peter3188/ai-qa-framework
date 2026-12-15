@@ -56,6 +56,28 @@ export const blackboxBudgetsSchema = z.object({
   maxReplayAttempts: z.number().int().positive().default(3),
 })
 
+/**
+ * The local model of the LLM policy and the judgment oracle (track B4, docs/blackbox-qa.md §14.1:
+ * local only). Runtime and URL come from `testgen` (same Ollama server); the model differs —
+ * choosing among a few candidates needs a small, fast model, not a code model.
+ */
+export const blackboxLlmSchema = z.object({
+  model: z.string().min(1).default('qwen3.5:2b'),
+  temperature: z.number().min(0).max(2).default(0),
+  contextLength: z.number().int().positive().default(8192),
+  /** Per call. A 2B model on a 4-core CPU answers a ~2k-token prompt in ~10–30 s. */
+  timeoutMs: z.number().int().positive().default(120_000),
+  /** Reasoning models: skip the hidden reasoning (much faster). */
+  think: z.boolean().default(false),
+  /**
+   * When the LLM chooses: on every new state, and on every n-th step besides. Other steps use the
+   * deterministic order — a CPU model cannot afford a call per step within the wall-time budget.
+   */
+  consultEvery: z.number().int().positive().default(4),
+  /** Candidates shown to the model (the rest are not offered). */
+  maxCandidates: z.number().int().positive().default(24),
+})
+
 export const blackboxConfigSchema = z.object({
   environments: z
     .array(blackboxEnvironmentSchema)
@@ -71,12 +93,14 @@ export const blackboxConfigSchema = z.object({
   regressionDir: z.string().min(1).default('e2e/blackbox'),
   /** Where runs are stored: `<runsDir>/<run-id>/`. */
   runsDir: z.string().min(1).default('.qa/explore'),
+  llm: blackboxLlmSchema.default(() => blackboxLlmSchema.parse({})),
 })
 
 export type TestAccount = z.output<typeof testAccountSchema>
 export type BlackboxEnvironment = z.output<typeof blackboxEnvironmentSchema>
 export type BlackboxBudgets = z.output<typeof blackboxBudgetsSchema>
 export type BlackboxConfig = z.output<typeof blackboxConfigSchema>
+export type BlackboxLlm = z.output<typeof blackboxLlmSchema>
 
 // ---------------------------------------------------------------- safety (§9)
 
@@ -462,6 +486,18 @@ export const journalEventSchema = z.discriminatedUnion('type', [
     signature: z.string(),
     outcome: actionOutcomeSchema,
   }),
+  /** Why the policy chose the next action (track B4): the LLM's reason, or the fallback. */
+  z.object({
+    type: z.literal('decide'),
+    at: z.string(),
+    step: z.number().int().nonnegative(),
+    by: z.enum(['llm', 'deterministic']),
+    signature: z.string(),
+    reason: z.string(),
+    /** Set when the LLM was asked but its answer was not used (invalid, error, budget). */
+    fallback: z.string().optional(),
+    tokens: z.number().int().nonnegative().optional(),
+  }),
   z.object({
     type: z.literal('oracle'),
     at: z.string(),
@@ -483,11 +519,30 @@ export type StopReason = z.output<typeof stopReasonSchema>
 export type ExplorationRun = z.output<typeof explorationRunSchema>
 export type JournalEvent = z.output<typeof journalEventSchema>
 
+/**
+ * `checkpoint.json` of the explorer: what `qa explore resume` needs to continue a run without
+ * repeating it (docs/blackbox-qa.md §4.5).
+ */
+export const explorerCheckpointSchema = z.object({
+  step: z.number().int().nonnegative(),
+  /** Page of the last observation: the resumed run starts there. */
+  url: z.string().default(''),
+  states: z.record(z.string(), z.object({ path: z.string(), pending: z.boolean() })),
+  tried: z.record(z.string(), z.number().int().nonnegative()),
+  banned: z.array(z.string()),
+  usage: z
+    .object({ llmCalls: z.number().int().nonnegative(), tokens: z.number().int().nonnegative() })
+    .default({ llmCalls: 0, tokens: 0 }),
+})
+export type ExplorerCheckpoint = z.output<typeof explorerCheckpointSchema>
+
 /** Persistence of a run (journal + checkpoint), behind an interface so tests can keep it in memory. */
 export interface ExplorationStore {
   append(event: JournalEvent): Promise<void>
   saveCheckpoint(data: unknown): Promise<void>
   loadCheckpoint(): Promise<unknown | undefined>
+  /** `qa explore stop <run-id>` asked this run to stop (checked once a step). */
+  stopRequested?(): Promise<boolean>
   /** Saves a binary artifact and returns its path relative to the run folder. */
   saveArtifact(name: string, data: Uint8Array): Promise<string>
   saveRun(run: ExplorationRun): Promise<void>

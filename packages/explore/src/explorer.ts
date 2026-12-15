@@ -6,6 +6,7 @@ import {
   type BrowserDriver,
   type ExplorationRun,
   type ExplorationStore,
+  type ExplorerCheckpoint,
   type Finding,
   type JournalEvent,
   type Locator,
@@ -17,6 +18,7 @@ import {
   type StopReason,
   type Verdict,
 } from '@aqf/core'
+import { deterministicPolicy, type Policy } from './llm-policy.ts'
 import { candidates, describeAction, type CandidateOptions } from './policy.ts'
 import { abstractState, actionSignature, inLoop } from './state.ts'
 
@@ -37,6 +39,10 @@ export interface ExploreOptions {
   candidateOptions?: CandidateOptions
   /** Absolute path for an artifact file (screenshots, trace), or nothing to skip artifacts. */
   artifactPath?: (name: string) => string
+  /** Who picks the next action (track B4). Default: the deterministic baseline. */
+  policy?: Policy
+  /** Continue a stopped run from its checkpoint (`qa explore resume`). */
+  resumeFrom?: ExplorerCheckpoint
   /** Clock, for tests. */
   now?: () => Date
 }
@@ -61,20 +67,22 @@ const pathOf = (url: string) => {
 }
 
 /**
- * The exploration loop of docs/blackbox-qa.md §4.1 with the deterministic policy (no LLM):
- * observe → abstract state → oracles → candidates → pick the first untried → act → repeat,
+ * The exploration loop of docs/blackbox-qa.md §4.1 (policy: deterministic by default, LLM in B4):
+ * observe → abstract state → oracles → candidates → the policy picks one → act → repeat,
  * within the budgets of §4.5. Every step goes to the journal; the run summary is returned.
  */
 export async function explore(options: ExploreOptions): Promise<ExplorationRun> {
   const { driver, judge, store, budgets, environment, runId } = options
+  const policy = options.policy ?? deterministicPolicy()
+  const resume = options.resumeFrom
   const now = options.now ?? (() => new Date())
   const started = now()
   const at = () => now().toISOString()
   const journal = (event: JournalEvent) => store.append(event)
 
-  const states = new Map<string, StateInfo>()
-  const tried = new Map<string, number>()
-  const banned = new Set<string>()
+  const states = new Map<string, StateInfo>(Object.entries(resume?.states ?? {}))
+  const tried = new Map<string, number>(Object.entries(resume?.tried ?? {}))
+  const banned = new Set<string>(resume?.banned ?? [])
   const history: string[] = []
   const recentSignatures: string[] = []
   const transitions = new Set<string>()
@@ -86,7 +94,7 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
   const notVerified = new Map<string, { reason: string; detail: string }>()
   const verdicts = { confirmed: 0, suspected: 0, 'spec-question': 0, pass: 0, 'not-verified': 0 }
   let environmentErrors = 0
-  let step = 0
+  let step = resume?.step ?? 0
   let noProgress = 0
   let stop: { reason: StopReason; detail: string } | undefined
   let tracePath: string | null = null
@@ -94,6 +102,8 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
   await journal({ type: 'start', at: at(), runId, environment: environment.name })
   await driver.open(environment)
   if (options.artifactPath) await driver.startTrace()
+  const resumePath = resume?.url ? pathOf(resume.url) : undefined
+  if (resumePath && resumePath !== '/') await driver.act({ kind: 'navigate', path: resumePath })
 
   let before: Observation | null = null
   let lastAction: BrowserAction | null = null
@@ -149,16 +159,22 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
       if (allPassed) verdicts.pass++
 
       noProgress = newState || newVerdict ? 0 : noProgress + 1
-      await store.saveCheckpoint({
+      const checkpoint: ExplorerCheckpoint = {
         step,
+        url: observation.url,
         states: Object.fromEntries(states),
         tried: Object.fromEntries(tried),
         banned: [...banned],
-      })
+        usage: policy.usage(),
+      }
+      await store.saveCheckpoint(checkpoint)
 
       // ---- Stop conditions.
       const elapsedMs = now().getTime() - started.getTime()
       if (lastOutcome?.stop) stop = { reason: 'safety-stop', detail: lastOutcome.stop }
+      else if (await store.stopRequested?.()) {
+        stop = { reason: 'stopped-by-user', detail: 'qa explore stop' }
+      }
       else if (environmentErrors >= MAX_ENVIRONMENT_ERRORS) {
         stop = { reason: 'environment-error', detail: `${environmentErrors} environment errors` }
       } else if (step >= budgets.maxSteps) stop = { reason: 'max-steps', detail: `${step} steps` }
@@ -177,7 +193,7 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
         for (const signature of recentSignatures.slice(-6)) banned.add(signature)
       }
 
-      // ---- Choose the next action (deterministic policy).
+      // ---- Choose the next action: the policy picks among the untried candidates (ADR-024).
       const { candidates: all, skipped } = candidates(
         observation,
         state,
@@ -196,11 +212,33 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
       let action: BrowserAction
       let element: PageElement | undefined
       let signature: string
-      const next = open[0]
-      if (next) {
-        action = next.action
-        element = next.element
-        signature = next.signature
+      if (open.length > 0) {
+        const choice = await policy.choose({
+          step,
+          observation,
+          newState,
+          open,
+          progress: {
+            states: states.size,
+            findings: [...findings.values()].map((f) => f.title),
+            recent: trail.slice(-5).map((t) => t.step),
+          },
+        })
+        action = choice.candidate.action
+        element = choice.candidate.element
+        signature = choice.candidate.signature
+        if (choice.by === 'llm' || choice.fallback !== undefined) {
+          await journal({
+            type: 'decide',
+            at: at(),
+            step,
+            by: choice.by,
+            signature,
+            reason: choice.reason,
+            ...(choice.fallback !== undefined ? { fallback: choice.fallback } : {}),
+            ...(choice.tokens !== undefined ? { tokens: choice.tokens } : {}),
+          })
+        }
       } else {
         // Nothing left here: go back to a known state that still had untried actions.
         const target = [...states].find(([s, i]) => s !== state && i.pending)
@@ -304,11 +342,15 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
     environment: environment.name,
     baseUrl: environment.baseUrl,
     mode: 'explore',
-    policy: 'deterministic',
+    policy: policy.name,
     startedAt: started.toISOString(),
     finishedAt: finished.toISOString(),
     stopReason: stop?.reason ?? 'stopped-by-user',
-    usage: { steps: step, llmCalls: 0, tokens: 0, wallMs: finished.getTime() - started.getTime() },
+    usage: {
+      steps: step,
+      ...policy.usage(),
+      wallMs: finished.getTime() - started.getTime(),
+    },
     coverage: {
       states: states.size,
       transitions: transitions.size,

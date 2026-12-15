@@ -43,6 +43,29 @@ const ndjson = (...contents: string[]) =>
   contents.map((content) => `${JSON.stringify({ message: { content }, done: false })}\n`)
 
 describe('createOllamaProvider', () => {
+  it('reports the token counts of the final NDJSON line, and sends think when set', async () => {
+    const { fetch, calls } = fakeFetch(200, [
+      ...ndjson('{"candidateId":"c2"}'),
+      '{"done":true,"prompt_eval_count":812,"eval_count":9}\n',
+    ])
+    const llm = createOllamaProvider({ ...options, think: false, fetch })
+    expect(await llm.completeWithUsage?.({ system: 's', prompt: 'p' })).toEqual({
+      text: '{"candidateId":"c2"}',
+      usage: { input: 812, output: 9, estimated: false },
+    })
+    expect(JSON.parse(String(calls[0]?.init.body)).think).toBe(false)
+  })
+
+  it('estimates the usage when Ollama sends no counts', async () => {
+    const { fetch, calls } = fakeFetch(200, [...ndjson('12345678'), '{"done":true}'])
+    const llm = createOllamaProvider({ ...options, fetch })
+    expect(await llm.completeWithUsage?.({ system: 'ssss', prompt: 'pppp' })).toEqual({
+      text: '12345678',
+      usage: { input: 2, output: 2, estimated: true },
+    })
+    expect('think' in JSON.parse(String(calls[0]?.init.body))).toBe(false)
+  })
+
   it('streams /api/chat with format, temperature and num_ctx and joins the chunks', async () => {
     const parts = ndjson('{"ok"', ':true}')
     // Split one NDJSON line across two network chunks.

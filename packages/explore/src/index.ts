@@ -7,7 +7,24 @@ export {
   type CandidateOptions,
   type Skipped,
 } from './policy.ts'
-export { createFileStore, readJournal, type FileStore } from './store.ts'
+export {
+  STOP_FILE,
+  createFileStore,
+  readJournal,
+  requestStop,
+  type FileStore,
+} from './store.ts'
+export {
+  createLlmPolicy,
+  deterministicPolicy,
+  parseChoice,
+  policyPrompt,
+  shortlist,
+  type LlmPolicyOptions,
+  type Policy,
+  type PolicyChoice,
+  type PolicyContext,
+} from './llm-policy.ts'
 export {
   abstractState,
   actionSignature,

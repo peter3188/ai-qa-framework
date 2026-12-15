@@ -7,12 +7,46 @@ export interface LlmRequest {
   schema?: Record<string, unknown>
 }
 
+/** Tokens of one call. `estimated`: the runtime did not report them (≈ 4 characters a token). */
+export interface LlmUsage {
+  input: number
+  output: number
+  estimated: boolean
+}
+
+export interface LlmCompletion {
+  text: string
+  usage: LlmUsage
+}
+
 /** A language model behind a local runtime (Ollama, LM Studio, llama.cpp server …). */
 export interface LlmProvider {
   /** Human-readable `provider:model`, recorded in reports. */
   readonly name: string
   /** Returns the raw text of the answer (a JSON string when `schema` is given). */
   complete(request: LlmRequest): Promise<string>
+  /** Same as `complete`, with the token counts the runtime reported (budgets, §4.5). */
+  completeWithUsage?(request: LlmRequest): Promise<LlmCompletion>
+}
+
+/** Rough token count of a text: ~4 characters a token. Used when the runtime reports none. */
+export const estimateTokens = (text: string): number => Math.ceil(text.length / 4)
+
+/** A completion with usage: the runtime's counts when it reports them, an estimate otherwise. */
+export async function completeCounting(
+  provider: LlmProvider,
+  request: LlmRequest,
+): Promise<LlmCompletion> {
+  if (provider.completeWithUsage) return provider.completeWithUsage(request)
+  const text = await provider.complete(request)
+  return {
+    text,
+    usage: {
+      input: estimateTokens(request.system) + estimateTokens(request.prompt),
+      output: estimateTokens(text),
+      estimated: true,
+    },
+  }
 }
 
 export const testTechniqueSchema = z.enum([
