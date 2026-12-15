@@ -117,7 +117,9 @@ describe('qa flaky', () => {
           {
             dir: 'apps/android',
             platform: 'android',
-            reports: { unit: [{ format: 'junit', path: 'build/test-results/*.xml', tool: 'gradle' }] },
+            reports: {
+              unit: [{ format: 'junit', path: 'build/test-results/*.xml', tool: 'gradle' }],
+            },
           },
         ],
       })}\n`,
@@ -142,7 +144,10 @@ describe('qa flaky', () => {
       tool: 'android/gradle',
       path: 'runs/1/TEST-a.xml',
     })
-    expect(labelled('runs/1/TEST-a.xml', 'junit')).toEqual({ tool: 'junit', path: 'runs/1/TEST-a.xml' })
+    expect(labelled('runs/1/TEST-a.xml', 'junit')).toEqual({
+      tool: 'junit',
+      path: 'runs/1/TEST-a.xml',
+    })
     expect(labelled('=x.xml', 'nunit')).toEqual({ tool: 'nunit', path: '=x.xml' })
   })
 
@@ -168,7 +173,15 @@ describe('qa flaky', () => {
     await write('a/TEST-q.xml', junitRun('passed'))
     await write('b/TEST-q.xml', junitRun('failed'))
     const result = await run(
-      ['flaky', '--junit', 'ios/swift=a/TEST-q.xml', '--junit', 'ios/swift=b/TEST-q.xml', '--out', 'out'],
+      [
+        'flaky',
+        '--junit',
+        'ios/swift=a/TEST-q.xml',
+        '--junit',
+        'ios/swift=b/TEST-q.xml',
+        '--out',
+        'out',
+      ],
       cwd,
     )
     expect(result.exitCode).toBe(0)
