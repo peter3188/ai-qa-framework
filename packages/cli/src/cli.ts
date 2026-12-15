@@ -30,7 +30,8 @@ Usage:
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
           [--baseline <qa-data index.json>]
   qa risk --base <sha> --head <sha> [--title <pr title>] [--labels a,b] [--out reports/risk]
-  qa flaky --vitest <report.json>... --playwright <report.json>... [--out reports/flaky]
+  qa flaky --vitest <report.json>... --playwright <report.json>... [--junit [label=]<report.xml>...]
+          [--nunit [label=]<report.xml>...] [--declared <run-dir>...] [--out reports/flaky]
           [--summary <file>] [--run-url <url>] [--fail-on-flaky]
   qa testgen --req <REQ-001> [--model <name>] [--base-url <url>] [--provider ollama|openai-compatible]
           [--template] [--skip-mutation] [--out reports/testgen] [--summary <file>]
@@ -79,6 +80,9 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       dir: { type: 'string', default: 'requirements' },
       vitest: { type: 'string', multiple: true, default: [] },
       playwright: { type: 'string', multiple: true, default: [] },
+      junit: { type: 'string', multiple: true, default: [] },
+      nunit: { type: 'string', multiple: true, default: [] },
+      declared: { type: 'string', multiple: true, default: [] },
       results: { type: 'string', multiple: true, default: [] },
       out: { type: 'string' },
       summary: { type: 'string' },
@@ -338,6 +342,9 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       cwd,
       vitest: values.vitest,
       playwright: values.playwright,
+      junit: values.junit,
+      nunit: values.nunit,
+      declared: values.declared,
       out: values.out ?? 'reports/flaky',
       failOnFlaky: values['fail-on-flaky'],
       ...(values['run-url'] ? { runUrl: values['run-url'] } : {}),

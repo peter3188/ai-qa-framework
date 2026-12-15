@@ -1,6 +1,7 @@
 # Nightly flaky detection (docs/qa-strategy.md §5.3).
-# Runs the whole suite three times in parallel, compares the runs with `qa flaky` and keeps one
-# open issue ("Nightly flaky report") up to date. Failures here are data, not a broken build.
+# Runs the whole suite three times in parallel (platform projects: unit tests three times in their
+# job), compares the runs with `qa flaky` and keeps one open issue ("Nightly flaky report") up to
+# date. Failures here are data, not a broken build.
 name: nightly
 
 on:
@@ -63,7 +64,7 @@ jobs:
 
   # Android sample app in full (docs/multiplatform.md §4.4): unit + JaCoCo, PIT on every module,
   # Maestro E2E on an emulator. Once a night, because the emulator takes ~10 minutes; PRs only run
-  # what the impact analysis selects. Not part of the flaky comparison yet (single run).
+  # what the impact analysis selects. Unit tests run 3 times for `qa flaky`; E2E once.
   android:
     name: android (full)
     runs-on: ubuntu-latest
@@ -112,6 +113,14 @@ jobs:
             apps/sample-android/core/build/reports/
             apps/sample-android/build/maestro/
           retention-days: 14
+      # Unit tests twice more for flaky detection (E2E stays a single run: ~10 minutes each).
+      - if: always()
+        uses: ./.github/actions/repeat-unit
+        with:
+          name: android
+          working-directory: apps/sample-android
+          command: ./gradlew --no-daemon :core:test --rerun-tasks
+          reports: apps/sample-android/core/build/test-results/test/*.xml
 
   # React Native (Expo) sample in full (Phase 14c): Vitest, Stryker and the Maestro E2E on an
   # emulator with a release APK built without EAS. Single run, like android.
@@ -166,6 +175,13 @@ jobs:
             apps/sample-react-native/package.json
             apps/sample-react-native/build/
           retention-days: 14
+      - if: always()
+        uses: ./.github/actions/repeat-unit
+        with:
+          name: react-native
+          working-directory: apps/sample-react-native
+          command: npx vitest run
+          reports: apps/sample-react-native/build/junit.xml
 
   ios:
     name: ios (full)
@@ -209,9 +225,16 @@ jobs:
             apps/sample-ios/build/reports/
             apps/sample-ios/build/maestro/
           retention-days: 14
+      - if: always()
+        uses: ./.github/actions/repeat-unit
+        with:
+          name: ios
+          working-directory: apps/sample-ios
+          command: sh scripts/unit.sh
+          reports: apps/sample-ios/build/reports/*.xml
 
   report:
-    needs: run
+    needs: [run, android, react-native, ios]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -231,6 +254,13 @@ jobs:
         with:
           pattern: nightly-run-*
           path: runs
+      # Platform unit tests repeated by .github/actions/repeat-unit: one directory per run.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: nightly-*-flaky
+          path: platform-runs
+          merge-multiple: true
       - name: qa flaky
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -238,6 +268,9 @@ jobs:
           args=()
           while IFS= read -r f; do args+=(--vitest "$f"); done < <(find runs -path '*/reports/vitest.json' | sort)
           while IFS= read -r f; do args+=(--playwright "$f"); done < <(find runs -path '*/reports/e2e.json' | sort)
+          if [ -d platform-runs ]; then
+            while IFS= read -r d; do args+=(--declared "$d"); done < <(find platform-runs -mindepth 1 -maxdepth 1 -type d | sort)
+          fi
           npm run qa -- flaky "${args[@]}" --run-url "$RUN_URL" --summary "$GITHUB_STEP_SUMMARY"
       - name: Update the "Nightly flaky report" issue
         env:

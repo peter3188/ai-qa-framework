@@ -78,6 +78,7 @@
 ### 5.3 Flaky 테스트 감지와 격리
 
 - **감지**: `nightly.yml`이 같은 커밋으로 전체 테스트를 3번 돌리고 `qa flaky`로 비교한다. 결과가 섞인 테스트(통과·실패가 모두 나옴)와 재시도 후에만 통과한 테스트를 flaky로 본다. 격리되지 않은 flaky가 있으면 "Nightly flaky report" 이슈를 만들거나 갱신하고, 없으면 닫는다.
+- **플랫폼 프로젝트**(`qa.config` `projects`: Android·iOS·React Native): nightly 플랫폼 잡이 단위 테스트를 같은 잡 안에서 3번 돌리고(`.github/actions/repeat-unit`), 실행마다 리포트를 따로 모아 `qa flaky --declared <실행 폴더>`로 같이 비교한다. 이름표는 Gate와 같은 `<platform>/<tool>`(예: `android/gradle`). 에뮬레이터·시뮬레이터 E2E는 1회 실행당 약 10분이라 반복하지 않는다. 다른 도구의 리포트는 `--junit 이름표=경로`, `--nunit 이름표=경로`로 직접 넣을 수 있다.
 - **격리(quarantine)**: 원인을 고치는 동안 `qa.config`의 `flaky.quarantine`에 등록하면 그 테스트의 실패는 G2에서 빠지고 G9(warn)에 표시된다.
   - 필수 항목: `name`(리포트에 나온 테스트 이름 그대로), `issue`(수정을 추적하는 https 링크), `until`(마지막 적용일 YYYY-MM-DD, UTC). `file`(경로 또는 glob)은 선택.
   - 기한이 지나면 실패가 다시 G2에 잡히고, G9가 "격리 기한 지남"을 알린다. 연장하려면 PR에서 `until`을 바꾼다(리뷰에 드러남).
