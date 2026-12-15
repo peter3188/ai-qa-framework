@@ -183,7 +183,7 @@ DoD: Android PR에서 G2·G3·G5·G7·추적성(플랫폼 열 Android)이 동작
   `qa.config` `projects[].modules`(`tasks`로 `{modules}` 확장, `triggers`로 E2E 등 조건 실행). 테스트만 바뀐 모듈은 의존 모듈로 전파하지 않음.
   빌드 설정·모듈 밖 파일·해석 실패는 프로젝트 전체 실행(fail-safe). 문서(`impact.ignore`)만 바뀌면 실행하지 않음.
 
-남은 것: nightly Android 결과를 flaky 비교(`qa flaky`)에 넣기 — `qa flaky`가 JUnit 입력을 받도록 확장 필요.
+nightly Android 결과의 flaky 비교: `qa flaky`가 JUnit·NUnit·선언 프로젝트 리포트(`--junit`·`--nunit`·`--declared`)를 받고, nightly 플랫폼 잡(Android·iOS·React Native)이 단위 테스트를 3번 돌려 비교에 넣는다(E2E는 1회).
 
 ## Phase 12 — iOS
 

@@ -1,0 +1,58 @@
+# Repeats a declared project's unit tests for flaky detection (docs/qa-strategy.md §5.3).
+# Copies the reports of the run that already happened as run 1, runs the unit command again
+# (runs − 1 times) copying the reports after each, and uploads `nightly-<name>-flaky`:
+# flaky-runs/<name>-<n>/<repository paths>, one directory per run for `qa flaky --declared`.
+# Emulator / simulator E2E is not repeated: it costs ~10 minutes per run.
+name: repeat-unit
+description: Repeat unit tests of a declared project and upload one report directory per run
+inputs:
+  name:
+    description: Platform name used in the artifact and run directory names (android, ios, …)
+    required: true
+  working-directory:
+    description: Project folder the command runs in
+    required: true
+  command:
+    description: Unit test command that re-runs every test (no build cache shortcuts)
+    required: true
+  reports:
+    description: Report files (globs, repository paths), one per line
+    required: true
+  runs:
+    description: Total runs including the one that already happened
+    default: '3'
+runs:
+  using: composite
+  steps:
+    - name: Repeat unit tests (${{ inputs.name }})
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        WD: ${{ inputs.working-directory }}
+        COMMAND: ${{ inputs.command }}
+        REPORTS: ${{ inputs.reports }}
+        RUNS: ${{ inputs.runs }}
+      run: |
+        files() { while IFS= read -r pattern; do [ -n "$pattern" ] && compgen -G "$pattern" || true; done <<< "$REPORTS"; }
+        keep() {
+          local n=$1 count=0
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            mkdir -p "flaky-runs/$NAME-$n/$(dirname "$f")"
+            cp "$f" "flaky-runs/$NAME-$n/$f"
+            count=$((count + 1))
+          done < <(files)
+          echo "run $n: $count report file(s)"
+        }
+        keep 1
+        for n in $(seq 2 "$RUNS"); do
+          files | xargs -r rm -f
+          (cd "$WD" && bash -c "$COMMAND") || echo "::warning::$NAME unit tests failed in run $n"
+          keep "$n"
+        done
+    - uses: actions/upload-artifact@v4
+      with:
+        name: nightly-${{ inputs.name }}-flaky
+        path: flaky-runs/
+        if-no-files-found: ignore
+        retention-days: 14
