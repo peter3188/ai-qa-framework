@@ -232,10 +232,36 @@ describe('judgment criteria and error-guessing hints', () => {
   it('adds the first line of each incident root cause to the error-guessing list', async () => {
     expect(await errorGuessingHints(cwd)).toEqual([...ERROR_GUESSING])
     await mkdir(join(cwd, 'incidents'))
-    const incident = await readFile(
-      new URL('../../../incidents/INC-2026-001.md', import.meta.url),
-      'utf8',
-    )
+    // Inline fixture: Stryker runs tests in a sandbox without the repository's incidents/.
+    const incident = [
+      '---',
+      'id: INC-2026-001',
+      'title: 수량에 소수가 들어감',
+      'severity: sev2',
+      'status: open',
+      'occurredAt: 2026-03-02',
+      'requirements:',
+      '  - REQ-001',
+      '---',
+      '',
+      '## 증상',
+      '',
+      '합계가 소수로 보였다.',
+      '',
+      '## 재현 절차',
+      '',
+      '1. 수량에 1.5 입력',
+      '',
+      '## 기대 동작',
+      '',
+      '- 정수만 허용한다',
+      '',
+      '## 근본 원인',
+      '',
+      '수량 검증이 범위(1–99)만 확인하고 정수 검사를 하지 않았다.',
+      '둘째 줄은 쓰지 않는다.',
+      '',
+    ].join('\n')
     await writeFile(join(cwd, 'incidents', 'INC-2026-001.md'), incident)
     await writeFile(join(cwd, 'incidents', 'README.md'), '# not an incident')
     const hints = await errorGuessingHints(cwd)
