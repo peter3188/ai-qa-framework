@@ -125,7 +125,7 @@ export async function exploreEval(options: ExploreEvalOptions): Promise<CommandR
   const now = options.now ?? (() => new Date())
   const out = options.out ?? 'reports/explore-eval'
   const runs: EvalRun[] = []
-  let policy = options.policy ?? 'deterministic'
+  let policy: string = options.policy ?? 'deterministic'
   for (const scenario of list) {
     for (let r = 1; r <= repeat; r++) {
       const command = applyCommand(catalog.target.apply, scenario, r)
