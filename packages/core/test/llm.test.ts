@@ -70,13 +70,16 @@ describe('test design schemas (CLAUDE.md: design before code)', () => {
 
   it('rejects rows with a malformed criterion or empty text', () => {
     for (const criterion of ['REQ-001:AC1', 'AC', 'ACx', 'AC1 ', 'xAC1']) {
-      expect(testDesignSchema.safeParse({ cases: [{ ...row, criterion }] }).success, criterion).toBe(
-        false,
-      )
+      expect(
+        testDesignSchema.safeParse({ cases: [{ ...row, criterion }] }).success,
+        criterion,
+      ).toBe(false)
     }
     expect(testDesignSchema.safeParse({ cases: [{ ...row, description: '' }] }).success).toBe(false)
     expect(testDesignSchema.safeParse({ cases: [{ ...row, expected: '' }] }).success).toBe(false)
-    expect(testDesignSchema.safeParse({ cases: [{ ...row, description: 'ab' }] }).success).toBe(true)
+    expect(testDesignSchema.safeParse({ cases: [{ ...row, description: 'ab' }] }).success).toBe(
+      true,
+    )
   })
 
   it('reports default dropped tests and validate attempt stages', () => {
