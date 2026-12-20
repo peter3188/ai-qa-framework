@@ -326,6 +326,7 @@ describe('actions, journal and run schemas', () => {
 
   it('the LLM settings of black-box exploration default to a small local model (§14.1)', () => {
     expect(blackboxConfigSchema.parse({}).llm).toEqual({
+      provider: 'testgen',
       model: 'qwen3.5:2b',
       temperature: 0,
       contextLength: 8192,
@@ -334,6 +335,13 @@ describe('actions, journal and run schemas', () => {
       consultEvery: 4,
       maxCandidates: 24,
     })
+  })
+
+  it('a personal-subscription CLI is opt-in, with its own model name', () => {
+    expect(
+      blackboxConfigSchema.parse({ llm: { provider: 'claude-cli', cliModel: 'opus' } }).llm,
+    ).toMatchObject({ provider: 'claude-cli', cliModel: 'opus', model: 'qwen3.5:2b' })
+    expect(() => blackboxConfigSchema.parse({ llm: { provider: 'paid-api' } })).toThrow()
   })
 })
 

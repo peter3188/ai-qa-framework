@@ -5,13 +5,20 @@ import {
   checksBlockOf,
   requirementChecksSchema,
   type BlackboxLlm,
+  type CommandExec,
   type LlmProvider,
   type TestgenConfig,
 } from '@aqf/core'
 import { SECTIONS, parseIncident, section } from '@aqf/incidents'
 import type { Criterion } from '@aqf/oracle'
 import { parseCriteria } from '@aqf/requirements'
-import { createOllamaProvider, createOpenAICompatibleProvider } from '@aqf/testgen'
+import { createCommandExec } from '@aqf/runner'
+import {
+  createClaudeCliProvider,
+  createCodexCliProvider,
+  createOllamaProvider,
+  createOpenAICompatibleProvider,
+} from '@aqf/testgen'
 import { parse as parseYaml } from 'yaml'
 
 /**
@@ -22,7 +29,18 @@ export function explorationProvider(
   testgen: TestgenConfig,
   llm: BlackboxLlm,
   overrides: { model?: string; baseUrl?: string } = {},
+  exec: CommandExec = createCommandExec(),
 ): LlmProvider {
+  // `--model claude-cli[:model]` / `codex-cli[:model]` picks a personal-subscription CLI (§14.1).
+  const cli = /^(claude-cli|codex-cli)(?::(.+))?$/.exec(overrides.model ?? '')
+  const provider = cli?.[1] ?? llm.provider
+  if (provider === 'claude-cli' || provider === 'codex-cli') {
+    const model = cli ? cli[2] : llm.cliModel
+    const cliOptions = { exec, timeoutMs: llm.timeoutMs, ...(model ? { model } : {}) }
+    return provider === 'claude-cli'
+      ? createClaudeCliProvider(cliOptions)
+      : createCodexCliProvider(cliOptions)
+  }
   const options = {
     baseUrl: overrides.baseUrl ?? testgen.baseUrl,
     model: overrides.model ?? llm.model,

@@ -1,3 +1,4 @@
+export * from './cli-providers.ts'
 export * from './design.ts'
 export * from './pipeline.ts'
 export * from './prompts.ts'

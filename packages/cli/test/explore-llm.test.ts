@@ -1,13 +1,16 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type {
-  ActionOutcome,
-  BrowserAction,
-  BrowserDriver,
-  LlmProvider,
-  LlmRequest,
-  Observation,
+import {
+  blackboxLlmSchema,
+  testgenConfigSchema,
+  type ActionOutcome,
+  type BrowserAction,
+  type BrowserDriver,
+  type CommandExec,
+  type LlmProvider,
+  type LlmRequest,
+  type Observation,
 } from '@aqf/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { run } from '../src/index.ts'
@@ -16,6 +19,7 @@ import { exploreEval } from '../src/commands/explore-eval.ts'
 import {
   ERROR_GUESSING,
   errorGuessingHints,
+  explorationProvider,
   judgmentCriteria,
 } from '../src/commands/explore-llm.ts'
 
@@ -215,6 +219,32 @@ describe('qa explore run --policy llm (track B4)', () => {
     })
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('no ```qa-checks block')
+  })
+})
+
+describe('explorationProvider (§14.1)', () => {
+  const testgen = testgenConfigSchema.parse({})
+  const exec: CommandExec = {
+    exec: async () => ({ code: 0, stdout: '{}', stderr: '' }),
+  }
+  const name = (llm: Record<string, unknown>, model?: string) =>
+    explorationProvider(testgen, blackboxLlmSchema.parse(llm), model ? { model } : {}, exec).name
+
+  it('defaults to the local runtime of testgen (Ollama)', () => {
+    expect(name({})).toBe('ollama:qwen3.5:2b')
+    expect(name({}, 'gemma4:e2b')).toBe('ollama:gemma4:e2b')
+  })
+
+  it('uses a personal-subscription CLI when configured', () => {
+    expect(name({ provider: 'claude-cli' })).toBe('claude-cli:default')
+    expect(name({ provider: 'claude-cli', cliModel: 'opus' })).toBe('claude-cli:opus')
+    expect(name({ provider: 'codex-cli', cliModel: 'gpt-5.5' })).toBe('codex-cli:gpt-5.5')
+  })
+
+  it('picks a CLI per run with --model claude-cli[:model] / codex-cli[:model]', () => {
+    expect(name({}, 'claude-cli')).toBe('claude-cli:default')
+    expect(name({}, 'claude-cli:sonnet')).toBe('claude-cli:sonnet')
+    expect(name({ provider: 'claude-cli' }, 'codex-cli:o4')).toBe('codex-cli:o4')
   })
 })
 
