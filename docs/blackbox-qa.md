@@ -563,6 +563,21 @@ qa explore eval --faults evals/blackbox/faults.yaml --repeat 3     # 탐지율·
    둘 다 `LlmProvider` 어댑터(`claude-cli`, `codex-cli`)로 추가하며, 에이전트·Oracle 코드는 바뀌지 않는다(ADR-024의 후보 선택 스키마 그대로).
    도입 시 확인할 것: 각 서비스의 이용 약관상 자동화·CI 사용 허용 범위, 호출 한도, 인증 정보를 CI Secrets로 둘 수 있는지(안 되면 로컬 PC 실행 전용), 대상 화면 내용이 외부로 전송되는 점.
    어떤 경우든 판정 기준(ADR-025: 확정은 LLM 없는 재현)은 모델과 무관하게 유지한다.
+
+   **B4 결과로 두 조건 모두 충족(2026-12-15)**: 로컬 `qwen3.5:2b` 정책의 탐지율 85%(결정적 80%)는 뚜렷하게 낫지 않았고 재현율(65% vs 73%)·판정 정확도(88% vs 100%)는 낮았으며, LLM 평가 1회가 약 70분이었다.
+   그래서 어댑터를 **로컬 전용 선택 기능**으로 추가했다(B4 후속).
+
+   | 설정 | 동작 |
+   |---|---|
+   | `blackbox.llm.provider: testgen` (기본) | testgen의 로컬 런타임(Ollama) |
+   | `blackbox.llm.provider: claude-cli` · `cliModel` | `claude -p --output-format json --json-schema … --tools "" --strict-mcp-config --no-session-persistence`, 프롬프트는 stdin |
+   | `blackbox.llm.provider: codex-cli` · `cliModel` | `codex exec --json --sandbox read-only --ephemeral --skip-git-repo-check --output-schema … -`, 시스템 문장은 프롬프트 앞에 붙임 |
+   | `--model claude-cli[:모델]` / `codex-cli[:모델]` | 실행 한 번만 CLI 사용 |
+
+   - 두 어댑터 모두 빈 임시 폴더에서 도구를 모두 끄고 실행한다. 모델 호출이 저장소를 읽거나 명령을 실행할 수 없다.
+   - 토큰은 CLI가 보고하는 값(`usage.input_tokens/output_tokens`, Codex `turn.completed.usage`)을 쓰고, 없으면 추정으로 표시한다.
+   - Claude Code `--bare`는 구독 로그인이 아니라 API 키를 쓰므로 쓰지 않는다. 대신 빈 폴더 실행으로 저장소의 훅·MCP 설정을 피한다.
+   - **CI에서는 쓰지 않는다.** Secrets를 추가하지 않았다. CI·자동 실행에 쓰려면 사용자가 각 서비스 약관(자동화 사용, 호출 한도)을 확인하고 결정해야 하며, 대상 화면 내용이 외부 서비스로 전송된다.
 ### 14.2 미정 (기본안으로 진행)
 
 2. 실제 스테이징 대상(저장소 밖 서비스)을 B6 이전에 연결할지: 기본안은 `sample-shop` 평가 기준(§10.4)을 통과한 뒤.

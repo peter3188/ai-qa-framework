@@ -29,6 +29,18 @@ export interface LlmProvider {
   completeWithUsage?(request: LlmRequest): Promise<LlmCompletion>
 }
 
+/**
+ * Runs a command with text on stdin and returns stdout and stderr separately. CLI-based model
+ * adapters (Claude Code `claude -p`, Codex `codex exec`) read their answer from stdout.
+ */
+export interface CommandExec {
+  exec(
+    command: string,
+    args: readonly string[],
+    options: { cwd: string; input?: string; timeoutMs?: number },
+  ): Promise<{ code: number; stdout: string; stderr: string }>
+}
+
 /** Rough token count of a text: ~4 characters a token. Used when the runtime reports none. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4)
 

@@ -62,6 +62,15 @@ export const blackboxBudgetsSchema = z.object({
  * choosing among a few candidates needs a small, fast model, not a code model.
  */
 export const blackboxLlmSchema = z.object({
+  /**
+   * `testgen`: the local runtime of `testgen` (Ollama, ADR-016) — the default. `claude-cli` /
+   * `codex-cli`: a personal Claude Code or Codex subscription through its CLI, on your own
+   * machine only (docs/blackbox-qa.md §14.1: page content leaves the machine; check the service's
+   * terms before any automated or CI use). `--model claude-cli[:model]` picks one per run.
+   */
+  provider: z.enum(['testgen', 'claude-cli', 'codex-cli']).default('testgen'),
+  /** Model passed to the CLI (`--model`); unset = the CLI's own default. `model` is Ollama's. */
+  cliModel: z.string().min(1).optional(),
   model: z.string().min(1).default('qwen3.5:2b'),
   temperature: z.number().min(0).max(2).default(0),
   contextLength: z.number().int().positive().default(8192),
