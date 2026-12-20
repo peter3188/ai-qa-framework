@@ -70,3 +70,16 @@ export function runLabel(run: { ref: string; pr?: number | undefined; event: str
   if (run.event === 'schedule') return `${run.ref} (nightly)`
   return run.ref
 }
+
+/** Wall time of an evaluation: 5_978_000 ms → "99분", under a minute → "1분 미만". */
+export function formatMinutes(ms: number): string {
+  const minutes = Math.round(ms / 60_000)
+  return minutes < 1 ? '1분 미만' : `${minutes.toLocaleString('ko-KR')}분`
+}
+
+/** Display name of a black-box exploration policy (track B4). */
+export function policyLabel(policy: string): string {
+  if (policy === 'deterministic') return '결정적 정책 (LLM 없음)'
+  if (policy === 'llm') return 'LLM 정책 (로컬 모델)'
+  return policy
+}

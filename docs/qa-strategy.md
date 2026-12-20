@@ -64,6 +64,8 @@
 | G8 | 영향 REQ 의 high-priority AC 커버 | 100% | warn → Phase 6 이후 error | 추적성 |
 | G9 | 새 Flaky 테스트 | 0 | warn | Phase 9에서 error |
 | G10 | 아키텍처 규칙(ESLint `no-restricted-imports`, ADR-012) | 위반 0 | error | 패키지 경계 |
+| G11 | 블랙박스 확정 결함(`qa explore`, 트랙 B6) | 0 | warn | 결정적 오라클 + 전부 재현된 결함(ADR-025)이 남아 있음을 알림 |
+| G12 | 확정 결함의 회귀 전환(장애 문서 언급) | 대기 0 | warn | 확정 결함은 `qa explore promote`로 INC·회귀 테스트가 되어야 함(§8, 트랙 B5) |
 
 - 임계값은 `qa.config.ts`에서 관리, 변경은 이 문서와 함께 별도 PR.
 - 구현(Phase 4): `packages/gate` + `qa gate`. 각 규칙의 판정 근거:
@@ -71,6 +73,7 @@
   - G4: PR에서 **추가된 줄**만 검사. `.only`는 항상 위반, `skip`/`skipIf`/`fixme`/`xit`는 같은 줄이나 바로 윗줄에 `#123` 또는 URL이 있어야 허용
   - G5: `git diff -U0`의 추가 줄 중 lcov가 계측하는 줄만 분모. 측정 대상이 없으면(테스트·설정·문서만 변경) 통과
   - G6: 기준선은 `qa-data` 브랜치 `index.json`에서 `baseBranch`(기본 main)의 가장 최근 실행 중 커버리지가 있는 값(PR 실행 제외). CI가 `qa gate --baseline`으로 전달하며, 기록이 없으면 건너뜀. 아직 warn이며 error 승격은 임계값 변경이므로 별도 PR
+  - G11·G12(트랙 B6): `qa gate --explore <findings.json>…`로 받은 탐색 결과만 본다. PR CI는 브라우저 탐색을 하지 않으므로, 입력은 PR 밖에서 돈 탐색(예: 테스트 환경에 대한 nightly `qa explore run`)의 `findings.json`이다. 입력이 없으면 둘 다 skipped. G11은 `confirmed` 판정 수(의심·기획 확인은 요약에만), G12는 `incidents/*.md` 어디에도 id가 없는 `confirmed` 결함(`qa explore promote`가 초안에 finding id를 적는다). 이 저장소의 `ci.yml`은 아직 입력을 주지 않는다 — 결함 주입 평가(sample-shop)의 확정 결함은 의도된 결함이라 G11 대상이 아니다. 둘 다 warn이며 error 승격은 이 문서와 함께 별도 PR(CLAUDE.md §7)
   - G7: PR에서 바뀐 소스 파일만 Stryker 실행 → PR이 추가한 줄의 mutant만 점수에 포함. 점수 = (Killed + Timeout) / (Killed + Timeout + Survived + NoCoverage). 컴파일/런타임 오류·Ignored 제외. 살아남은 mutant 상위 5개를 코멘트에 표시
 - Diff coverage를 기본으로 한 이유: 레거시가 있는 저장소에도 즉시 도입할 수 있고, "새 코드부터 좋게"가 현실적이다.
 - Mutation 임계값 60%는 Stryker 기본 `break` 관행에 맞춘 출발점이며, 데이터가 쌓이면 상향한다.

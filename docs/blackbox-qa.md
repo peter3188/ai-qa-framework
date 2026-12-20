@@ -271,6 +271,8 @@ LLM 없이(B3) 수용 기준을 브라우저 검증으로 바꾸기 위해, REQ 
 
 ### 6.2 결정: `BrowserDriver` 인터페이스 + 2개 어댑터 (ADR-022)
 
+> 구현 상태(B6, 2026-12-20): `playwright`(in-process)만 있다. `playwright-mcp`는 후속으로 보류 — roadmap B6 참고.
+
 ```ts
 // packages/core — 인터페이스만 (구현은 packages/browser)
 interface BrowserDriver {
@@ -465,6 +467,8 @@ blackbox: {
 
 ### 10.4 트랙 B 도입 기준 (평가 게이트)
 
+> 판정 자료(B6): nightly 결정적 평가가 대시보드 "블랙박스" 섹션에 쌓인다. 카드의 목표 표시(탐지율 ≥ 60%, 대조군 확정 0, 재현율 ≥ 95%)가 아래 표와 같다.
+
 | 단계 | 기준 |
 |---|---|
 | 사내 사용 시작 | 대조군 `confirmed` 0, 탐지율 ≥ 60%, 재현율 ≥ 95% (결정적 정책 대비 탐지율이 높아야 LLM 정책을 기본으로) |
@@ -530,6 +534,7 @@ qa explore eval --faults evals/blackbox/faults.yaml --repeat 3     # 탐지율·
 
 - 새 워크플로 `explore.yml`: `workflow_dispatch` + nightly. `pull_request`에서는 실행하지 않는다(비용·비밀값·대상 데이터 보호).
 - 잡 1 `explore-eval`: `apps/sample-shop`을 CI 안에서 띄우고 결함 조합별로 평가 → `explore-eval` artifact → 대시보드.
+  - 구현(B6): 8개 shard `eval` → `merge` → `publish`(main만). `publish`는 `qa dashboard publish --eval`로 `qa-data/index.json`의 `blackbox` 이력에 추가하고, 실행 식별자(run id·URL·sha·ref)는 리포트가 아니라 워크플로에서 받는다. `qa-data`에 쓰는 잡은 `dashboard.yml`과 같은 동시성 그룹(`qa-data`)을 써서 기록이 겹치지 않는다. 결정적 정책은 매일, LLM 정책은 수동.
 - 잡 2 `explore-target`(선택): 저장소 변수로 등록된 스테이징 환경에 대해 차터 실행. GitHub Environment 보호 규칙(승인자)을 요구.
 - LLM: CI 러너 안 Ollama(ADR-016)만 사용(§14.1 결정). 개인 구독 CLI 어댑터는 §14.1 조건을 만족할 때 별도 PR로 검토.
 - 기존 `ci.yml`·`qa.yml`은 건드리지 않는다(트랙 B 마지막의 G11 연동만 예외, 별도 PR).

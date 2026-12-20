@@ -17,9 +17,10 @@
 
 ## 2. 저장소 상태
 
-- 진행 상태의 기준은 `docs/roadmap.md` "한눈에 보기" 표다. 2026-12-14 기준:
-  - 완료: Phase 0–10(요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, mutation, 로컬 LLM testgen, 장애 회귀, 대시보드, CLI v0.1.0·`qa.yml`, 위험도 기반 자동 머지, 멀티 플랫폼 어댑터), 트랙 A Phase 11(Android)·12(iOS)·14(Electron·React Native), 트랙 B B0–B3, B5(결함 → 장애 초안·회귀 스펙), B4(로컬 LLM 탐색 정책, 검토 중)
-  - 보류: Phase 13 Unity(Unity 계정·Secrets 없음, 재개 조건은 roadmap). 예정: 트랙 B B6
+- 진행 상태의 기준은 `docs/roadmap.md` "한눈에 보기" 표다. 2026-12-20 기준:
+  - 완료: Phase 0–10(요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, mutation, 로컬 LLM testgen, 장애 회귀, 대시보드, CLI v0.1.0·`qa.yml`, 위험도 기반 자동 머지, 멀티 플랫폼 어댑터), 트랙 A Phase 11(Android)·12(iOS)·14(Electron·React Native), 트랙 B B0–B3, B4(로컬 LLM 탐색 정책, 기본은 결정적), B5(결함 → 장애 초안·회귀 스펙)
+  - 진행 중: 트랙 B B6(nightly 평가 기록·대시보드 블랙박스 섹션·G11/G12 warn)
+  - 보류: Phase 13 Unity(Unity 계정·Secrets 없음, 재개 조건은 roadmap), B6의 `playwright-mcp` 어댑터
 - 기존 Unity 게임 저장소(`Apartment_survival`)와는 분리되어 있다(`docs/architecture.md` §1.3 결정 A).
   그 저장소의 파일은 이 프레임워크 작업에서 수정하지 않는다.
 
@@ -113,13 +114,15 @@ npm run dev --workspace @aqf/dashboard        # QA 대시보드 (데이터: apps
 npm run qa -- dashboard collect --gate reports/gate/gate.json   # 실행 스냅샷 → reports/dashboard/snapshot.json
 npm run qa -- risk --base origin/main --head HEAD   # PR 위험도 (낮음: 자동 머지 / 높음: 사람 확인)
 npm run qa -- flaky --vitest run1/vitest.json --vitest run2/vitest.json   # 반복 실행 비교 → flaky 목록 (격리: qa.config flaky.quarantine)
+npm run qa -- flaky --junit android/gradle=run1/TEST.xml --junit android/gradle=run2/TEST.xml   # JUnit·NUnit(--nunit) 결과 비교. --declared <실행 폴더>: qa.config projects 리포트를 Gate와 같은 이름표로
 npm run build:cli                            # 배포용 CLI 번들 → packages/cli/dist (docs/adoption.md)
 npm run qa -- gate --vitest <r> --playwright <r> --lcov <coverage/lcov.info> --base origin/main   # Quality Gate
 npm run qa -- explore run --env <name> --max-steps 60   # (트랙 B) 선언된 테스트 환경 블랙박스 탐색 → .qa/explore/<run>/
 npm run qa -- explore run --env <name> --req REQ-008,REQ-009 --max-steps 0   # (트랙 B3) REQ의 qa-checks로 명세 기반 검증 → design.md · findings.json · results.json
 npm run qa -- trace --vitest <r> --results .qa/explore/<run>/results.json   # 블랙박스 판정을 추적성 매트릭스에 포함
 npm run qa -- explore promote --finding F-<run>-<n>   # (트랙 B5) 확정 결함 재확인 → incidents/INC-… 초안 + 회귀 스펙(환경 regressionDir). --issue <file>: 장애 Issue 본문, --question F-…: 기획 확인 Issue 본문
-npm run qa -- explore eval --faults evals/blackbox/faults.yaml --repeat 3   # (트랙 B) 결함 주입 sample-shop 평가 → reports/explore-eval/ (shop을 SHOP_TEST_API=1 로 먼저 실행, explore.yml 참고)
+npm run qa -- explore eval --faults evals/blackbox/faults.yaml --repeat 3   # (트랙 B) 결함 주입 sample-shop 평가 → reports/explore-eval/ (shop을 SHOP_TEST_API=1 로 먼저 실행, explore.yml 참고). --policy llm --model <tag>: LLM 정책 평가
+npm run qa -- dashboard publish --eval reports/explore-eval/eval.json --data qa-data --run-id <id> --sha <sha> --ref main   # (트랙 B6) 평가를 qa-data 이력(index.json blackbox)에 기록 → 대시보드 블랙박스 섹션
 npm run qa -- explore run --env <name> --policy llm --charter charters/sample-shop.md   # (트랙 B4) 로컬 LLM(Ollama, blackbox.llm.model)이 행동 선택. --judge unchecked|all: LLM 판단 오라클(최대 suspected)
 npm run qa -- explore stop <run-id>     # 실행 중인 탐색을 다음 단계에서 중지 · explore resume <run-id>: checkpoint에서 이어서
 ```

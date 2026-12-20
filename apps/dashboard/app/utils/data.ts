@@ -1,4 +1,5 @@
 import {
+  type BlackboxEvalSummary,
   dashboardIndexSchema,
   runSnapshotSchema,
   type DashboardIndex,
@@ -66,6 +67,32 @@ export function previousRun(index: DashboardIndex, run: RunSummary): RunSummary 
   const sameRef = index.runs.filter((r) => r.ref === run.ref && r.pr === run.pr)
   const at = sameRef.findIndex((r) => r.id === run.id)
   return at === -1 ? undefined : sameRef[at + 1]
+}
+
+/** Policies with a recorded black-box evaluation; the deterministic baseline first (track B6). */
+export function evalPolicies(index: DashboardIndex): string[] {
+  const seen = [...new Set((index.blackbox ?? []).map((e) => e.policy))]
+  return seen.sort((a, b) =>
+    a === 'deterministic' ? -1 : b === 'deterministic' ? 1 : a.localeCompare(b),
+  )
+}
+
+/** Evaluations of one policy on the default branch, oldest first, for trend charts. */
+export function evalTrend(
+  index: DashboardIndex,
+  policy: string,
+  defaultBranch = 'main',
+  limit = 30,
+): BlackboxEvalSummary[] {
+  return (index.blackbox ?? [])
+    .filter((e) => e.policy === policy && e.ref === defaultBranch)
+    .slice(0, limit)
+    .reverse()
+}
+
+/** Rate 0–1 → percent with one decimal (0.8 → 80), for the percent charts and cards. */
+export function ratePercent(rate: number | null): number | null {
+  return rate === null ? null : Math.round(rate * 1000) / 10
 }
 
 function statusOf(error: unknown): number | undefined {

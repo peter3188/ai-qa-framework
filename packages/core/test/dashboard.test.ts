@@ -1,10 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import {
   baselineLineCoverage,
+  blackboxEvalSummarySchema,
   dashboardIndexSchema,
   runInfoSchema,
   runSnapshotSchema,
 } from '../src/dashboard.ts'
+
+const EVAL_METRICS = {
+  recall: 0.8,
+  recallHeldOut: 1,
+  recallAny: 0.8,
+  confirmedPrecision: 0.96,
+  unmatchedRate: 0.09,
+  controlFindingsPerRun: { confirmed: 0, suspected: 0, 'spec-question': 0 },
+  redetectionRate: 1,
+  reproductionRate: 0.8,
+  verdictAccuracy: 1,
+  cost: {
+    runs: 63,
+    steps: 28898,
+    wallMs: 18074000,
+    llmCalls: 0,
+    tokens: 0,
+    meanStepsPerRun: 458.7,
+    stepsPerDetection: null,
+  },
+}
 
 const RUN = {
   id: '123-1',
@@ -136,6 +158,50 @@ describe('runSnapshotSchema / dashboardIndexSchema', () => {
       runs: [{ ...RUN, passed: null, metrics: METRICS }],
     }
     expect(dashboardIndexSchema.parse(index)).toEqual(index)
+  })
+
+  it('accepts an index with black-box evaluations and rejects unsafe values (B6)', () => {
+    const evalSummary = {
+      id: '901-1',
+      url: 'https://github.com/o/r/actions/runs/901',
+      sha: 'abcdef1',
+      ref: 'main',
+      createdAt: RUN.createdAt,
+      policy: 'deterministic',
+      environment: 'sample-shop',
+      metrics: EVAL_METRICS,
+      findings: { confirmed: 40, suspected: 3, 'spec-question': 3 },
+      faults: [
+        {
+          id: 'F01',
+          kind: 'server-error',
+          expected: 'confirmed',
+          heldOut: false,
+          repeats: 3,
+          detected: 3,
+          verdictCorrect: 3,
+        },
+      ],
+    }
+    const index = {
+      schemaVersion: 1,
+      updatedAt: RUN.createdAt,
+      runs: [],
+      blackbox: [evalSummary],
+    }
+    expect(dashboardIndexSchema.parse(index)).toEqual(index)
+    expect(blackboxEvalSummarySchema.safeParse({ ...evalSummary, policy: '<b>' }).success).toBe(
+      false,
+    )
+    expect(
+      blackboxEvalSummarySchema.safeParse({ ...evalSummary, url: 'javascript:alert(1)' }).success,
+    ).toBe(false)
+    expect(
+      blackboxEvalSummarySchema.safeParse({
+        ...evalSummary,
+        metrics: { ...EVAL_METRICS, recall: 1.5 },
+      }).success,
+    ).toBe(false)
   })
 
   it('rejects another schema version and percentages above 100', () => {
