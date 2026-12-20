@@ -182,6 +182,57 @@ describe('qa gate', () => {
     })
   })
 
+  it('reads black-box findings for G11·G12 and counts ids in incident documents as promoted', async () => {
+    const finding = (id: string, verdict: string) => ({
+      id,
+      verdict,
+      title: `결함 ${id}`,
+      severity: 'sev3',
+      refs: ['REQ-008:AC2'],
+      oracle: 'specification',
+      expected: 'x',
+      source: 'REQ-008:AC2',
+      actual: 'y',
+      steps: [],
+      actions: [],
+      reproduction: { attempts: 3, reproduced: 3 },
+      evidence: {},
+      url: 'http://localhost:3200/cart',
+    })
+    await write(
+      '.qa/explore/r1/findings.json',
+      JSON.stringify([finding('F-r1-1', 'confirmed'), finding('F-r1-2', 'confirmed')]),
+    )
+    await write(
+      '.qa/explore/r2/findings.json',
+      JSON.stringify([finding('F-r1-1', 'confirmed'), finding('F-r2-1', 'suspected')]),
+    )
+    await write(
+      'incidents/INC-2026-003.md',
+      '블랙박스 탐색(`qa explore`) 실행 `r1`의 F-r1-1에서 생성했습니다.\n',
+    )
+    const result = await gate({
+      cwd,
+      ...base,
+      explore: ['.qa/explore/r1/findings.json', '.qa/explore/r2/findings.json', 'missing.json'],
+    })
+    expect(result.exitCode).toBe(0)
+    const report = JSON.parse(await readFile(join(cwd, 'reports/gate/gate.json'), 'utf8'))
+    const byId = (id: string) => report.rules.find((r: { id: string }) => r.id === id)
+    expect(byId('G11')).toMatchObject({
+      level: 'warn',
+      status: 'failed',
+      summary: '확정 결함 2건 (의심 1건 · 기획 확인 0건)',
+    })
+    expect(byId('G12')).toMatchObject({ status: 'failed', summary: '전환 대기 1건 / 확정 2건' })
+    expect(byId('G12').details[0]).toContain('qa explore promote --finding F-r1-2')
+    expect(result.stdout).toContain('> 탐색 결과(missing.json)를 읽지 못해 관련 규칙 건너뜀')
+
+    await gate({ cwd, ...base })
+    const plain = JSON.parse(await readFile(join(cwd, 'reports/gate/gate.json'), 'utf8'))
+    expect(plain.rules.find((r: { id: string }) => r.id === 'G11').status).toBe('skipped')
+  })
+
   it('adds the run link', async () => {
     const result = await gate({ cwd, ...base, runUrl: 'https://ci/run/9' })
     expect(result.stdout).toContain('[CI 실행 보기](https://ci/run/9)')
