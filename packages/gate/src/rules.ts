@@ -507,7 +507,13 @@ export const blackboxPromotion: Rule = ({ explore }) => {
   const waiting = confirmed.filter((f) => !explore.promoted.has(f.id))
   if (confirmed.length === 0) return result('G12', title, 'warn', 'passed', '확정 결함 없음')
   return waiting.length === 0
-    ? result('G12', title, 'warn', 'passed', `확정 결함 ${confirmed.length}건 모두 장애 문서로 전환됨`)
+    ? result(
+        'G12',
+        title,
+        'warn',
+        'passed',
+        `확정 결함 ${confirmed.length}건 모두 장애 문서로 전환됨`,
+      )
     : result(
         'G12',
         title,
