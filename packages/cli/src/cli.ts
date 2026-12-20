@@ -34,7 +34,7 @@ Usage:
   qa gate --vitest <report.json>... --playwright <report.json>... --lcov <lcov.info>...
           [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
-          [--baseline <qa-data index.json>]
+          [--baseline <qa-data index.json>] [--explore <findings.json>...]   (G11·G12, track B6)
   qa risk --base <sha> --head <sha> [--title <pr title>] [--labels a,b] [--out reports/risk]
   qa flaky --vitest <report.json>... --playwright <report.json>... [--junit [label=]<report.xml>...]
           [--nunit [label=]<report.xml>...] [--declared <run-dir>...] [--out reports/flaky]
@@ -104,6 +104,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       jobs: { type: 'string' },
       'run-url': { type: 'string' },
       mutation: { type: 'string', multiple: true, default: [] },
+      explore: { type: 'string', multiple: true, default: [] },
       scope: { type: 'string', default: 'changed' },
       req: { type: 'string' },
       id: { type: 'string' },
@@ -467,6 +468,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       playwright: values.playwright,
       lcov: values.lcov,
       mutation: values.mutation,
+      explore: values.explore,
       head: values.head,
       out: values.out ?? 'reports/gate',
       ...(values.trace ? { trace: values.trace } : {}),

@@ -3,6 +3,7 @@ import {
   inTraceScope,
   mutationScore as scoreOf,
   traceRefsOf,
+  type Finding,
   type Mutant,
   type MutationRun,
   type GateRuleResult,
@@ -42,6 +43,11 @@ export interface GateContext {
   quarantine?: readonly QuarantineEntry[]
   /** `YYYY-MM-DD` used for quarantine end dates (evaluateGate fills it from `now`). */
   today?: string
+  /**
+   * Black-box findings (`qa explore` findings.json, track B6) and the finding ids that incident
+   * documents already mention (promoted by `qa explore promote`). Undefined: G11/G12 skipped.
+   */
+  explore?: { findings: readonly Finding[]; promoted: ReadonlySet<string> }
 }
 
 type Rule = (ctx: GateContext) => GateRuleResult
@@ -463,6 +469,55 @@ export const architecture: Rule = ({ jobs }) =>
         'static 잡이 성공하지 않아 판정 불가 (G1 참고)',
       )
 
+const describeFinding = (f: Finding) =>
+  `${f.id} ${f.title}${f.refs.length > 0 ? ` (${f.refs.join(', ')})` : ''} — ${f.url}`
+
+/**
+ * G11: confirmed black-box findings (docs/blackbox-qa.md §5.3: deterministic oracle + every replay
+ * reproduced). Warn only (CLAUDE.md §7: promotion to error is a separate PR with qa-strategy.md).
+ */
+export const blackboxConfirmed: Rule = ({ explore }) => {
+  const title = '블랙박스 확정 결함'
+  if (!explore) {
+    return result('G11', title, 'warn', 'skipped', '블랙박스 탐색 결과 없음 (qa gate --explore)')
+  }
+  const confirmed = explore.findings.filter((f) => f.verdict === 'confirmed')
+  const others = (verdict: Finding['verdict']) =>
+    explore.findings.filter((f) => f.verdict === verdict).length
+  const rest = `의심 ${others('suspected')}건 · 기획 확인 ${others('spec-question')}건`
+  return confirmed.length === 0
+    ? result('G11', title, 'warn', 'passed', `확정 결함 없음 (${rest})`)
+    : result(
+        'G11',
+        title,
+        'warn',
+        'failed',
+        `확정 결함 ${confirmed.length}건 (${rest})`,
+        confirmed.map(describeFinding),
+      )
+}
+
+/** G12: confirmed findings that no incident document mentions yet (track B5 `qa explore promote`). */
+export const blackboxPromotion: Rule = ({ explore }) => {
+  const title = '확정 결함의 회귀 전환'
+  if (!explore) {
+    return result('G12', title, 'warn', 'skipped', '블랙박스 탐색 결과 없음 (qa gate --explore)')
+  }
+  const confirmed = explore.findings.filter((f) => f.verdict === 'confirmed')
+  const waiting = confirmed.filter((f) => !explore.promoted.has(f.id))
+  if (confirmed.length === 0) return result('G12', title, 'warn', 'passed', '확정 결함 없음')
+  return waiting.length === 0
+    ? result('G12', title, 'warn', 'passed', `확정 결함 ${confirmed.length}건 모두 장애 문서로 전환됨`)
+    : result(
+        'G12',
+        title,
+        'warn',
+        'failed',
+        `전환 대기 ${waiting.length}건 / 확정 ${confirmed.length}건`,
+        waiting.map((f) => `${describeFinding(f)} → qa explore promote --finding ${f.id}`),
+      )
+}
+
 export const RULES: readonly Rule[] = [
   pipelineJobs,
   staticChecks,
@@ -475,4 +530,6 @@ export const RULES: readonly Rule[] = [
   highPriorityCriteria,
   flakyTests,
   architecture,
+  blackboxConfirmed,
+  blackboxPromotion,
 ]
