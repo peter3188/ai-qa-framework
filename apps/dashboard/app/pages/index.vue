@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { atLeast, formatDateTime, formatPercent, goal, runLabel, shortSha } from '../utils/format'
+import { evalPolicies, evalTrend, ratePercent } from '../utils/data'
+import {
+  atLeast,
+  formatDateTime,
+  formatMinutes,
+  formatPercent,
+  goal,
+  policyLabel,
+  runLabel,
+  shortSha,
+} from '../utils/format'
 
 const { index, snapshot, selected, previous, trend, state, message } = useDashboard()
 
@@ -29,6 +39,27 @@ const openIncidents = computed(
   () => snapshot.value?.incidents.filter((i) => i.status !== 'resolved').length ?? 0,
 )
 
+// Track B6: black-box evaluations (docs/blackbox-qa.md §10), one block per policy.
+const blackbox = computed(() =>
+  index.value
+    ? evalPolicies(index.value).map((policy) => {
+        const history = evalTrend(index.value as NonNullable<typeof index.value>, policy)
+        const latest = history.at(-1)
+        const percents = (pick: (m: (typeof history)[number]['metrics']) => number | null) =>
+          history.map((e) => ratePercent(pick(e.metrics)))
+        return {
+          policy,
+          latest,
+          labels: history.map((e) => e.createdAt),
+          recall: percents((m) => m.recall),
+          precision: percents((m) => m.confirmedPrecision),
+          accuracy: percents((m) => m.verdictAccuracy),
+          missed: latest?.faults.filter((f) => f.detected === 0).map((f) => f.id) ?? [],
+        }
+      })
+    : [],
+)
+
 const router = useRouter()
 function onSelect(event: Event) {
   const id = (event.target as HTMLSelectElement).value
@@ -56,6 +87,7 @@ function onSelect(event: Event) {
         <a href="#impact">변경 영향</a>
         <a href="#mutation">Mutation</a>
         <a href="#incidents">장애</a>
+        <a href="#blackbox">블랙박스</a>
       </nav>
     </header>
 
@@ -286,6 +318,79 @@ function onSelect(event: Event) {
                 >
               </li>
             </ul>
+          </template>
+        </section>
+
+        <section id="blackbox" aria-labelledby="blackbox-h">
+          <h2 id="blackbox-h">블랙박스 QA 평가 (main)</h2>
+          <p v-if="blackbox.every((b) => !b.latest)">
+            아직 기록된 블랙박스 평가가 없습니다. main에서 explore 워크플로가 끝나면 표시됩니다.
+          </p>
+          <template v-for="b in blackbox" :key="b.policy">
+            <div v-if="b.latest" class="card" :data-testid="`blackbox-${b.policy}`">
+              <h3>
+                {{ policyLabel(b.policy) }}
+                <span class="priority">{{ b.latest.environment }}</span>
+              </h3>
+              <p class="eval-meta">
+                <span>{{ formatDateTime(b.latest.createdAt) }}</span>
+                <code>{{ shortSha(b.latest.sha) }}</code>
+                <a v-if="b.latest.url" :href="b.latest.url" rel="noopener noreferrer"
+                  >평가 실행 보기</a
+                >
+              </p>
+              <dl class="metrics">
+                <MetricCard
+                  label="탐지율"
+                  :value="formatPercent(ratePercent(b.latest.metrics.recall))"
+                  target="목표 ≥ 60%"
+                  :goal="atLeast(ratePercent(b.latest.metrics.recall), 60)"
+                />
+                <MetricCard
+                  label="확정 정확도"
+                  :value="formatPercent(ratePercent(b.latest.metrics.confirmedPrecision))"
+                />
+                <MetricCard
+                  label="대조군 확정 결함 (실행당)"
+                  :value="String(b.latest.metrics.controlFindingsPerRun.confirmed ?? '—')"
+                  target="목표 0"
+                  :goal="
+                    goal(
+                      b.latest.metrics.controlFindingsPerRun.confirmed === null
+                        ? null
+                        : b.latest.metrics.controlFindingsPerRun.confirmed === 0,
+                    )
+                  "
+                />
+                <MetricCard
+                  label="재현율"
+                  :value="formatPercent(ratePercent(b.latest.metrics.reproductionRate))"
+                  target="목표 ≥ 95%"
+                  :goal="atLeast(ratePercent(b.latest.metrics.reproductionRate), 95)"
+                />
+                <MetricCard
+                  label="판정 정확도"
+                  :value="formatPercent(ratePercent(b.latest.metrics.verdictAccuracy))"
+                />
+                <MetricCard
+                  label="발견 (확정 / 의심 / 기획 확인)"
+                  :value="`${b.latest.findings.confirmed} / ${b.latest.findings.suspected} / ${b.latest.findings['spec-question']}`"
+                />
+                <MetricCard
+                  label="비용"
+                  :value="`${formatMinutes(b.latest.metrics.cost.wallMs)} · LLM ${b.latest.metrics.cost.llmCalls}회`"
+                  :target="`실행 ${b.latest.metrics.cost.runs}회 · ${b.latest.metrics.cost.steps}단계`"
+                />
+              </dl>
+              <p v-if="b.missed.length > 0" class="row-sub" data-testid="blackbox-missed">
+                놓친 결함: {{ b.missed.join(', ') }}
+              </p>
+              <div v-if="b.labels.length >= 2" class="charts">
+                <TrendChart title="탐지율" :labels="b.labels" :values="b.recall" :threshold="60" />
+                <TrendChart title="확정 정확도" :labels="b.labels" :values="b.precision" />
+                <TrendChart title="판정 정확도" :labels="b.labels" :values="b.accuracy" />
+              </div>
+            </div>
           </template>
         </section>
       </template>

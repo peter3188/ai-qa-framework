@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { evalFaultResultSchema, evalMetricsSchema } from './blackbox.ts'
 import { gateRuleResultSchema } from './gate.ts'
 import { coverageStatusSchema, requirementStatusSchema } from './trace-report.ts'
 import { testStatusSchema } from './test-result.ts'
@@ -114,11 +115,38 @@ export const runSnapshotSchema = z.object({
   flaky: z.array(testRefSchema.omit({ status: true })),
 })
 
+/**
+ * One black-box evaluation (`qa explore eval`, docs/blackbox-qa.md §10) in the dashboard history
+ * (track B6). Recorded by the `explore` workflow, so the run identity comes from that workflow,
+ * and the metrics from the eval report it merged.
+ */
+export const blackboxEvalSummarySchema = z.object({
+  /** `<run id>-<attempt>` of the explore workflow run. */
+  id: runInfoSchema.shape.id,
+  url: httpsUrl.optional(),
+  sha: runInfoSchema.shape.sha,
+  ref: runInfoSchema.shape.ref,
+  createdAt: z.string(),
+  /** `deterministic` or `llm` (track B4). */
+  policy: z.string().regex(/^[\w.:-]{1,40}$/),
+  environment: z.string().max(80),
+  metrics: evalMetricsSchema,
+  /** Findings of every eval run (faults and control) by verdict. */
+  findings: z.object({
+    confirmed: count,
+    suspected: count,
+    'spec-question': count,
+  }),
+  faults: z.array(evalFaultResultSchema),
+})
+
 export const dashboardIndexSchema = z.object({
   schemaVersion: z.literal(DASHBOARD_SCHEMA_VERSION),
   updatedAt: z.string(),
   /** Newest first. Every entry has a `runs/<id>.json` snapshot. */
   runs: z.array(runSummarySchema),
+  /** Black-box evaluations, newest first (track B6). Absent in indexes written before B6. */
+  blackbox: z.array(blackboxEvalSummarySchema).optional(),
 })
 
 /**
@@ -140,3 +168,4 @@ export type DashboardMetrics = z.output<typeof dashboardMetricsSchema>
 export type RunSummary = z.output<typeof runSummarySchema>
 export type RunSnapshot = z.output<typeof runSnapshotSchema>
 export type DashboardIndex = z.output<typeof dashboardIndexSchema>
+export type BlackboxEvalSummary = z.output<typeof blackboxEvalSummarySchema>

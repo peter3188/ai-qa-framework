@@ -2,7 +2,10 @@
 # Builds the fault-injected sample shop, explores it once per scenario (control build + each fault
 # of evals/blackbox/faults.yaml) and repeat, and reports detection rate, false positives and cost.
 # The scenarios are split over four shards; `merge` combines them into reports/explore-eval/eval.json.
-# Never runs on pull requests: it is slow, and results are data, not a gate (G11 comes with B6).
+# Never runs on pull requests: it is slow, and results are data, not a gate.
+# Track B6: the deterministic baseline runs every night on main and its eval.json is recorded in the
+# `qa-data` branch (index.json `blackbox`), which the dashboard shows. The llm policy (~70 min)
+# stays manual; a manual run on main is recorded too.
 name: explore
 
 on:
@@ -31,7 +34,7 @@ on:
         options: [eval, promote-demo]
         default: eval
   schedule:
-    - cron: '17 18 * * 0' # Monday 03:17 KST
+    - cron: '17 18 * * *' # every day 03:17 KST (deterministic policy)
 
 permissions:
   contents: read
@@ -161,6 +164,58 @@ jobs:
           name: explore-eval-${{ inputs.policy || 'deterministic' }}
           path: reports/explore-eval/
           retention-days: 90
+
+  # Track B6: record the merged eval in the qa-data history (main only, so feature branches don't
+  # pollute the trend). The run identity comes from this workflow run, not from the report.
+  publish:
+    name: publish to qa-data
+    needs: merge
+    if: needs.merge.result == 'success' && github.ref == 'refs/heads/main' && inputs.job != 'promote-demo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: qa-data
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: explore-eval-${{ inputs.policy || 'deterministic' }}
+          path: ${{ runner.temp }}/eval
+      - name: Check out qa-data (created on first use)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin qa-data > /dev/null; then
+            git fetch --depth 1 origin qa-data
+            git worktree add qa-data FETCH_HEAD
+            git -C qa-data switch -c qa-data
+          else
+            git worktree add --orphan -b qa-data qa-data
+          fi
+      - name: qa dashboard publish --eval
+        env:
+          RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          npm run qa -- dashboard publish --eval "$RUNNER_TEMP/eval/eval.json" --data qa-data \
+            --run-id "$RUN_ID" --run-url "$RUN_URL" --sha "$GITHUB_SHA" --ref "$GITHUB_REF_NAME"
+      - name: Push qa-data
+        run: |
+          cd qa-data
+          git add -A
+          if git diff --cached --quiet; then echo "no data change"; exit 0; fi
+          git commit -q -m "data: black-box eval ${{ github.run_id }}"
+          git push origin qa-data
 
   # Track B5 DoD (docs/blackbox-qa.md §8): with fault F08 on, design mode confirms a finding,
   # `qa explore promote` turns it into an incident draft and a Playwright regression spec, and the

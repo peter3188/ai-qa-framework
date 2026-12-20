@@ -3,8 +3,10 @@ import {
   atLeast,
   compareMetric,
   formatDateTime,
+  formatMinutes,
   formatPercent,
   goal,
+  policyLabel,
   runLabel,
   shortSha,
 } from '../../app/utils/format'
@@ -87,5 +89,20 @@ describe('goal / atLeast', () => {
     expect(atLeast(80, 80)).toBe('met')
     expect(atLeast(79.9, 80)).toBe('missed')
     expect(atLeast(null, 80)).toBeUndefined()
+  })
+})
+
+describe('formatMinutes / policyLabel (track B6)', () => {
+  it('rounds wall time to minutes', () => {
+    expect(formatMinutes(5_978_000)).toBe('100분')
+    expect(formatMinutes(89_999)).toBe('1분')
+    expect(formatMinutes(29_999)).toBe('1분 미만')
+    expect(formatMinutes(60_000 * 1500)).toBe('1,500분')
+  })
+
+  it('names the policies', () => {
+    expect(policyLabel('deterministic')).toBe('결정적 정책 (LLM 없음)')
+    expect(policyLabel('llm')).toBe('LLM 정책 (로컬 모델)')
+    expect(policyLabel('other')).toBe('other')
   })
 })

@@ -36,7 +36,7 @@
 | B3 | 명세 기반 테스트 | `design` 모드, 기법별 후보 생성, 명세·일관성 오라클, 판정 5종, Replayer·최소화 | 2주 | B2 | 완료 (#34) — 탐지율 80%, 대조군 오탐 0 |
 | B4 | LLM 탐색 | LLM 정책, `explore` 모드(차터·투어·오류 추정), 토큰 예산, resume | 2주 | B3 | PR 검토 중 (#41) — LLM 탐지율 85% vs 결정적 80%, 기본값은 결정적 유지 |
 | B5 | 회귀 전환 | `promote`(INC 초안·Playwright 회귀 스펙·기획 확인 Issue), 판정 → `TestRunResult` → 추적성 | 1.5주 | B3 | 완료 (#37 → #38) |
-| B6 | 운영 연동 | `explore.yml` nightly, 대시보드 섹션, Playwright MCP 어댑터, G11·G12(warn) | 1.5주 | B4, B5 | 예정 |
+| B6 | 운영 연동 | `explore.yml` nightly, 대시보드 섹션, Playwright MCP 어댑터, G11·G12(warn) | 1.5주 | B4, B5 | 진행 중 — nightly 기록·대시보드·G11/G12 PR 검토, MCP 어댑터 보류 |
 
 ---
 
@@ -357,6 +357,15 @@ DoD: 주입 결함 1개를 탐지 → INC → 회귀 스펙 → (open이면 실�
 - (사용자 결정 후) 스테이징 대상 연결, GitHub Environment 보호 규칙
 
 DoD: nightly 평가가 2주 연속 `docs/blackbox-qa.md` §10.4 기준을 만족한다.
+
+진행 (B6, 2026-12-20):
+
+- **평가 기록**: `explore.yml`이 결정적 정책을 매일 03:17(KST) main에서 실행하고, 합친 `eval.json`을 `qa dashboard publish --eval`로 `qa-data`의 `index.json` `blackbox`에 남긴다. 정책별 최대 200회. LLM 정책(약 70분)은 수동 실행이며, main에서 돌리면 함께 기록된다.
+- **대시보드**: "블랙박스" 섹션. 정책별 최근 평가(탐지율·확정 정확도·대조군 확정·재현율·판정 정확도·발견 수·비용), 놓친 결함, 추세 3종. explore 실행이 끝나면 `dashboard.yml`이 다시 배포한다.
+- **G11·G12(warn)**: 별도 PR(`docs/qa-strategy.md` 함께).
+- **보류 — `playwright-mcp` 어댑터**: 재현 확인(ADR-025)과 안전 차단(ADR-026)은 in-process 드라이버가 맡아야 해서, MCP 어댑터는 탐색 중 행동만 바꾼다. 지금 필요한 사용자가 없고 CLI 번들에서 빼는 구성이 커서 후속으로 둔다. 시작 조건: MCP 호스트 안에서 탐색하려는 요구가 생길 때.
+- **보류 — 스테이징 대상**: 사용자 결정 대기(`docs/blackbox-qa.md` §14.2).
+- DoD는 nightly 기록이 쌓인 뒤 판정한다(2주).
 
 ## 리스크와 대응
 
