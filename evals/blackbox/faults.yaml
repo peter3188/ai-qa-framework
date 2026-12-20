@@ -125,6 +125,9 @@ faults:
     expected: confirmed
     detect: { oracles: [consistency, specification], url: '/cart' }
 
+  # F16 models the real double-submit race: both requests read the cart before the first one
+  # emptied it. (Until 2026-12-20 the 2nd request found an empty cart and got 400, so the fault
+  # could not be reached through the UI.)
   - id: F16
     title: 결제하기를 두 번 누르면 주문이 2건 생긴다
     ref: REQ-009:AC4
