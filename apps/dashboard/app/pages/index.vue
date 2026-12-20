@@ -332,7 +332,7 @@ function onSelect(event: Event) {
                 {{ policyLabel(b.policy) }}
                 <span class="priority">{{ b.latest.environment }}</span>
               </h3>
-              <p class="run-meta">
+              <p class="eval-meta">
                 <span>{{ formatDateTime(b.latest.createdAt) }}</span>
                 <code>{{ shortSha(b.latest.sha) }}</code>
                 <a v-if="b.latest.url" :href="b.latest.url" rel="noopener noreferrer"
