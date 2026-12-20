@@ -90,7 +90,9 @@ describe('createClaudeCliProvider', () => {
   it('reports stderr when the output is not JSON', async () => {
     const { exec } = fakeExec({ code: 1, stdout: '', stderr: 'command not found' })
     const provider = createClaudeCliProvider({ exec, timeoutMs: 5000 })
-    await expect(provider.complete(REQUEST)).rejects.toThrow('claude exited with 1: command not found')
+    await expect(provider.complete(REQUEST)).rejects.toThrow(
+      'claude exited with 1: command not found',
+    )
   })
 })
 

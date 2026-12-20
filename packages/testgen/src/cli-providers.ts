@@ -76,7 +76,11 @@ export function createClaudeCliProvider(options: CliProviderOptions): LlmProvide
       ...(options.model ? ['--model', options.model] : []),
     ]
     const { code, stdout, stderr } = await inTempDir((cwd) =>
-      options.exec.exec(command, args, { cwd, input: request.prompt, timeoutMs: options.timeoutMs }),
+      options.exec.exec(command, args, {
+        cwd,
+        input: request.prompt,
+        timeoutMs: options.timeoutMs,
+      }),
     )
     let parsed: ClaudeResult
     try {
