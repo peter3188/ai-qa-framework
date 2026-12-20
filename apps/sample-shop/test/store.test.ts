@@ -118,6 +118,18 @@ describe('ShopStore', () => {
       expect(store.ordersOf('demo')).toHaveLength(4)
     })
 
+    it('fault F16: a second press right after the first places a duplicate order', () => {
+      // Both requests of a double click read the cart before the first one emptied it.
+      const first = store.checkout('s1', form, 'k1', false)
+      const second = store.checkout('s1', form, 'k1', false)
+      expect(first.ok && second.ok).toBe(true)
+      if (!first.ok || !second.ok) return
+      expect(second.order.id).not.toBe(first.order.id)
+      expect(second.order.lines).toEqual(first.order.lines)
+      expect(second.order.price).toEqual(first.order.price)
+      expect(store.ordersOf('demo')).toHaveLength(4)
+    })
+
     it('[REQ-009:AC1] returns the field errors and places nothing', () => {
       expect(store.checkout('s1', { recipient: '', address: '', payment: '' }, 'k1')).toEqual({
         ok: false,

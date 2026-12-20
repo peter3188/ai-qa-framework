@@ -190,12 +190,20 @@ export class ShopStore {
   checkout(sid: string, form: CheckoutForm, key: string, dedupe = true): CheckoutResult {
     const session = this.session(sid)
     const userId = session.userId as string
-    const previous = dedupe ? session.placed.get(key) : undefined
-    const existing = this.orders.find((o) => o.id === previous)
-    if (existing) return { ok: true, order: existing }
+    const previous = this.orders.find((o) => o.id === session.placed.get(key))
+    if (dedupe && previous) return { ok: true, order: previous }
     const errors = validateCheckout(form)
     if (Object.keys(errors).length > 0) return { ok: false, errors }
-    const lines = this.cart(sid)
+    let lines = this.cart(sid)
+    let price = this.price(sid)
+    let coupons = [...session.coupons]
+    // Fault F16 (no key check): the second request of a double click read the cart before the
+    // first one emptied it, so it orders the same lines again.
+    if (lines.length === 0 && !dedupe && previous) {
+      lines = previous.lines
+      price = previous.price
+      coupons = [...previous.coupons]
+    }
     if (lines.length === 0) return { ok: false, empty: true }
     const order: Order = {
       id: this.nextOrderId++,
@@ -206,8 +214,8 @@ export class ShopStore {
       address: form.address.trim(),
       payment: form.payment as PaymentMethod,
       lines,
-      coupons: [...session.coupons],
-      price: this.price(sid),
+      coupons,
+      price,
     }
     this.orders.push(order)
     session.placed.set(key, order.id)
