@@ -47,7 +47,12 @@ export interface ExploreOptions {
   now?: () => Date
 }
 
-const MAX_TRAIL = 20
+/**
+ * Actions kept for a finding's replay. A replay starts from reset data on the start page, so the
+ * trail is the whole path since the run started (a suffix cannot reach the same state); the cap
+ * only bounds memory for very long runs (well above the default step budget).
+ */
+const MAX_TRAIL = 1_000
 /** This many environment errors (service down) in a run stop it. */
 const MAX_ENVIRONMENT_ERRORS = 3
 
@@ -103,7 +108,12 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
   await driver.open(environment)
   if (options.artifactPath) await driver.startTrace()
   const resumePath = resume?.url ? pathOf(resume.url) : undefined
-  if (resumePath && resumePath !== '/') await driver.act({ kind: 'navigate', path: resumePath })
+  if (resumePath && resumePath !== '/') {
+    const action: BrowserAction = { kind: 'navigate', path: resumePath }
+    await driver.act(action)
+    // A replay starts on the start page: it has to get back here first.
+    trail.push({ action, step: `${resumePath}로 이동` })
+  }
 
   let before: Observation | null = null
   let lastAction: BrowserAction | null = null
