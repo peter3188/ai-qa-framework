@@ -3,13 +3,16 @@ import { join, matchesGlob, resolve } from 'node:path'
 import {
   DASHBOARD_SCHEMA_VERSION,
   dashboardIndexSchema,
+  evalReportSchema,
   gateReportSchema,
   impactReportSchema,
   mutationScore,
   runSnapshotSchema,
   traceRefsOf,
   traceReportSchema,
+  type BlackboxEvalSummary,
   type DashboardIndex,
+  type EvalReport,
   type GateReport,
   type ImpactReport,
   type MutationRun,
@@ -157,8 +160,93 @@ export function appendRun(
       schemaVersion: DASHBOARD_SCHEMA_VERSION,
       updatedAt: options.now.toISOString(),
       runs: kept,
+      ...(index?.blackbox ? { blackbox: index.blackbox } : {}),
     }),
     removed: runs.slice(kept.length).map((r) => r.id),
+  }
+}
+
+/** Identity of the explore workflow run that produced an eval (from the workflow, not the file). */
+export type EvalRunInfo = Pick<BlackboxEvalSummary, 'id' | 'sha' | 'ref' | 'createdAt'> & {
+  url?: string
+}
+
+/** `eval.json` → one dashboard history entry (track B6). Pure. */
+export function summarizeEval(report: EvalReport, run: EvalRunInfo): BlackboxEvalSummary {
+  const findings = { confirmed: 0, suspected: 0, 'spec-question': 0 }
+  for (const f of report.runs.flatMap((r) => r.findings)) findings[f.verdict]++
+  return {
+    ...run,
+    policy: report.policy,
+    environment: report.environment,
+    metrics: report.metrics,
+    findings,
+    faults: report.faults,
+  }
+}
+
+/** Adds an evaluation to the index (newest first, at most `keep` per policy). Runs are kept. */
+export function appendEval(
+  index: DashboardIndex | undefined,
+  summary: BlackboxEvalSummary,
+  options: { keep: number; now: Date },
+): DashboardIndex {
+  const all = [summary, ...(index?.blackbox ?? []).filter((e) => e.id !== summary.id)].sort(
+    (a, b) => b.createdAt.localeCompare(a.createdAt),
+  )
+  const perPolicy = new Map<string, number>()
+  const kept = all.filter((e) => {
+    const n = (perPolicy.get(e.policy) ?? 0) + 1
+    perPolicy.set(e.policy, n)
+    return n <= Math.max(1, options.keep)
+  })
+  return dashboardIndexSchema.parse({
+    schemaVersion: DASHBOARD_SCHEMA_VERSION,
+    updatedAt: options.now.toISOString(),
+    runs: index?.runs ?? [],
+    blackbox: kept,
+  })
+}
+
+/**
+ * `qa dashboard publish --eval` — records a black-box evaluation in the data directory's
+ * `index.json`. The run identity is required and comes from the workflow (trusted); the report is
+ * validated with the core schema first.
+ */
+export async function dashboardPublishEval(options: {
+  cwd: string
+  eval: string
+  data: string
+  keep: number
+  run: Omit<EvalRunInfo, 'createdAt'>
+  now?: Date
+}): Promise<CommandResult> {
+  const read = async (path: string) => JSON.parse(await readFile(path, 'utf8')) as unknown
+  const report = evalReportSchema.safeParse(await read(resolve(options.cwd, options.eval)))
+  if (!report.success) {
+    return { exitCode: 1, stdout: `invalid eval report: ${report.error.issues[0]?.message ?? ''}\n` }
+  }
+  const now = options.now ?? new Date()
+  const summary = summarizeEval(report.data, { ...options.run, createdAt: now.toISOString() })
+  const dir = resolve(options.cwd, options.data)
+  await mkdir(dir, { recursive: true })
+  let current: DashboardIndex | undefined
+  try {
+    current = dashboardIndexSchema.parse(await read(join(dir, 'index.json')))
+  } catch {
+    current = undefined
+  }
+  let index: DashboardIndex
+  try {
+    index = appendEval(current, summary, { keep: options.keep, now })
+  } catch (error) {
+    return { exitCode: 1, stdout: `invalid eval run: ${(error as Error).message.split('\n')[0]}\n` }
+  }
+  await writeFile(join(dir, 'index.json'), `${JSON.stringify(index)}\n`)
+  const kept = index.blackbox?.filter((e) => e.policy === summary.policy).length ?? 0
+  return {
+    exitCode: 0,
+    stdout: `published eval ${summary.id} (${summary.policy}, ${kept} kept)\n`,
   }
 }
 

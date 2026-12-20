@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import {
+  evalReportSchema,
   dashboardIndexSchema,
   runSnapshotSchema,
   type GateReport,
@@ -16,7 +17,7 @@ import {
 import type { Incident } from '@aqf/incidents'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromPlaywrightJson, fromVitestJson } from '@aqf/runner'
-import { appendRun, buildSnapshot } from '../src/commands/dashboard.ts'
+import { appendEval, appendRun, buildSnapshot, summarizeEval } from '../src/commands/dashboard.ts'
 import { run } from '../src/index.ts'
 
 // Through the installed package, not a relative path: Stryker runs tests from a sandbox copy.
@@ -328,6 +329,122 @@ describe('appendRun', () => {
       ['3-1', '2026-12-04T00:00:00Z'],
       ['2-1', '2026-12-02T00:00:00Z'],
     ])
+  })
+})
+
+const EVAL_METRICS = {
+  recall: 0.8,
+  recallHeldOut: 1,
+  recallAny: 0.8,
+  confirmedPrecision: 0.96,
+  unmatchedRate: 0.09,
+  controlFindingsPerRun: { confirmed: 0, suspected: 0, 'spec-question': 0 },
+  redetectionRate: 1,
+  reproductionRate: 0.8,
+  verdictAccuracy: 1,
+  cost: {
+    runs: 2,
+    steps: 300,
+    wallMs: 60000,
+    llmCalls: 0,
+    tokens: 0,
+    meanStepsPerRun: 150,
+    stepsPerDetection: 150,
+  },
+}
+const evalRun = (
+  scenario: string,
+  findings: { verdict: 'confirmed' | 'suspected' | 'spec-question'; matched: string | null }[],
+) => ({
+  scenario,
+  repeat: 1,
+  runId: `eval-${scenario}`,
+  stopReason: 'no-progress',
+  usage: { steps: 150, llmCalls: 0, tokens: 0, wallMs: 30000 },
+  coverage: { states: 3, transitions: 5, transitionPairs: 0, designRows: 0 },
+  findings: findings.map((f, i) => ({
+    id: `F-${scenario}-${i}`,
+    oracle: 'specification',
+    url: 'http://localhost:3200/cart',
+    actual: 'x',
+    ...f,
+  })),
+})
+const EVAL_REPORT = {
+  version: 1,
+  generatedAt: '2026-12-20T00:00:00Z',
+  environment: 'sample-shop',
+  policy: 'deterministic',
+  runs: [
+    evalRun('control', []),
+    evalRun('F01', [
+      { verdict: 'confirmed', matched: 'F01' },
+      { verdict: 'suspected', matched: null },
+      { verdict: 'confirmed', matched: 'F01' },
+    ]),
+  ],
+  faults: [
+    {
+      id: 'F01',
+      kind: 'server-error',
+      expected: 'confirmed',
+      heldOut: false,
+      repeats: 1,
+      detected: 1,
+      verdictCorrect: 1,
+    },
+  ],
+  metrics: EVAL_METRICS,
+}
+const EVAL_RUN = { id: '900-1', sha: 'abcdef1', ref: 'main', createdAt: '2026-12-20T01:00:00Z' }
+
+describe('summarizeEval / appendEval (track B6)', () => {
+  const now = new Date('2026-12-20T02:00:00Z')
+  const parsed = () => evalReportSchema.parse(EVAL_REPORT)
+
+  it('counts findings by verdict and keeps metrics and faults', () => {
+    const summary = summarizeEval(parsed(), EVAL_RUN)
+    expect(summary).toMatchObject({
+      id: '900-1',
+      policy: 'deterministic',
+      environment: 'sample-shop',
+      findings: { confirmed: 2, suspected: 1, 'spec-question': 0 },
+      metrics: EVAL_METRICS,
+    })
+    expect(summary.faults.map((f) => f.id)).toEqual(['F01'])
+  })
+
+  it('keeps runs, orders newest first, replaces re-runs and prunes per policy', () => {
+    const base = appendRun(
+      undefined,
+      buildSnapshot({ run: RUN, runs: [], mutation: [], incidents: [], gate: GATE }),
+      { keep: 5, now },
+    ).index
+    const at = (id: string, createdAt: string, policy = 'deterministic') => ({
+      ...summarizeEval({ ...parsed(), policy }, { ...EVAL_RUN, id, createdAt }),
+    })
+    let index = appendEval(base, at('1-1', '2026-12-01T00:00:00Z'), { keep: 2, now })
+    index = appendEval(index, at('2-1', '2026-12-08T00:00:00Z'), { keep: 2, now })
+    index = appendEval(index, at('9-1', '2026-12-09T00:00:00Z', 'llm'), { keep: 2, now })
+    index = appendEval(index, at('3-1', '2026-12-15T00:00:00Z'), { keep: 2, now })
+    expect(index.runs.map((r) => r.id)).toEqual([RUN.id])
+    expect(index.blackbox?.map((e) => `${e.id}:${e.policy}`)).toEqual([
+      '3-1:deterministic',
+      '9-1:llm',
+      '2-1:deterministic',
+    ])
+    const rerun = appendEval(index, at('3-1', '2026-12-16T00:00:00Z'), { keep: 2, now })
+    expect(rerun.blackbox?.filter((e) => e.id === '3-1')).toHaveLength(1)
+  })
+
+  it('appendRun keeps the black-box history', () => {
+    const withEval = appendEval(undefined, summarizeEval(parsed(), EVAL_RUN), { keep: 5, now })
+    const { index } = appendRun(
+      withEval,
+      buildSnapshot({ run: RUN, runs: [], mutation: [], incidents: [], gate: GATE }),
+      { keep: 5, now },
+    )
+    expect(index.blackbox?.map((e) => e.id)).toEqual(['900-1'])
   })
 })
 
@@ -684,6 +801,43 @@ describe('qa dashboard collect / publish', () => {
       cwd,
     )
     expect(result.stdout).toBe(`published ${RUN.id} (1 runs kept)\n`)
+  })
+
+  it('publishes a black-box evaluation with the workflow run identity (--eval)', async () => {
+    await write('eval.json', JSON.stringify(EVAL_REPORT))
+    const args = ['dashboard', 'publish', '--eval', 'eval.json', '--data', 'qa-data']
+    const identity = ['--run-id', '900-1', '--sha', 'abcdef1', '--ref', 'main']
+    const url = ['--run-url', 'https://github.com/o/r/actions/runs/900']
+    expect(await run([...args, ...identity, ...url], cwd)).toEqual({
+      exitCode: 0,
+      stdout: 'published eval 900-1 (deterministic, 1 kept)\n',
+    })
+    const index = dashboardIndexSchema.parse(
+      JSON.parse(await readFile(join(cwd, 'qa-data/index.json'), 'utf8')),
+    )
+    expect(index.runs).toEqual([])
+    expect(index.blackbox?.[0]).toMatchObject({
+      id: '900-1',
+      url: 'https://github.com/o/r/actions/runs/900',
+      findings: { confirmed: 2, suspected: 1, 'spec-question': 0 },
+    })
+
+    expect((await run(args, cwd)).stdout).toContain(
+      'dashboard publish --eval needs --data, --run-id, --sha and --ref',
+    )
+    await write('bad-eval.json', JSON.stringify({ ...EVAL_REPORT, version: 2 }))
+    const bad = await run(
+      ['dashboard', 'publish', '--eval', 'bad-eval.json', '--data', 'qa-data', ...identity],
+      cwd,
+    )
+    expect(bad.exitCode).toBe(1)
+    expect(bad.stdout).toMatch(/^invalid eval report/)
+    const unsafe = await run(
+      [...args, '--run-id', '../x', '--sha', 'abcdef1', '--ref', 'main'],
+      cwd,
+    )
+    expect(unsafe.exitCode).toBe(1)
+    expect(unsafe.stdout).toMatch(/^invalid eval run/)
   })
 
   it('refuses an invalid snapshot without writing anything', async () => {

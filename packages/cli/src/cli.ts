@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
 import { platformSchema } from '@aqf/core'
-import { dashboardCollect, dashboardPublish } from './commands/dashboard.ts'
+import { dashboardCollect, dashboardPublish, dashboardPublishEval } from './commands/dashboard.ts'
 import {
   exploreResume,
   exploreRun,
@@ -48,6 +48,8 @@ Usage:
           [--trace <trace.json>] [--impact <impact.json>] [--run-id <id>] [--run-url <url>]
           [--sha <sha>] [--ref <branch>] [--event <name>] [--pr <n>] [--out reports/dashboard]
   qa dashboard publish --snapshot <snapshot.json> --data <qa-data dir> [--keep 200]
+  qa dashboard publish --eval <eval.json> --data <qa-data dir> --run-id <id> --sha <sha> --ref <branch>
+          [--run-url <https url>] [--keep 200]   (black-box evaluation history, kept per policy)
           [--run-id/--run-url/--sha/--ref/--event/--pr: trusted values that override the snapshot]
   qa explore run --env <name> [--req REQ-008,REQ-009] [--max-steps <n>|0] [--run-id <id>] [--out .qa/explore] [--summary <file>]
           [--policy deterministic|llm] [--charter charters/x.md] [--judge off|unchecked|all] [--model <ollama model>]
@@ -115,6 +117,7 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       title: { type: 'string' },
       labels: { type: 'string' },
       snapshot: { type: 'string' },
+      eval: { type: 'string' },
       data: { type: 'string' },
       keep: { type: 'string', default: '200' },
       'run-id': { type: 'string' },
@@ -264,6 +267,26 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       ...(values.gate ? { gate: values.gate } : {}),
       ...(values.trace ? { trace: values.trace } : {}),
       ...(values.impact ? { impact: values.impact } : {}),
+    })
+  }
+
+  if (command === 'dashboard' && sub === 'publish' && values.eval) {
+    if (!values.data || !values['run-id'] || !values.sha || !values.ref) {
+      return usage('dashboard publish --eval needs --data, --run-id, --sha and --ref')
+    }
+    const keep = Number(values.keep)
+    if (!Number.isInteger(keep) || keep < 1) return usage(`--keep must be ≥ 1 (got ${values.keep})`)
+    return dashboardPublishEval({
+      cwd,
+      eval: values.eval,
+      data: values.data,
+      keep,
+      run: {
+        id: values['run-id'],
+        sha: values.sha,
+        ref: values.ref,
+        ...(values['run-url'] ? { url: values['run-url'] } : {}),
+      },
     })
   }
 
