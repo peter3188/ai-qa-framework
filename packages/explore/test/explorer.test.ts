@@ -416,6 +416,50 @@ describe('explore (deterministic policy)', () => {
   })
 })
 
+describe('finding trail (replay of long paths)', () => {
+  /** A chain of 30 pages; the last one has a button that answers 500. */
+  const chain = (length: number): Record<string, FakeElement[]> => {
+    const pages: Record<string, FakeElement[]> = {}
+    for (let i = 0; i < length; i++) {
+      const here = i === 0 ? '/' : `/s${i}`
+      pages[here] = [{ role: 'link', name: `Next ${i}`, url: `/s${i + 1}`, to: `/s${i + 1}` }]
+    }
+    pages[`/s${length}`] = [
+      {
+        role: 'button',
+        name: 'Boom',
+        events: [
+          {
+            kind: 'response',
+            method: 'POST',
+            url: `${BASE}/api/boom`,
+            status: 500,
+            resourceType: 'fetch',
+          },
+        ],
+      },
+    ]
+    return pages
+  }
+
+  it('keeps the whole path from the start, so a replay from a reset reaches the same page', async () => {
+    const { result } = await run(new FakeSite(chain(30)))
+    const finding = result.findings.find((f) => f.oracle === 'http-5xx')
+    expect(finding?.actions).toHaveLength(31)
+    expect(finding?.actions[0]?.locator?.name).toBe('Next 0')
+    expect(finding?.steps.at(-1)).toBe('button "Boom" 클릭')
+  })
+
+  it('a resumed run starts its trail with the navigation to the saved page', async () => {
+    const pages = chain(3)
+    const first = await run(new FakeSite(pages), { budgets: budgets({ maxSteps: 2 }) })
+    const checkpoint = explorerCheckpointSchema.parse(first.checkpoints.at(-1))
+    const second = await run(new FakeSite(pages), { resumeFrom: checkpoint })
+    const finding = second.result.findings.find((f) => f.oracle === 'http-5xx')
+    expect(finding?.actions[0]?.action).toEqual({ kind: 'navigate', path: '/s2' })
+  })
+})
+
 describe('explore with a policy, stop and resume (track B4)', () => {
   it('lets the policy pick among the untried candidates and journals its reasons', async () => {
     const picks: string[][] = []
