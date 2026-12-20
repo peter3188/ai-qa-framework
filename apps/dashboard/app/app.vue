@@ -159,7 +159,8 @@ h3 {
 .metric[data-ok='false'] {
   border-color: var(--bad);
 }
-.run-meta {
+.run-meta,
+.eval-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

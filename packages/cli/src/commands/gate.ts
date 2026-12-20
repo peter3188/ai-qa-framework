@@ -3,8 +3,10 @@ import { join, resolve } from 'node:path'
 import {
   baselineLineCoverage,
   dashboardIndexSchema,
+  findingSchema,
   impactReportSchema,
   traceReportSchema,
+  type Finding,
   type GitClient,
   type MutationRun,
   type TestRunResult,
@@ -19,6 +21,7 @@ import {
   type FileDiff,
 } from '@aqf/gate'
 import { createGitClient } from '@aqf/impact'
+import { loadIncidentFiles } from '@aqf/incidents'
 import {
   fromPlaywrightJson,
   fromStrykerJson,
@@ -36,6 +39,11 @@ export interface GateOptions {
   lcov: string[]
   /** Stryker JSON reports (`<workspace>/reports/mutation/mutation.json`). */
   mutation?: string[]
+  /**
+   * `qa explore` findings.json files (track B6, G11·G12). From exploration runs outside the PR,
+   * e.g. a nightly run against a test environment: the gate never drives a browser.
+   */
+  explore?: string[]
   trace?: string
   impact?: string
   /** QA dashboard `index.json` (qa-data branch): G6 compares with the newest base-branch run. */
@@ -140,6 +148,20 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
     notes.push(`기준선에 ${config.baseBranch} 브랜치의 커버리지 기록이 없어 G6 비교를 건너뜀`)
   }
 
+  // G11·G12: findings of the given exploration runs; ids mentioned in incident documents count as
+  // promoted (`qa explore promote` writes the finding id into the incident draft).
+  let explore: { findings: Finding[]; promoted: Set<string> } | undefined
+  if ((options.explore ?? []).length > 0) {
+    const findings: Finding[] = []
+    for (const path of options.explore ?? []) {
+      const list = await optional(path, (v) => findingSchema.array().parse(v), '탐색 결과')
+      if (list) findings.push(...list)
+    }
+    const incidents = await loadIncidentFiles(config.incidentsDir, cwd)
+    const promoted = new Set(incidents.flatMap((f) => f.content.match(/F-[\w-]+-\d+/g) ?? []))
+    explore = { findings: [...new Map(findings.map((f) => [f.id, f])).values()], promoted }
+  }
+
   const report = evaluateGate(
     {
       thresholds: config.gate,
@@ -158,6 +180,7 @@ export async function gate(options: GateOptions): Promise<CommandResult> {
       ...(trace ? { trace } : {}),
       ...(impact ? { impact } : {}),
       ...(baseline !== undefined ? { baselineLineCoverage: baseline } : {}),
+      ...(explore ? { explore } : {}),
     },
     options.now,
   )

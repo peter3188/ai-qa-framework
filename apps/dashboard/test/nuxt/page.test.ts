@@ -79,6 +79,37 @@ describe('dashboard page', () => {
     expect(page.find('.callout').text()).toBe('실패 규칙: G2, G5')
   })
 
+  it('shows the latest black-box evaluation per policy with trends (track B6)', async () => {
+    serve()
+    const page = await mountPage()
+    const det = page.find('[data-testid="blackbox-deterministic"]')
+    expect(det.find('h3').text()).toContain('결정적 정책 (LLM 없음)')
+    const card = (label: string) =>
+      det.findAll('.metric').find((c) => c.find('dt').text() === label)
+    expect(card('탐지율')?.find('.value').text()).toBe('80.0%')
+    expect(card('대조군 확정 결함 (실행당)')?.find('.value').text()).toBe('0')
+    expect(card('재현율')?.find('.value').text()).toBe('73.0%')
+    expect(card('발견 (확정 / 의심 / 기획 확인)')?.find('.value').text()).toBe('40 / 6 / 3')
+    expect(card('비용')?.find('.value').text()).toBe('100분 · LLM 0회')
+    expect(det.find('[data-testid="blackbox-missed"]').text()).toBe('놓친 결함: F16')
+    // Two deterministic main evaluations (the feature-branch one is left out).
+    const charts = det.findAll('figure')
+    expect(charts).toHaveLength(3)
+    expect(charts[0]?.findAll('circle')).toHaveLength(2)
+    expect(charts[1]?.findAll('circle')).toHaveLength(1)
+
+    const llm = page.find('[data-testid="blackbox-llm"]')
+    expect(llm.find('h3').text()).toContain('LLM 정책 (로컬 모델)')
+    expect(llm.findAll('figure')).toHaveLength(0)
+    expect(page.find('.top nav').text()).toContain('블랙박스')
+  })
+
+  it('says so when no black-box evaluation is recorded', async () => {
+    serve({ ...INDEX, blackbox: undefined })
+    const page = await mountPage()
+    expect(page.find('#blackbox').text()).toContain('아직 기록된 블랙박스 평가가 없습니다')
+  })
+
   it('explains that there is no data before the first CI run', async () => {
     serve({ ...INDEX, runs: [] })
     const page = await mountPage()

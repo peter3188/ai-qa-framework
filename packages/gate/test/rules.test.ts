@@ -1,5 +1,6 @@
 import {
   defineQaConfig,
+  findingSchema,
   impactReportSchema,
   parseTestRunResult,
   traceReportSchema,
@@ -97,6 +98,8 @@ describe('evaluateGate — a good change', () => {
       'G8:skipped',
       'G9:passed',
       'G10:passed',
+      'G11:skipped',
+      'G12:skipped',
     ])
   })
 
@@ -599,5 +602,71 @@ describe('renderGateMarkdown', () => {
   it('shows warnings in the passing headline', () => {
     const ctx = context({ runs: [run('playwright', [{ name: 'x', flaky: true }])] })
     expect(renderGateMarkdown(evaluateGate(ctx))).toContain('## ✅ Quality Gate 통과 (경고 1)')
+  })
+})
+
+describe('G11–G12 black-box findings (track B6, warn)', () => {
+  const finding = (id: string, verdict: string, refs: string[] = ['REQ-008:AC2']) =>
+    findingSchema.parse({
+      id,
+      verdict,
+      title: `수량 100이 허용됨 ${id}`,
+      severity: 'sev3',
+      refs,
+      oracle: 'specification',
+      expected: '수량은 99 이하',
+      source: 'REQ-008:AC2',
+      actual: '100',
+      steps: ['장바구니에서 수량 100 입력'],
+      actions: [],
+      reproduction: { attempts: 3, reproduced: verdict === 'confirmed' ? 3 : 1 },
+      evidence: {},
+      url: 'http://localhost:3200/cart',
+    })
+  const explore = (findings: ReturnType<typeof finding>[], promoted: string[] = []) =>
+    context({ explore: { findings, promoted: new Set(promoted) } })
+
+  it('skips both rules without exploration results', () => {
+    expect(rule(context(), 'G11')).toMatchObject({ status: 'skipped', level: 'warn' })
+    expect(rule(context(), 'G12').summary).toBe('블랙박스 탐색 결과 없음 (qa gate --explore)')
+  })
+
+  it('G11 warns about confirmed findings only and never blocks the gate', () => {
+    const ctx = explore([
+      finding('F-r1-1', 'confirmed'),
+      finding('F-r1-2', 'suspected'),
+      finding('F-r1-3', 'spec-question', []),
+    ])
+    expect(rule(ctx, 'G11')).toMatchObject({
+      level: 'warn',
+      status: 'failed',
+      summary: '확정 결함 1건 (의심 1건 · 기획 확인 1건)',
+      details: ['F-r1-1 수량 100이 허용됨 F-r1-1 (REQ-008:AC2) — http://localhost:3200/cart'],
+    })
+    expect(evaluateGate(ctx).passed).toBe(true)
+    expect(rule(explore([finding('F-r1-2', 'suspected')]), 'G11')).toMatchObject({
+      status: 'passed',
+      summary: '확정 결함 없음 (의심 1건 · 기획 확인 0건)',
+    })
+    expect(rule(explore([finding('F-r1-3', 'spec-question', [])]), 'G11').details).toEqual([])
+  })
+
+  it('G12 lists confirmed findings no incident document mentions yet', () => {
+    const findings = [finding('F-r1-1', 'confirmed'), finding('F-r1-4', 'confirmed', [])]
+    expect(rule(explore(findings, ['F-r1-1']), 'G12')).toMatchObject({
+      status: 'failed',
+      summary: '전환 대기 1건 / 확정 2건',
+      details: [
+        'F-r1-4 수량 100이 허용됨 F-r1-4 — http://localhost:3200/cart → qa explore promote --finding F-r1-4',
+      ],
+    })
+    expect(rule(explore(findings, ['F-r1-1', 'F-r1-4']), 'G12')).toMatchObject({
+      status: 'passed',
+      summary: '확정 결함 2건 모두 장애 문서로 전환됨',
+    })
+    expect(rule(explore([finding('F-r1-2', 'suspected')]), 'G12')).toMatchObject({
+      status: 'passed',
+      summary: '확정 결함 없음',
+    })
   })
 })

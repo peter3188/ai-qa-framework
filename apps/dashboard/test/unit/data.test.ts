@@ -1,13 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   DataError,
+  evalPolicies,
+  evalTrend,
   loadIndex,
   loadRun,
   previousRun,
   selectRun,
+  ratePercent,
   trendRuns,
 } from '../../app/utils/data'
-import { INDEX, RUNS, snapshotOf } from '../fixtures/data'
+import { EVALS, INDEX, RUNS, snapshotOf } from '../fixtures/data'
 
 const httpError = (status: number) =>
   Object.assign(new Error(`HTTP ${status}`), { statusCode: status })
@@ -97,5 +100,33 @@ describe('trendRuns / previousRun', () => {
     expect(previousRun(INDEX, RUNS.oldestMain)).toBeUndefined()
     expect(previousRun(INDEX, RUNS.pr)).toBeUndefined()
     expect(previousRun({ ...INDEX, runs: [] }, RUNS.pr)).toBeUndefined()
+  })
+})
+
+describe('black-box evaluations (track B6)', () => {
+  it('lists policies with the deterministic baseline first', () => {
+    expect(evalPolicies(INDEX)).toEqual(['deterministic', 'llm'])
+    expect(evalPolicies({ ...INDEX, blackbox: [EVALS.llm] })).toEqual(['llm'])
+    expect(
+      evalPolicies({ ...INDEX, blackbox: [EVALS.llm, { ...EVALS.llm, policy: 'a' }] }),
+    ).toEqual(['a', 'llm'])
+    const old = { schemaVersion: INDEX.schemaVersion, updatedAt: INDEX.updatedAt, runs: INDEX.runs }
+    expect(evalPolicies(old)).toEqual([])
+  })
+
+  it('trends one policy of the default branch, oldest first', () => {
+    expect(evalTrend(INDEX, 'deterministic').map((e) => e.id)).toEqual(['49-1', '52-1'])
+    expect(evalTrend(INDEX, 'llm').map((e) => e.id)).toEqual(['51-1'])
+    expect(evalTrend(INDEX, 'deterministic', 'x').map((e) => e.id)).toEqual(['50-1'])
+    expect(evalTrend(INDEX, 'deterministic', 'main', 1).map((e) => e.id)).toEqual(['52-1'])
+    const old = { schemaVersion: INDEX.schemaVersion, updatedAt: INDEX.updatedAt, runs: INDEX.runs }
+    expect(evalTrend(old, 'deterministic')).toEqual([])
+  })
+
+  it('turns rates into percentages', () => {
+    expect(ratePercent(0.8)).toBe(80)
+    expect(ratePercent(0.9634)).toBe(96.3)
+    expect(ratePercent(0)).toBe(0)
+    expect(ratePercent(null)).toBeNull()
   })
 })
