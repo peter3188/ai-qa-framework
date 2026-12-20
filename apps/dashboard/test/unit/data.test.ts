@@ -107,9 +107,9 @@ describe('black-box evaluations (track B6)', () => {
   it('lists policies with the deterministic baseline first', () => {
     expect(evalPolicies(INDEX)).toEqual(['deterministic', 'llm'])
     expect(evalPolicies({ ...INDEX, blackbox: [EVALS.llm] })).toEqual(['llm'])
-    expect(evalPolicies({ ...INDEX, blackbox: [EVALS.llm, { ...EVALS.llm, policy: 'a' }] })).toEqual(
-      ['a', 'llm'],
-    )
+    expect(
+      evalPolicies({ ...INDEX, blackbox: [EVALS.llm, { ...EVALS.llm, policy: 'a' }] }),
+    ).toEqual(['a', 'llm'])
     const old = { schemaVersion: INDEX.schemaVersion, updatedAt: INDEX.updatedAt, runs: INDEX.runs }
     expect(evalPolicies(old)).toEqual([])
   })

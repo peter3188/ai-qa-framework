@@ -224,7 +224,10 @@ export async function dashboardPublishEval(options: {
   const read = async (path: string) => JSON.parse(await readFile(path, 'utf8')) as unknown
   const report = evalReportSchema.safeParse(await read(resolve(options.cwd, options.eval)))
   if (!report.success) {
-    return { exitCode: 1, stdout: `invalid eval report: ${report.error.issues[0]?.message ?? ''}\n` }
+    return {
+      exitCode: 1,
+      stdout: `invalid eval report: ${report.error.issues[0]?.message ?? ''}\n`,
+    }
   }
   const now = options.now ?? new Date()
   const summary = summarizeEval(report.data, { ...options.run, createdAt: now.toISOString() })

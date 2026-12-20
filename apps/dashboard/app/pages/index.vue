@@ -335,7 +335,9 @@ function onSelect(event: Event) {
               <p class="run-meta">
                 <span>{{ formatDateTime(b.latest.createdAt) }}</span>
                 <code>{{ shortSha(b.latest.sha) }}</code>
-                <a v-if="b.latest.url" :href="b.latest.url" rel="noopener noreferrer">평가 실행 보기</a>
+                <a v-if="b.latest.url" :href="b.latest.url" rel="noopener noreferrer"
+                  >평가 실행 보기</a
+                >
               </p>
               <dl class="metrics">
                 <MetricCard
