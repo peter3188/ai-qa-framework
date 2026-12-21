@@ -51,11 +51,11 @@ env:
   # Inputs with defaults, also for the TEMP push run.
   TARGET_REPO: ${{ inputs.repository || 'peter3188/first-birthday-games' }}
   TARGET_REF: ${{ inputs.ref || 'test/aqf-blackbox' }}
-  SERVE: ${{ inputs.serve || 'npx --yes http-server -c-1 -p 8080 -s .' }}
+  SERVE: ${{ inputs.serve || 'rm -rf /tmp/mut && cp -r . /tmp/mut && sed -i -e "s/maxlength=\"8\"/maxlength=\"9\"/" -e "s/\.trim()\.slice(0,8);/.trim().slice(0,9);/" -e "s/if(msg.length<2)/if(msg.length<1)/" /tmp/mut/index.html && npx --yes http-server -c-1 -p 8080 -s /tmp/mut' }}
   TARGET_URL: ${{ inputs.url || 'http://127.0.0.1:8080/' }}
   ENV_NAME: ${{ inputs.env || 'local' }}
-  REQ: ${{ github.event_name == 'push' && '' || inputs.req }}
-  MAX_STEPS: ${{ inputs.max_steps || '80' }}
+  REQ: ${{ github.event_name == 'push' && 'REQ-001,REQ-004' || inputs.req }}
+  MAX_STEPS: ${{ inputs.max_steps || '0' }}
 
 jobs:
   explore:
