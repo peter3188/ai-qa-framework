@@ -89,6 +89,21 @@ jobs:
           echo "::error::the target did not answer at $TARGET_URL"
           cat "$RUNNER_TEMP/serve.log"
           exit 1
+      - name: TEMP-DEBUG what the mutated page shows
+        run: |
+          cat > "$RUNNER_TEMP/peek.mjs" <<'JS'
+          import { chromium } from '@playwright/test'
+          const b = await chromium.launch(); const p = await b.newPage()
+          await p.goto('http://127.0.0.1:8080/'); await p.waitForLoadState('networkidle')
+          await p.getByRole('button', { name: '정하기', exact: true }).click()
+          await p.getByRole('textbox', { name: '닉네임' }).fill('가나다라마바사아자')
+          console.log('value=', await p.getByRole('textbox', { name: '닉네임' }).inputValue())
+          await p.getByRole('button', { name: '이 이름으로 할게요' }).click()
+          await p.waitForTimeout(800)
+          console.log((await p.locator('body').ariaSnapshot()).slice(0, 1500))
+          await b.close()
+          JS
+          cp "$RUNNER_TEMP/peek.mjs" ./peek.mjs && node peek.mjs; rm -f peek.mjs
       - name: qa explore run
         working-directory: target
         run: |
