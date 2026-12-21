@@ -54,8 +54,8 @@ env:
   SERVE: ${{ inputs.serve || 'npx --yes http-server -c-1 -p 8080 -s .' }}
   TARGET_URL: ${{ inputs.url || 'http://127.0.0.1:8080/' }}
   ENV_NAME: ${{ inputs.env || 'local' }}
-  REQ: ${{ github.event_name == 'push' && 'REQ-001,REQ-002,REQ-003,REQ-004,REQ-005' || inputs.req }}
-  MAX_STEPS: ${{ inputs.max_steps || '0' }}
+  REQ: ${{ github.event_name == 'push' && '' || inputs.req }}
+  MAX_STEPS: ${{ inputs.max_steps || '80' }}
 
 jobs:
   explore:
