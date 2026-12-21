@@ -23,7 +23,7 @@ on:
         default: main
       serve:
         description: 'Command that serves the target (run in its folder, in the background)'
-        default: npx --yes http-server -c-1 -p 8080 -s .
+        default: npx --yes http-server . -c-1 -p 8080 -s
       url:
         description: 'URL to wait for before exploring'
         default: http://127.0.0.1:8080/
@@ -51,10 +51,10 @@ env:
   # Inputs with defaults, also for the TEMP push run.
   TARGET_REPO: ${{ inputs.repository || 'peter3188/first-birthday-games' }}
   TARGET_REF: ${{ inputs.ref || 'test/aqf-blackbox' }}
-  SERVE: ${{ inputs.serve || 'rm -rf /tmp/mut && cp -r . /tmp/mut && sed -i -e "s/maxlength=\"8\"/maxlength=\"9\"/" -e "s/\.trim()\.slice(0,8);/.trim().slice(0,9);/" -e "s/if(msg.length<2)/if(msg.length<1)/" /tmp/mut/index.html && grep -o ''maxlength="9"\|slice(0,9)\|msg.length<1'' /tmp/mut/index.html && npx --yes http-server -c-1 -p 8080 -s /tmp/mut' }}
+  SERVE: ${{ inputs.serve || 'rm -rf /tmp/mut && cp -r . /tmp/mut && sed -i -e "s/maxlength=\"8\"/maxlength=\"9\"/" -e "s/\.trim()\.slice(0,8);/.trim().slice(0,9);/" -e "s/if(msg.length<2)/if(msg.length<1)/" /tmp/mut/index.html && grep -o ''maxlength="9"\|slice(0,9)\|msg.length<1'' /tmp/mut/index.html && npx --yes http-server /tmp/mut -c-1 -p 8080 -s' }}
   TARGET_URL: ${{ inputs.url || 'http://127.0.0.1:8080/' }}
   ENV_NAME: ${{ inputs.env || 'local' }}
-  REQ: ${{ github.event_name == 'push' && 'REQ-001' || inputs.req }}
+  REQ: ${{ github.event_name == 'push' && 'REQ-001,REQ-004' || inputs.req }}
   MAX_STEPS: ${{ inputs.max_steps || '0' }}
 
 jobs:
@@ -89,21 +89,6 @@ jobs:
           echo "::error::the target did not answer at $TARGET_URL"
           cat "$RUNNER_TEMP/serve.log"
           exit 1
-      - name: TEMP-DEBUG what the mutated page shows
-        run: |
-          cat > "$RUNNER_TEMP/peek.mjs" <<'JS'
-          import { chromium } from '@playwright/test'
-          const b = await chromium.launch(); const p = await b.newPage()
-          await p.goto('http://127.0.0.1:8080/'); await p.waitForLoadState('networkidle')
-          await p.getByRole('button', { name: '정하기', exact: true }).click()
-          await p.getByRole('textbox', { name: '닉네임' }).fill('가나다라마바사아자')
-          console.log('value=', await p.getByRole('textbox', { name: '닉네임' }).inputValue())
-          await p.getByRole('button', { name: '이 이름으로 할게요' }).click()
-          await p.waitForTimeout(800)
-          console.log((await p.locator('body').ariaSnapshot()).slice(0, 1500))
-          await b.close()
-          JS
-          cp "$RUNNER_TEMP/peek.mjs" ./peek.mjs && node peek.mjs; rm -f peek.mjs
       - name: qa explore run
         working-directory: target
         run: |
