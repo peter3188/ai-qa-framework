@@ -133,5 +133,7 @@ export function describeAction(action: BrowserAction, element?: PageElement): st
       return '새로고침'
     case 'wait':
       return `${action.for} 대기`
+    case 'waitFor':
+      return `${JSON.stringify(action.text)} 이(가) 보일 때까지 최대 ${Math.round(action.timeoutMs / 1000)}초 대기`
   }
 }

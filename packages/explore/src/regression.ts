@@ -67,6 +67,14 @@ function stepCode(step: SpecStep, vars: Readonly<Record<string, string>>): strin
   }
   if ('press' in step) return [`await page.keyboard.press(${str(step.press)})`]
   if ('reload' in step) return ['await page.reload()']
+  if ('waitFor' in step) {
+    const { text, timeoutMs } = step.waitFor
+    // Same view as the explorer: the aria snapshot, polled until the text shows.
+    const { code, regex } = patternCode(substitute(text, vars))
+    return [
+      `await expect.poll(() => snapshot(page), { timeout: ${timeoutMs} }).${regex ? 'toMatch' : 'toContain'}(${code})`,
+    ]
+  }
   return ['await page.goBack()']
 }
 

@@ -68,6 +68,26 @@ describe('renderRegressionSpec (track B5)', () => {
     expect(regressionSpecFile('INC-2026-007')).toBe('INC-2026-007.spec.ts')
   })
 
+  it('waits for a text the way the explorer does (a timed game round)', () => {
+    const spec = renderRegressionSpec(
+      {
+        ...ROW,
+        act: [
+          { waitFor: { text: '게임 끝', timeoutMs: 75_000 } },
+          { waitFor: { text: '/\\d+점/', timeoutMs: 1_000 } },
+        ],
+      },
+      META,
+    )
+    expect(syntaxErrors(spec)).toEqual([])
+    expect(spec).toContain(
+      'await expect.poll(() => snapshot(page), { timeout: 75000 }).toContain("게임 끝")',
+    )
+    expect(spec).toContain(
+      'await expect.poll(() => snapshot(page), { timeout: 1000 }).toMatch(new RegExp("\\\\d+점", ""))',
+    )
+  })
+
   it('covers every expectation kind with valid code', () => {
     const link = { role: 'link', url: '/orders/\\d', nth: 0 }
     const spec = renderRegressionSpec(

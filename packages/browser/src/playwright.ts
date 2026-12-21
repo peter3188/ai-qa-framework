@@ -3,6 +3,7 @@ import {
   fieldConstraintsSchema,
   hostOf,
   isHostAllowed,
+  namePatternOf,
   observationSchema,
   type ActionOutcome,
   type BrowserAction,
@@ -207,6 +208,19 @@ export function createPlaywrightDriver(options: PlaywrightDriverOptions = {}): B
       case 'reload':
         await p.reload({ waitUntil: 'domcontentloaded' })
         return
+      case 'waitFor': {
+        const pattern = namePatternOf(action.text)
+        const shows = (snapshot: string) =>
+          typeof pattern === 'string' ? snapshot.includes(pattern) : pattern.test(snapshot)
+        const deadline = Date.now() + action.timeoutMs
+        for (;;) {
+          if (shows(clean(await p.locator('body').ariaSnapshot()))) return
+          if (Date.now() >= deadline) {
+            throw new Error(`"${action.text}" did not show within ${action.timeoutMs} ms`)
+          }
+          await new Promise((resolve) => setTimeout(resolve, Math.min(500, action.timeoutMs)))
+        }
+      }
       case 'wait':
         if (action.for === 'dialog') {
           await p.waitForEvent('dialog', { timeout: settleTimeout }).catch(() => undefined)

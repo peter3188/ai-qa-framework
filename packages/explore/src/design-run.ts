@@ -131,6 +131,13 @@ function toAction(
     return { ok: true, actions: [{ action: { kind: 'press', key: step.press } }] }
   if ('reload' in step) return { ok: true, actions: [{ action: { kind: 'reload' } }] }
   if ('back' in step) return { ok: true, actions: [{ action: { kind: 'back' } }] }
+  if ('waitFor' in step) {
+    const { text, timeoutMs } = step.waitFor
+    return {
+      ok: true,
+      actions: [{ action: { kind: 'waitFor', text: substitute(text, vars), timeoutMs } }],
+    }
+  }
   const target =
     'click' in step ? step.click : 'clickTwice' in step ? step.clickTwice : step.fill.target
   const resolved = { ...target, ...(target.name ? { name: substitute(target.name, vars) } : {}) }

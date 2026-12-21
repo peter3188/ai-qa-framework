@@ -184,6 +184,7 @@ LLM 없이(B3) 수용 기준을 브라우저 검증으로 바꾸기 위해, REQ 
 
 - 기대 검사(명세 오라클): `textVisible`·`textHidden`·`valueEquals`·`urlMatches`·`elementState`·`countEquals`·`noChange`(실행 전후 값 비교)·`labeledValue`(용어→값, 예: 할인 → 3,000원)·`ordered`(숫자 순서). 일관성 오라클: `consistency.afterReload`·`afterBack`.
 - `unspecified.acceptedIf`: AC가 정하지 않은 입력(예: 소문자 쿠폰)을 화면이 **받아들이면** `spec-question`(기획 확인 필요), 거부하면(보수적 동작) 통과.
+- 단계: `navigate` · `click` · `clickTwice` · `fill` · `press` · `reload` · `back` · `waitFor: { text, timeoutMs }`. `waitFor`는 글자(또는 `/정규식/`)가 aria 스냅샷에 나타날 때까지 기다린다(기본 30초, 최대 5분). 한 판이 시간으로 끝나는 게임처럼 결과 화면이 늦게 나오는 흐름용이며, 재실행·회귀 스펙도 같은 방식으로 기다린다.
 - 실행: 행마다 데이터 초기화(`resetCommand`) → 새 브라우저 컨텍스트 → 준비 → 검증 단계 → 기대 검사. 실패한 행은 같은 방식으로 `maxReplayAttempts`번 다시 실행하고(LLM 없음), **모두 재현된 결정적 실패만 `confirmed`**(ADR-025). 확정된 행은 준비 단계를 하나씩 빼 보며 최소화한다.
 - 산출물(`.qa/explore/<run>/`): `design.md`(실행 전 설계표), `findings.json`, `results.json`(`[REQ-008:AC2] (explore) …` 형식 `TestRunResult` → `qa trace --results`), `report.md`, 실패 화면 스크린샷.
 - 탐색(explore) 모드의 결함도 같은 Replayer로 재실행한다. 기록된 행동의 `ref`는 낡았으므로 저장된 역할·이름 로케이터로 다시 찾고, 앞부분 행동을 잘라 가며(이분 탐색) 최소화한다.

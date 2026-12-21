@@ -85,7 +85,9 @@ export function actionSignature(
             ? action.key
             : action.kind === 'wait'
               ? action.for
-              : ''
+              : action.kind === 'waitFor'
+                ? action.text
+                : ''
   return [state, action.kind, target, detail].join('|')
 }
 

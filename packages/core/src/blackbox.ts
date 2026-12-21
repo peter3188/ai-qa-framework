@@ -302,6 +302,12 @@ export const browserActionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('back') }),
   z.object({ kind: z.literal('reload') }),
   z.object({ kind: z.literal('wait'), for: z.enum(['network-idle', 'dialog']) }),
+  /** Wait until `text` (plain, or `/regex/`) is in the page's aria snapshot, up to `timeoutMs`. */
+  z.object({
+    kind: z.literal('waitFor'),
+    text: z.string().min(1),
+    timeoutMs: z.number().int().positive().max(300_000),
+  }),
 ])
 
 /** How an action is stored for replay: the element as role + accessible name, not a ref. */

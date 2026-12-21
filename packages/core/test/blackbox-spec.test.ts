@@ -90,6 +90,21 @@ describe('requirementChecksSchema', () => {
     expect(bad({ expect: [{ textVisible: 'a', textHidden: 'b' }] })).toBe(false)
   })
 
+  it('waitFor: waits for a text with a default timeout of 30 s, at most 5 min', () => {
+    const parse = (waitFor: object) =>
+      requirementChecksSchema.safeParse({
+        version: 1,
+        checks: [{ ...scenario, act: [{ waitFor }] }],
+      })
+    const parsed = parse({ text: '게임 끝' })
+    expect(parsed.success && parsed.data.checks[0]).toMatchObject({
+      act: [{ waitFor: { text: '게임 끝', timeoutMs: 30_000 } }],
+    })
+    expect(parse({ text: '게임 끝', timeoutMs: 300_000 }).success).toBe(true)
+    expect(parse({ text: '게임 끝', timeoutMs: 300_001 }).success).toBe(false)
+    expect(parse({ text: '' }).success).toBe(false)
+  })
+
   it('needs exactly one of target/line for counts and target/pattern for noChange', () => {
     const ok = (e: object) => specExpectationSchema.safeParse(e).success
     expect(ok({ countEquals: { line: '- alert', min: 1 } })).toBe(true)

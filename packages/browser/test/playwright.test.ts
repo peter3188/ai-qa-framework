@@ -458,6 +458,28 @@ describe('act', () => {
   })
 })
 
+describe('waitFor', () => {
+  it('waits until the text shows (a timed game round ending)', async () => {
+    const { page, driver } = await openDriver()
+    page.rendering = ['- text: 남은 시간 2초', '- text: 남은 시간 1초']
+    page.snapshot = '- heading "게임 끝!" [level=2]'
+    const outcome = await driver.act({ kind: 'waitFor', text: '게임 끝', timeoutMs: 5_000 })
+    expect(outcome).toMatchObject({ ok: true })
+    expect(page.rendering).toEqual([])
+  })
+
+  it('accepts /regex/ and fails when the text does not show in time', async () => {
+    const { page, driver } = await openDriver()
+    page.snapshot = '- text: 12,345점'
+    expect(await driver.act({ kind: 'waitFor', text: '/\\d+,\\d+점/', timeoutMs: 500 })).toMatchObject({
+      ok: true,
+    })
+    const late = await driver.act({ kind: 'waitFor', text: '랭킹 등록 완료', timeoutMs: 300 })
+    expect(late.ok).toBe(false)
+    expect(late.error).toContain('"랭킹 등록 완료" did not show within 300 ms')
+  })
+})
+
 describe('settle after an action', () => {
   it('waits for requests the click started (a client-side log-in) before returning', async () => {
     const { page, driver } = await openDriver()
