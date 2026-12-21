@@ -22,7 +22,7 @@ on:
         description: 'Branch, tag or commit of the target'
         default: main
       serve:
-        description: 'Command that serves the target (run in its folder, in the background)'
+        description: 'Command that serves the target (run in its folder, in the background). http-server: path before the options'
         default: npx --yes http-server . -c-1 -p 8080 -s
       url:
         description: 'URL to wait for before exploring'
@@ -36,26 +36,23 @@ on:
       max_steps:
         description: 'Browser actions of the exploration after the design rows (0 = design rows only)'
         default: '60'
-  push: # TEMP: verification run before this workflow is on main (dispatch needs the default branch)
-    branches: [feature/explore-external-target]
 
 permissions:
   contents: read
 
 concurrency:
-  group: explore-target-${{ github.ref }}-${{ inputs.repository }}-${{ inputs.ref }}
+  group: explore-target-${{ inputs.repository }}-${{ inputs.ref }}
   cancel-in-progress: true
 
 env:
   NODE_VERSION: 24
-  # Inputs with defaults, also for the TEMP push run.
-  TARGET_REPO: ${{ inputs.repository || 'peter3188/first-birthday-games' }}
-  TARGET_REF: ${{ inputs.ref || 'test/aqf-blackbox' }}
-  SERVE: ${{ inputs.serve || 'rm -rf /tmp/mut && cp -r . /tmp/mut && sed -i -e "s/maxlength=\"8\"/maxlength=\"9\"/" -e "s/\.trim()\.slice(0,8);/.trim().slice(0,9);/" -e "s/if(msg.length<2)/if(msg.length<1)/" /tmp/mut/index.html && grep -o ''maxlength="9"\|slice(0,9)\|msg.length<1'' /tmp/mut/index.html && npx --yes http-server /tmp/mut -c-1 -p 8080 -s' }}
-  TARGET_URL: ${{ inputs.url || 'http://127.0.0.1:8080/' }}
-  ENV_NAME: ${{ inputs.env || 'local' }}
-  REQ: ${{ github.event_name == 'push' && 'REQ-001,REQ-004' || inputs.req }}
-  MAX_STEPS: ${{ inputs.max_steps || '0' }}
+  TARGET_REPO: ${{ inputs.repository }}
+  TARGET_REF: ${{ inputs.ref }}
+  SERVE: ${{ inputs.serve }}
+  TARGET_URL: ${{ inputs.url }}
+  ENV_NAME: ${{ inputs.env }}
+  REQ: ${{ inputs.req }}
+  MAX_STEPS: ${{ inputs.max_steps }}
 
 jobs:
   explore:
@@ -98,10 +95,7 @@ jobs:
       - name: Findings (report.md)
         if: always()
         working-directory: target
-        run: |
-          find .qa/explore -name report.md -exec cat {} + 2>/dev/null | head -400 || true
-          echo "TEMP-DEBUG serve.log:"; head -20 "$RUNNER_TEMP/serve.log" || true
-          echo "TEMP-DEBUG results:"; find .qa/explore -name results.json -exec cat {} + | head -c 6000 || true
+        run: find .qa/explore -name report.md -exec cat {} + 2>/dev/null | head -400 || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:
