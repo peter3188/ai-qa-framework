@@ -36,28 +36,38 @@ on:
       max_steps:
         description: 'Browser actions of the exploration after the design rows (0 = design rows only)'
         default: '60'
+  push: # TEMP: verification run before this workflow is on main (dispatch needs the default branch)
+    branches: [feature/explore-external-target]
 
 permissions:
   contents: read
 
 concurrency:
-  group: explore-target-${{ inputs.repository }}-${{ inputs.ref }}
+  group: explore-target-${{ github.ref }}-${{ inputs.repository }}-${{ inputs.ref }}
   cancel-in-progress: true
 
 env:
   NODE_VERSION: 24
+  # Inputs with defaults, also for the TEMP push run.
+  TARGET_REPO: ${{ inputs.repository || 'peter3188/first-birthday-games' }}
+  TARGET_REF: ${{ inputs.ref || 'test/aqf-blackbox' }}
+  SERVE: ${{ inputs.serve || 'npx --yes http-server -c-1 -p 8080 -s .' }}
+  TARGET_URL: ${{ inputs.url || 'http://127.0.0.1:8080/' }}
+  ENV_NAME: ${{ inputs.env || 'local' }}
+  REQ: ${{ github.event_name == 'push' && 'REQ-001,REQ-002,REQ-003,REQ-004,REQ-005' || inputs.req }}
+  MAX_STEPS: ${{ inputs.max_steps || '0' }}
 
 jobs:
   explore:
-    name: explore ${{ inputs.repository }}@${{ inputs.ref }}
+    name: explore target
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
         with:
-          repository: ${{ inputs.repository }}
-          ref: ${{ inputs.ref }}
+          repository: ${{ env.TARGET_REPO }}
+          ref: ${{ env.TARGET_REF }}
           path: target
           persist-credentials: false
       - uses: actions/setup-node@v5
@@ -70,23 +80,17 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Serve the target
         working-directory: target
-        env:
-          SERVE: ${{ inputs.serve }}
         run: |
           nohup bash -c "$SERVE" > "$RUNNER_TEMP/serve.log" 2>&1 &
           for _ in $(seq 1 60); do
-            curl -fsS -o /dev/null "${{ inputs.url }}" && exit 0
+            curl -fsS -o /dev/null "$TARGET_URL" && exit 0
             sleep 1
           done
-          echo "::error::the target did not answer at ${{ inputs.url }}"
+          echo "::error::the target did not answer at $TARGET_URL"
           cat "$RUNNER_TEMP/serve.log"
           exit 1
       - name: qa explore run
         working-directory: target
-        env:
-          ENV_NAME: ${{ inputs.env }}
-          REQ: ${{ inputs.req }}
-          MAX_STEPS: ${{ inputs.max_steps }}
         run: |
           args=(explore run --env "$ENV_NAME" --max-steps "$MAX_STEPS" --out .qa/explore --summary "$GITHUB_STEP_SUMMARY")
           [ -n "$REQ" ] && args+=(--req "$REQ")
