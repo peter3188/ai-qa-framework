@@ -471,7 +471,9 @@ describe('waitFor', () => {
   it('accepts /regex/ and fails when the text does not show in time', async () => {
     const { page, driver } = await openDriver()
     page.snapshot = '- text: 12,345점'
-    expect(await driver.act({ kind: 'waitFor', text: '/\\d+,\\d+점/', timeoutMs: 500 })).toMatchObject({
+    expect(
+      await driver.act({ kind: 'waitFor', text: '/\\d+,\\d+점/', timeoutMs: 500 }),
+    ).toMatchObject({
       ok: true,
     })
     const late = await driver.act({ kind: 'waitFor', text: '랭킹 등록 완료', timeoutMs: 300 })
