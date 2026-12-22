@@ -258,6 +258,10 @@ export function describeStep(step: SpecStep, vars: Readonly<Record<string, strin
   }
   if ('press' in step) return `${step.press} 키`
   if ('reload' in step) return '새로고침'
+  if ('waitFor' in step) {
+    const { text, timeoutMs } = step.waitFor
+    return `${JSON.stringify(substitute(text, vars))} 이(가) 보일 때까지 최대 ${Math.round(timeoutMs / 1000)}초 대기`
+  }
   return '뒤로 가기'
 }
 

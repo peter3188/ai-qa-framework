@@ -125,6 +125,7 @@ npm run qa -- explore eval --faults evals/blackbox/faults.yaml --repeat 3   # (�
 npm run qa -- dashboard publish --eval reports/explore-eval/eval.json --data qa-data --run-id <id> --sha <sha> --ref main   # (트랙 B6) 평가를 qa-data 이력(index.json blackbox)에 기록 → 대시보드 블랙박스 섹션
 npm run qa -- explore run --env <name> --policy llm --charter charters/sample-shop.md   # (트랙 B4) 로컬 LLM(Ollama, blackbox.llm.model)이 행동 선택. --judge unchecked|all: LLM 판단 오라클(최대 suspected)
 npm run qa -- explore stop <run-id>     # 실행 중인 탐색을 다음 단계에서 중지 · explore resume <run-id>: checkpoint에서 이어서
+gh workflow run explore-target.yml -f repository=<owner/repo> -f req=REQ-001   # 다른 저장소의 웹앱을 CI에서 띄워 블랙박스 검증 (대상에 qa.config.mjs + requirements/ 필요)
 ```
 
 ## 7. 하지 말 것

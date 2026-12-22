@@ -33,6 +33,16 @@ export const specStepSchema = z.union([
   z.strictObject({ press }),
   z.strictObject({ reload: z.literal(true) }),
   z.strictObject({ back: z.literal(true) }),
+  /**
+   * Wait until a text (or `/regex/`) shows on the page: a timed game round, a slow job. Fails the
+   * step when it does not show within `timeoutMs` (default 30 s, at most 5 min).
+   */
+  z.strictObject({
+    waitFor: z.strictObject({
+      text: z.string().min(1),
+      timeoutMs: z.number().int().positive().max(300_000).default(30_000),
+    }),
+  }),
 ])
 
 const countSpec = z

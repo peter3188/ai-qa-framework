@@ -1,0 +1,104 @@
+# Black-box exploration of a web app in ANOTHER repository (docs/blackbox-qa.md §12, track B6).
+#
+# The target repository declares its own test environment and requirements:
+#   qa.config.mjs        blackbox.environments (local URL only — §9) + optional budgets
+#   requirements/*.md    REQ documents with ```qa-checks``` blocks (§4.3.1)
+# This workflow checks it out next to the framework, starts it with `serve`, and runs
+# `qa explore run` from the target folder with the framework's CLI (no install in the target).
+#
+# Manual only: it runs the target's serve command, so only people with write access here can start
+# it, and the token is read-only. Never point `serve` at a production service: the environment the
+# target declares must be a local or staging URL, and §9 refuses production environments anyway.
+name: explore-target
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: 'Target repository (owner/name)'
+        required: true
+        default: peter3188/first-birthday-games
+      ref:
+        description: 'Branch, tag or commit of the target'
+        default: main
+      serve:
+        description: 'Command that serves the target (run in its folder, in the background). http-server: path before the options'
+        default: npx --yes http-server . -c-1 -p 8080 -s
+      url:
+        description: 'URL to wait for before exploring'
+        default: http://127.0.0.1:8080/
+      env:
+        description: 'blackbox environment name in the target qa.config'
+        default: local
+      req:
+        description: 'Requirement ids for design mode (comma separated; empty = exploration only)'
+        default: ''
+      max_steps:
+        description: 'Browser actions of the exploration after the design rows (0 = design rows only)'
+        default: '60'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: explore-target-${{ inputs.repository }}-${{ inputs.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24
+  TARGET_REPO: ${{ inputs.repository }}
+  TARGET_REF: ${{ inputs.ref }}
+  SERVE: ${{ inputs.serve }}
+  TARGET_URL: ${{ inputs.url }}
+  ENV_NAME: ${{ inputs.env }}
+  REQ: ${{ inputs.req }}
+  MAX_STEPS: ${{ inputs.max_steps }}
+
+jobs:
+  explore:
+    name: explore target
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.TARGET_REPO }}
+          ref: ${{ env.TARGET_REF }}
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Serve the target
+        working-directory: target
+        run: |
+          nohup bash -c "$SERVE" > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -fsS -o /dev/null "$TARGET_URL" && exit 0
+            sleep 1
+          done
+          echo "::error::the target did not answer at $TARGET_URL"
+          cat "$RUNNER_TEMP/serve.log"
+          exit 1
+      - name: qa explore run
+        working-directory: target
+        run: |
+          args=(explore run --env "$ENV_NAME" --max-steps "$MAX_STEPS" --out .qa/explore --summary "$GITHUB_STEP_SUMMARY")
+          [ -n "$REQ" ] && args+=(--req "$REQ")
+          node --disable-warning=ExperimentalWarning "$GITHUB_WORKSPACE/packages/cli/src/main.ts" "${args[@]}"
+      - name: Findings (report.md)
+        if: always()
+        working-directory: target
+        run: find .qa/explore -name report.md -exec cat {} + 2>/dev/null | head -400 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explore-target
+          path: target/.qa/explore/
+          retention-days: 14

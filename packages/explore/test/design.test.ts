@@ -222,5 +222,8 @@ describe('steps', () => {
     expect(describeStep({ navigate: '/cart' })).toBe('/cart 로 이동')
     expect(describeStep({ reload: true })).toBe('새로고침')
     expect(describeStep({ back: true })).toBe('뒤로 가기')
+    expect(describeStep({ waitFor: { text: '게임 끝', timeoutMs: 75_000 } })).toBe(
+      '"게임 끝" 이(가) 보일 때까지 최대 75초 대기',
+    )
   })
 })
