@@ -88,6 +88,17 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      # Plugin/dependency resolution from Maven Central failed transiently on 2026-12-21/24 while
+      # the same versions resolved in CI. Resolve once, with retries, before the measured steps.
+      - name: Resolve Gradle dependencies (retry on repository flakes)
+        working-directory: apps/sample-android
+        run: |
+          for i in 1 2 3; do
+            ./gradlew --no-daemon dependencies -q > /dev/null && exit 0
+            echo "::warning::Gradle resolution attempt $i failed; retrying in $((i * 30)) s"
+            sleep $((i * 30))
+          done
+          exit 1
       # Shadow mode and scope all run every declared step; the report only needs to exist.
       - name: Impact report (empty diff)
         run: npm run qa -- impact --base HEAD --head HEAD

@@ -166,7 +166,8 @@ jobs:
     name: mutation (stryker)
     needs: impact
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # A full run on main grew past 40 min (Dec 2026); the incremental cache below keeps it short.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -180,6 +181,17 @@ jobs:
         with:
           name: impact
           path: reports/impact
+      # Stryker incremental results (stryker.config.json incrementalFile) carried between runs:
+      # unchanged mutants are not re-tested. Saved under a new key every run; PRs restore main's.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            packages/*/reports/mutation/stryker-incremental.json
+            apps/*/reports/mutation/stryker-incremental.json
+          key: stryker-incremental-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            stryker-incremental-${{ github.ref_name }}-
+            stryker-incremental-main-
       # PRs mutate only the changed files (fast); pushes to main mutate everything.
       - name: qa run mutation
         run: npm run qa -- run mutation --platform npm --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}"
