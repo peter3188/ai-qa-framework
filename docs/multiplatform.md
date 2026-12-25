@@ -207,7 +207,7 @@ TypeScript로 작성되므로 파일 단위 변경 영향 분석·StrykerJS·lco
 |---|---|
 | Unity Personal 라이선스 활성화 실패·만료 (수동 활성화 중단, 2FA) | GameCI v4 방식(라이선스 파일 + 계정) 사용. 실패 시 Unity 잡만 "건너뜀"으로 보고하고 Gate는 다른 플랫폼으로 판정. 설정 가이드를 문서화 |
 | 에뮬레이터·시뮬레이터 E2E의 불안정성 | 재시도 1회 + nightly flaky 감지(Phase 9b-2)로 관리, 필요 시 격리 |
-| macOS 러너 동시 실행 제한(5개)·속도 | iOS 잡은 영향받을 때만 실행. 단위 테스트는 SwiftPM으로 시뮬레이터 없이 |
+| macOS 러너 동시 실행 제한(5개)·속도·미할당 | iOS 잡은 영향받을 때만 실행: `impact` 잡(ubuntu)이 `qa run --platform ios --dry-run`으로 미리 계획하고, 선택된 단계가 없으면 macOS 러너를 요청하지 않는다(잡 skipped → G0 통과). PR에서는 iOS 단위 테스트도 shadow가 아니라 영향 선택(enforce)을 쓴다. main push·nightly는 전체 실행. 단위 테스트는 SwiftPM으로 시뮬레이터 없이 |
 | Playwright Electron 지원이 실험적 | E2E 범위를 앱 실행·주요 흐름으로 제한하고, 로직은 Vitest 단위 테스트로 검증 |
 | iOS·Unity mutation 도구 성숙도 | iOS Muter는 선택 기능(기본 꺼짐), Unity는 G7 "해당 없음". Gate 판정에 쓰지 않음 |
 | 저장소 크기·CI 시간 증가 | 플랫폼별 영향 기반 실행, 캐시(Gradle·Unity Library·SwiftPM) 사용 |

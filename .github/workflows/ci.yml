@@ -21,6 +21,9 @@ env:
   # enforce: run only the selection. Set the repository variable IMPACT_MODE=enforce to switch.
   # Pushes to main always run everything.
   IMPACT_MODE: ${{ github.event_name == 'pull_request' && vars.IMPACT_MODE || 'shadow' }}
+  # iOS unit tests need a macOS runner, which is scarce and was often not acquired at all: PRs
+  # always use the impact selection for them, like Android/iOS E2E. Pushes to main run everything.
+  IOS_UNIT_MODE: ${{ github.event_name == 'pull_request' && 'enforce' || 'shadow' }}
 
 jobs:
   static:
@@ -60,6 +63,8 @@ jobs:
     name: impact (change analysis)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      ios: ${{ steps.ios.outputs.selected }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -79,6 +84,22 @@ jobs:
           # Dispatched runs on main (after an auto-merge) compare with the previous commit.
           BASE="${BASE:-$(git rev-parse HEAD~1)}"
           npm run qa -- impact --base "$BASE" --head HEAD --summary "$GITHUB_STEP_SUMMARY"
+      # macOS runners are scarce (docs/multiplatform.md §8): the ios job asks for one only when
+      # `qa run --platform ios` selects a step. Same plan as in the ios job itself.
+      - name: Plan iOS (qa run --dry-run)
+        id: ios
+        run: |
+          steps() {
+            local out
+            out=$(npm run -s qa -- run "$@" --platform ios --dry-run)
+            printf '%s\n' "$out"
+            [[ "${out%%$'\n'*}" == *' 0 step(s)' ]] && return 1 || return 0
+          }
+          if steps unit --mode "$IOS_UNIT_MODE" || steps e2e --mode enforce; then
+            echo "selected=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "selected=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: impact
@@ -284,6 +305,8 @@ jobs:
   ios:
     name: ios (swift · maestro)
     needs: impact
+    # Skipped (no macOS runner requested) when the change does not reach apps/sample-ios.
+    if: needs.impact.outputs.ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -311,7 +334,7 @@ jobs:
             [[ "${out%%$'\n'*}" == *' 0 step(s)' ]] && echo false || echo true
           }
           {
-            echo "unit=$(steps unit --mode "$IMPACT_MODE")"
+            echo "unit=$(steps unit --mode "$IOS_UNIT_MODE")"
             echo "e2e=$(steps e2e --mode enforce)"
           } >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/plan.txt"
@@ -320,7 +343,7 @@ jobs:
         run: xcodebuild -version && swift --version
       - name: qa run unit (Swift Testing + llvm-cov)
         if: steps.plan.outputs.unit == 'true'
-        run: npm run qa -- run unit --platform ios --mode "$IMPACT_MODE"
+        run: npm run qa -- run unit --platform ios --mode "$IOS_UNIT_MODE"
       - if: steps.plan.outputs.e2e == 'true'
         uses: actions/setup-java@v5
         with:
