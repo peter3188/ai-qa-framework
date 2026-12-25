@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>스터디룸 예약 — 예약 신청</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-page="reserve">
+    <main>
+      <h1>예약 신청</h1>
+      <nav><a href="my.html">내 예약</a></nav>
+      <form id="reserve" novalidate>
+        <label>예약자 이름 <input id="name" autocomplete="off" /></label>
+        <label>인원 <input id="people" inputmode="numeric" /></label>
+        <label>이용 시간 <input id="hours" inputmode="numeric" /></label>
+        <fieldset>
+          <legend>이용일</legend>
+          <label><input type="radio" name="day" value="weekday" checked /> 평일</label>
+          <label><input type="radio" name="day" value="weekend" /> 주말</label>
+        </fieldset>
+        <fieldset>
+          <legend>회원 구분</legend>
+          <label><input type="radio" name="member" value="general" checked /> 일반</label>
+          <label><input type="radio" name="member" value="student" /> 학생</label>
+        </fieldset>
+        <label>쿠폰 코드 <input id="coupon" autocomplete="off" /></label>
+        <button id="apply" type="button">쿠폰 적용</button>
+        <p id="coupon-msg" role="status"></p>
+        <dl>
+          <dt>결제 예정 금액</dt>
+          <dd id="price">-</dd>
+        </dl>
+        <div id="errors" role="alert"></div>
+        <button id="submit" type="submit">예약하기</button>
+      </form>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
