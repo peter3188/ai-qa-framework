@@ -75,7 +75,7 @@ jobs:
           explore run --env local --req REQ-001,REQ-002,REQ-003,REQ-004 --max-steps 0
           --out .qa/explore/design --summary "$GITHUB_STEP_SUMMARY"
       - name: qa explore run (free exploration)
-        if: matrix.id == 'none' && inputs.explore_steps != '0'
+        if: matrix.id == 'none' && (inputs.explore_steps || '60') != '0'
         working-directory: ${{ env.LAB }}
         continue-on-error: true
         env:
