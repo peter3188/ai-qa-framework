@@ -184,7 +184,10 @@ export function checkEnvironment(
       reasons.push(`${environment.name}: baseUrl에 계정 정보를 넣을 수 없습니다 (accounts 사용)`)
     }
   }
-  if (environment.login && !environment.accounts.some((a) => a.role === environment.login?.account)) {
+  if (
+    environment.login &&
+    !environment.accounts.some((a) => a.role === environment.login?.account)
+  ) {
     reasons.push(
       `${environment.name}: login.account "${environment.login.account}"이(가) accounts에 없습니다`,
     )

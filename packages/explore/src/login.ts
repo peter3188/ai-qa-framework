@@ -9,9 +9,7 @@ import {
 import { describeStep } from './design.ts'
 import { toAction } from './design-run.ts'
 
-export type LoginResult =
-  | { ok: true; steps: number }
-  | { ok: false; steps: number; reason: string }
+export type LoginResult = { ok: true; steps: number } | { ok: false; steps: number; reason: string }
 
 /** `{user}` / `{password}` in a log-in fill → the account's secret (an env variable name). */
 function withSecret(action: BrowserAction, step: SpecStep, account: TestAccount): BrowserAction {

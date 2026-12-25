@@ -91,9 +91,9 @@ describe('blackbox config', () => {
     expect(env({ accounts: [member], login }).login?.steps).toHaveLength(4)
     expect(() => env({ accounts: [member], login: { ...login, steps: [] } })).toThrow()
     expect(() => env({ accounts: [member], login: { ...login, extra: 1 } })).toThrow()
-    expect(checkEnvironment(env({ accounts: [member], login }), { denyHostPatterns: DENY }).ok).toBe(
-      true,
-    )
+    expect(
+      checkEnvironment(env({ accounts: [member], login }), { denyHostPatterns: DENY }).ok,
+    ).toBe(true)
     const missing = checkEnvironment(env({ login }), { denyHostPatterns: DENY })
     expect(missing).toEqual({
       ok: false,
