@@ -31,7 +31,10 @@ export const MUTANTS = {
     what: '할인 순서가 바뀜(1,000원을 먼저 빼고 학생 할인)',
     expect: ['REQ-003:AC2'],
     edits: [
-      ["  if (member === 'student') total = total * 0.7\n  if (hours >= 3) total -= 1000", "  if (hours >= 3) total -= 1000\n  if (member === 'student') total = total * 0.7"],
+      [
+        "  if (member === 'student') total = total * 0.7\n  if (hours >= 3) total -= 1000",
+        "  if (hours >= 3) total -= 1000\n  if (member === 'student') total = total * 0.7",
+      ],
     ],
   },
   M5: {
@@ -89,7 +92,13 @@ function apply(id, out) {
   }
   writeFileSync(file, code)
   const index = join(out, 'index.html')
-  writeFileSync(index, readFileSync(index, 'utf8').replace('<head>', `<head>\n    <meta name="aqf-mutant" content="${id}" />`))
+  writeFileSync(
+    index,
+    readFileSync(index, 'utf8').replace(
+      '<head>',
+      `<head>\n    <meta name="aqf-mutant" content="${id}" />`,
+    ),
+  )
 }
 
 if (process.argv[2] === '--list') {

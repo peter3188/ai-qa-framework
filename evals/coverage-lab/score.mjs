@@ -22,7 +22,9 @@ function load(id) {
   const findings = read(dir, 'findings.json').flat()
   const tests = read(dir, 'results.json').flatMap((r) => r.results.tests)
   const count = (status) => tests.filter((t) => t.status === status).length
-  const refs = (verdict) => [...new Set(findings.filter((f) => f.verdict === verdict).flatMap((f) => f.refs))]
+  const refs = (verdict) => [
+    ...new Set(findings.filter((f) => f.verdict === verdict).flatMap((f) => f.refs)),
+  ]
   return {
     ran: tests.length > 0,
     rows: tests.length,
@@ -47,9 +49,15 @@ out('## 블랙박스 커버리지 실험 (evals/coverage-lab)')
 out()
 out('### 원본 (결함 없음)')
 out()
-out(`- 검사 행 ${base.rows}개: 통과 ${base.passed} · 실패 ${base.failed} · 기타(미검증 등) ${base.other}`)
-out(`- 확정 ${base.confirmed.length} · 의심 ${base.suspected.length} ${baseOk ? '✅ 오탐 없음' : `❌ 오탐 ${[...base.confirmed, ...base.suspected].join(', ')}`}`)
-out(`- 기획 확인 필요: ${base.questions.join(', ') || '없음'} ${questionOk ? '✅ (소문자 쿠폰, 기대대로)' : '❌ REQ-003:AC3 기대'}`)
+out(
+  `- 검사 행 ${base.rows}개: 통과 ${base.passed} · 실패 ${base.failed} · 기타(미검증 등) ${base.other}`,
+)
+out(
+  `- 확정 ${base.confirmed.length} · 의심 ${base.suspected.length} ${baseOk ? '✅ 오탐 없음' : `❌ 오탐 ${[...base.confirmed, ...base.suspected].join(', ')}`}`,
+)
+out(
+  `- 기획 확인 필요: ${base.questions.join(', ') || '없음'} ${questionOk ? '✅ (소문자 쿠폰, 기대대로)' : '❌ REQ-003:AC3 기대'}`,
+)
 out()
 out('### 결함 사본')
 out()
@@ -65,7 +73,9 @@ for (const id of ids) {
   if (hit) detected += 1
   ok &&= hit
   const verdict = !r.ran ? '⚠️ 실행 결과 없음' : hit ? '✅ 검출' : '❌ 놓침'
-  out(`| ${id} | ${m.technique} | ${m.what} | ${m.expect.join(', ')} | ${r.confirmed.join(', ') || '—'}${extra.length ? ' (추가)' : ''} | ${verdict} |`)
+  out(
+    `| ${id} | ${m.technique} | ${m.what} | ${m.expect.join(', ')} | ${r.confirmed.join(', ') || '—'}${extra.length ? ' (추가)' : ''} | ${verdict} |`,
+  )
 }
 out()
 out(`**검출 ${detected}/${ids.length}**, 원본 오탐 ${baseOk ? 0 : '있음'}`)
