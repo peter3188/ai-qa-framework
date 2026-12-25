@@ -1,0 +1,122 @@
+# Black-box coverage experiment (evals/coverage-lab, docs/blackbox-qa.md §10.7).
+#
+# A made-up product (study-room booking) was specified in evals/coverage-lab/specs/, implemented in
+# site/ from that spec only, and turned into requirements/ with qa-checks. This workflow serves the
+# original and one copy per injected defect (mutants.mjs), runs `qa explore run` on each, and scores:
+# every defect must be confirmed on the REQ:AC it breaks, and the original must have no findings
+# except the planned spec-question. Manual: ~10 parallel jobs of a few minutes.
+name: coverage-lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      mutants:
+        description: 'Defect copies to run, JSON list (none = the original)'
+        default: '["none","M1","M2","M3","M4","M5","M6","M7","M8","M9","M10"]'
+      explore_steps:
+        description: 'Free exploration steps on the original (0 = skip)'
+        default: '60'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24
+  LAB: evals/coverage-lab
+
+jobs:
+  run:
+    name: run (${{ matrix.id }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(inputs.mutants || '["none","M1","M2","M3","M4","M5","M6","M7","M8","M9","M10"]') }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Use npm 11 (npm 10 arborist peer-set bug, see docs/architecture.md ADR-009)
+        run: npm install -g npm@11
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Serve ${{ matrix.id }}
+        env:
+          ID: ${{ matrix.id }}
+        run: |
+          node "$LAB/mutants.mjs" "$ID" "$RUNNER_TEMP/site"
+          # http-server: the folder must come before the options (-s takes no value).
+          nohup npx --yes http-server "$RUNNER_TEMP/site" -c-1 -p 8080 -s > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -fsS -o "$RUNNER_TEMP/index.html" http://127.0.0.1:8080/ && break
+            sleep 1
+          done
+          # Guard: the server must serve the defect copy, not the original.
+          if [ "$ID" = none ]; then
+            ! grep -q 'aqf-mutant' "$RUNNER_TEMP/index.html"
+          else
+            grep -q "name=\"aqf-mutant\" content=\"$ID\"" "$RUNNER_TEMP/index.html"
+          fi
+      - name: qa explore run (requirements)
+        working-directory: ${{ env.LAB }}
+        # Findings make the command exit 1; the score job decides.
+        continue-on-error: true
+        run: >-
+          node --disable-warning=ExperimentalWarning "$GITHUB_WORKSPACE/packages/cli/src/main.ts"
+          explore run --env local --req REQ-001,REQ-002,REQ-003,REQ-004 --max-steps 0
+          --out .qa/explore/design --summary "$GITHUB_STEP_SUMMARY"
+      - name: qa explore run (free exploration)
+        if: matrix.id == 'none' && (inputs.explore_steps || '60') != '0'
+        working-directory: ${{ env.LAB }}
+        continue-on-error: true
+        env:
+          STEPS: ${{ inputs.explore_steps || '60' }}
+          # The made-up service's test account, published in specs/study-room-booking.md §2.
+          # Not a secret; a real target keeps these in GitHub Secrets.
+          LAB_USER: tester
+          LAB_PASSWORD: pass1234
+        run: >-
+          node --disable-warning=ExperimentalWarning "$GITHUB_WORKSPACE/packages/cli/src/main.ts"
+          explore run --env local --max-steps "$STEPS" --out .qa/explore-free --summary "$GITHUB_STEP_SUMMARY"
+      - name: Findings (report.md)
+        if: always()
+        working-directory: ${{ env.LAB }}
+        run: find .qa -name report.md -exec cat {} + 2>/dev/null | head -300 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lab-${{ matrix.id }}
+          path: |
+            ${{ env.LAB }}/.qa/explore/
+            ${{ env.LAB }}/.qa/explore-free/
+          retention-days: 14
+
+  score:
+    name: score
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-lab-*
+          path: ${{ runner.temp }}/lab
+      - name: Rename artifact folders to defect ids
+        run: |
+          cd "$RUNNER_TEMP/lab"
+          for d in coverage-lab-*; do mv "$d" "${d#coverage-lab-}"; done
+          ls
+      - name: Score
+        run: node "$LAB/score.mjs" "$RUNNER_TEMP/lab" "$GITHUB_STEP_SUMMARY"
