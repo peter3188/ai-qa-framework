@@ -295,6 +295,23 @@ describe('G5: diff coverage', () => {
     expect(rule(covered, 'G5').status).toBe('passed')
   })
 
+  it('skips sources the impact config ignores (fixtures checked by their own workflow)', () => {
+    const diff = parseUnifiedDiff(
+      [
+        added(SRC, { 1: 'a' }),
+        added('evals/coverage-lab/site/app.js', { 1: 'export const price = 1' }),
+        added('evals/coverage-lab/score.mjs', { 1: 'console.log(1)' }),
+      ].join('\n'),
+    )
+    const base = { diff, coverage: coverageOf({ [SRC]: { 1: 1 } }), coverageWorkspaces: ['apps/web'] }
+    expect(rule(context(base), 'G5').status).toBe('failed')
+    const ignored = context({
+      ...base,
+      impactConfig: { ...config.impact, ignore: [...config.impact.ignore, 'evals/coverage-lab/**'] },
+    })
+    expect(rule(ignored, 'G5')).toMatchObject({ status: 'passed', summary: '100% (1/1줄)' })
+  })
+
   it('also notices Kotlin, Java, Swift and C# sources of projects without coverage', () => {
     const diff = parseUnifiedDiff(
       [

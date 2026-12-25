@@ -71,7 +71,7 @@
 - 구현(Phase 4): `packages/gate` + `qa gate`. 각 규칙의 판정 근거:
   - G3: 테스트 결과의 `@INC-*` 테스트가 skip/실패면 위반, 테스트 파일에서 `INC-` 참조가 지워지고 다른 곳에 다시 추가되지 않으면 위반
   - G4: PR에서 **추가된 줄**만 검사. `.only`는 항상 위반, `skip`/`skipIf`/`fixme`/`xit`는 같은 줄이나 바로 윗줄에 `#123` 또는 URL이 있어야 허용
-  - G5: `git diff -U0`의 추가 줄 중 lcov가 계측하는 줄만 분모. 측정 대상이 없으면(테스트·설정·문서만 변경) 통과
+  - G5: `git diff -U0`의 추가 줄 중 lcov가 계측하는 줄만 분모. 측정 대상이 없으면(테스트·설정·문서만 변경) 통과. 커버리지 리포트가 없는 워크스페이스의 소스 변경은 실패로 보되, `impact.ignore`에 든 파일(문서·자체 워크플로로 검증하는 평가 픽스처 등)은 제외한다 — 테스트를 선택하지 않는 파일에 커버리지를 요구하지 않기 위해서이며, 임계값(80%)은 그대로다
   - G6: 기준선은 `qa-data` 브랜치 `index.json`에서 `baseBranch`(기본 main)의 가장 최근 실행 중 커버리지가 있는 값(PR 실행 제외). CI가 `qa gate --baseline`으로 전달하며, 기록이 없으면 건너뜀. 아직 warn이며 error 승격은 임계값 변경이므로 별도 PR
   - G11·G12(트랙 B6): `qa gate --explore <findings.json>…`로 받은 탐색 결과만 본다. PR CI는 브라우저 탐색을 하지 않으므로, 입력은 PR 밖에서 돈 탐색(예: 테스트 환경에 대한 nightly `qa explore run`)의 `findings.json`이다. 입력이 없으면 둘 다 skipped. G11은 `confirmed` 판정 수(의심·기획 확인은 요약에만), G12는 `incidents/*.md` 어디에도 id가 없는 `confirmed` 결함(`qa explore promote`가 초안에 finding id를 적는다). 이 저장소의 `ci.yml`은 아직 입력을 주지 않는다 — 결함 주입 평가(sample-shop)의 확정 결함은 의도된 결함이라 G11 대상이 아니다. 둘 다 warn이며 error 승격은 이 문서와 함께 별도 PR(CLAUDE.md §7)
   - G7: PR에서 바뀐 소스 파일만 Stryker 실행 → PR이 추가한 줄의 mutant만 점수에 포함. 점수 = (Killed + Timeout) / (Killed + Timeout + Survived + NoCoverage). 컴파일/런타임 오류·Ignored 제외. 살아남은 mutant 상위 5개를 코멘트에 표시
