@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { designRowSchema, type FieldConstraints } from './blackbox-spec.ts'
+import { designRowSchema, specStepSchema, type FieldConstraints } from './blackbox-spec.ts'
 
 /*
  * Autonomous Black-box QA (docs/blackbox-qa.md, track B). Schemas, interfaces and the safety rules
@@ -23,6 +23,20 @@ const mutationRule = z
   .string()
   .regex(/^(POST|PUT|PATCH|DELETE) \/\S*$/, 'must look like "POST /api/login"')
 
+/**
+ * Log-in before exploring and before every replay (docs/blackbox-qa.md §3.2): steps in the
+ * `qa-checks` step language (§4.3.1). A fill value of exactly `{user}` or `{password}` becomes the
+ * account's secret, read from its environment variable at run time — never written to the config,
+ * the journal or a report.
+ */
+export const blackboxLoginSchema = z.strictObject({
+  /** `role` of one of the environment's `accounts`. */
+  account: z.string().min(1),
+  steps: z.array(specStepSchema).min(1),
+  /** Text (or `/regex/`) the page shows once logged in; checked after the steps when set. */
+  successText: z.string().min(1).optional(),
+})
+
 export const blackboxEnvironmentSchema = z.object({
   /** Referenced by `qa explore run --env <name>`. */
   name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'must be a lowercase slug, e.g. local-sample'),
@@ -37,6 +51,7 @@ export const blackboxEnvironmentSchema = z.object({
   /** A production environment is never explored (there is no override). */
   production: z.boolean().default(false),
   accounts: z.array(testAccountSchema).default([]),
+  login: blackboxLoginSchema.optional(),
   /**
    * Where `qa explore promote` writes regression specs for this environment, e.g. the e2e folder
    * of a repo-internal target. Default: `blackbox.regressionDir`.
@@ -106,6 +121,7 @@ export const blackboxConfigSchema = z.object({
 })
 
 export type TestAccount = z.output<typeof testAccountSchema>
+export type BlackboxLogin = z.output<typeof blackboxLoginSchema>
 export type BlackboxEnvironment = z.output<typeof blackboxEnvironmentSchema>
 export type BlackboxBudgets = z.output<typeof blackboxBudgetsSchema>
 export type BlackboxConfig = z.output<typeof blackboxConfigSchema>
@@ -167,6 +183,14 @@ export function checkEnvironment(
     if (url.username || url.password) {
       reasons.push(`${environment.name}: baseUrl에 계정 정보를 넣을 수 없습니다 (accounts 사용)`)
     }
+  }
+  if (
+    environment.login &&
+    !environment.accounts.some((a) => a.role === environment.login?.account)
+  ) {
+    reasons.push(
+      `${environment.name}: login.account "${environment.login.account}"이(가) accounts에 없습니다`,
+    )
   }
   const allowedHosts = [
     ...new Set([...(base ? [base] : []), ...environment.allowedHosts.map((h) => h.toLowerCase())]),

@@ -19,6 +19,7 @@ import {
   type Verdict,
 } from '@aqf/core'
 import { deterministicPolicy, type Policy } from './llm-policy.ts'
+import { logIn } from './login.ts'
 import { candidates, describeAction, type CandidateOptions } from './policy.ts'
 import { abstractState, actionSignature, inLoop } from './state.ts'
 
@@ -106,6 +107,8 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
 
   await journal({ type: 'start', at: at(), runId, environment: environment.name })
   await driver.open(environment)
+  // Before the trace starts: the trace would record the typed password (§9.3).
+  const login = await logIn(driver, environment)
   if (options.artifactPath) await driver.startTrace()
   const resumePath = resume?.url ? pathOf(resume.url) : undefined
   if (resumePath && resumePath !== '/') {
@@ -121,8 +124,12 @@ export async function explore(options: ExploreOptions): Promise<ExplorationRun> 
   let observation: Observation
 
   try {
+    if (!login.ok) {
+      stop = { reason: 'environment-error', detail: login.reason }
+      notVerified.set('login', { reason: 'environment-error', detail: login.reason })
+    }
     observation = await driver.observe()
-    for (;;) {
+    while (!stop) {
       const state = abstractState(observation)
       const newState = !states.has(state)
       states.set(state, {

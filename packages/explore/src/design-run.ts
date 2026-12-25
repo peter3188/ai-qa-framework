@@ -115,7 +115,8 @@ interface Execution {
 
 const failureKey = (r: OracleResult) => `${r.oracle}|${r.expected}`
 
-function toAction(
+/** One `qa-checks` step → browser actions on the current page (exported for the log-in). */
+export function toAction(
   step: SpecStep,
   vars: Readonly<Record<string, string>>,
   page: Observation,
