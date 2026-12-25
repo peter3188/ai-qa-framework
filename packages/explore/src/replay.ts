@@ -8,6 +8,7 @@ import type {
   ResolvedEnvironment,
 } from '@aqf/core'
 import type { Judge } from './explorer.ts'
+import { logIn } from './login.ts'
 
 /*
  * The Replayer (docs/blackbox-qa.md §5.3, §7, ADR-025, track B3): re-runs the recorded actions of
@@ -71,6 +72,8 @@ async function once(
   await driver.open(options.environment)
   let steps = 0
   try {
+    // The recording starts after the explorer's log-in, so a replay logs in the same way first.
+    if (!(await logIn(driver, options.environment)).ok) return { reproduced: false, steps }
     let page = await driver.observe()
     // A symptom already on the first page (after the reset) counts: page-load failures.
     const first = await judge.check({ before: null, action: null, outcome: null, after: page })

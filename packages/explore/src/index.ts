@@ -70,3 +70,4 @@ export {
   type ReplayResult,
 } from './replay.ts'
 export { regressionSpecFile, renderRegressionSpec, type RegressionSpecMeta } from './regression.ts'
+export { logIn, type LoginResult } from './login.ts'

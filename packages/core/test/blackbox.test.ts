@@ -76,6 +76,31 @@ describe('blackbox config', () => {
     )
   })
 
+  it('declares a log-in with qa-checks steps for one of the accounts', () => {
+    const member = { role: 'member', user: 'QA_USER', password: 'QA_PASSWORD' }
+    const login = {
+      account: 'member',
+      steps: [
+        { navigate: '/' },
+        { fill: { target: { role: 'textbox', name: '아이디' }, value: '{user}' } },
+        { fill: { target: { role: 'textbox', name: '비밀번호' }, value: '{password}' } },
+        { click: { role: 'button', name: '로그인' } },
+      ],
+      successText: '예약 신청',
+    }
+    expect(env({ accounts: [member], login }).login?.steps).toHaveLength(4)
+    expect(() => env({ accounts: [member], login: { ...login, steps: [] } })).toThrow()
+    expect(() => env({ accounts: [member], login: { ...login, extra: 1 } })).toThrow()
+    expect(checkEnvironment(env({ accounts: [member], login }), { denyHostPatterns: DENY }).ok).toBe(
+      true,
+    )
+    const missing = checkEnvironment(env({ login }), { denyHostPatterns: DENY })
+    expect(missing).toEqual({
+      ok: false,
+      reasons: ['local: login.account "member"이(가) accounts에 없습니다'],
+    })
+  })
+
   it('accepts mutation rules only as "METHOD /path"', () => {
     expect(env({ allowMutations: ['POST /api/login'] }).allowMutations).toEqual(['POST /api/login'])
     for (const bad of ['GET /api/x', 'POST api/login', 'post /a', 'POST']) {
