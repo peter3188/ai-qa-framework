@@ -136,6 +136,7 @@ modules: {
 ### 4.4 CI
 
 - 플랫폼 잡은 `qa run … --platform <name>`으로 자기 플랫폼만 실행한다. npm 잡은 `--platform npm`. `--platform`이 없으면 전부 실행한다(로컬 기본값).
+- 워크스페이스 단위로 나눌 때는 `--workspace <dir,…>`(npm 워크스페이스 또는 `projects` 폴더)로 계획을 좁힌다. shadow unit의 루트 단계(`npm run test:unit`)는 선택한 워크스페이스마다 나뉜다. 모르는 이름은 오류. `--list-workspaces`는 계획이 실행될 워크스페이스를 JSON 배열로 출력하고 아무것도 실행하지 않는다 — CI matrix 입력용(예: 전체 mutation을 워크스페이스별 잡으로 병렬 실행).
 - `qa run … --dry-run`은 실행 계획(`N step(s)`)만 출력한다. CI는 이것으로 JDK·에뮬레이터 같은 무거운 준비를 건너뛸지 정한다.
 - Android는 별도 `android.yml` 대신 `ci.yml`의 `android` 잡으로 두었다. quality-gate가 같은 실행의 `needs`로 결과를 받아야 G0·G2가 한 번에 판정되기 때문이다(워크플로를 나누면 다른 실행의 artifact를 기다려야 함). iOS·Unity도 같은 방식을 따른다.
 - 각 워크플로는 `qa impact` 결과에서 자기 플랫폼이 영향받았을 때만 무거운 작업(에뮬레이터·시뮬레이터·Unity)을 실행한다.

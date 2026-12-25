@@ -13,7 +13,15 @@ import {
   createSwiftPackageGraphReader,
   selectModules,
 } from '@aqf/impact'
-import { createProcessRunner, planMutation, planRun, type RunMode, type Step } from '@aqf/runner'
+import {
+  createProcessRunner,
+  filterSteps,
+  planMutation,
+  planRun,
+  stepWorkspaces,
+  type RunMode,
+  type Step,
+} from '@aqf/runner'
 import { loadQaConfig } from '../config.ts'
 import { readImpactReport } from './impact.ts'
 import type { CommandResult } from './req-lint.ts'
@@ -30,6 +38,13 @@ export interface RunOptions {
    * (`android`, `ios`, …). Unset = everything. Lets each CI job run only what its runner can build.
    */
   platforms?: readonly string[]
+  /**
+   * Only these workspaces (repository-relative dirs, npm or qa.config `projects`): one CI matrix
+   * job per workspace. Unknown names are an error.
+   */
+  workspaces?: readonly string[]
+  /** Print the workspaces the plan runs in as a JSON array (a CI matrix) and run nothing. */
+  listWorkspaces?: boolean
   /** Print the plan (`N step(s)` and the steps) without running anything. */
   dryRun?: boolean
   runner?: ProcessRunner
@@ -171,6 +186,21 @@ export async function runTests(options: RunOptions): Promise<CommandResult> {
   const projects = config.projects.filter((p) => wants(p.platform))
   const graphs = await readModuleGraphs(options.cwd, projects)
   steps.push(...declaredSteps(projects, report, options, { graphs, ignore: config.impact.ignore }))
+  const npmDirs = [
+    ...new Set([...report.unit.projects, ...report.e2e.projects].map((p) => p.dir)),
+  ]
+  const known = { npm: npmDirs, all: [...npmDirs, ...config.projects.map((p) => p.dir)] }
+  if (options.workspaces) {
+    try {
+      const narrowed = filterSteps(steps, options.workspaces, known)
+      steps.splice(0, steps.length, ...narrowed)
+    } catch (error) {
+      return { exitCode: 1, stdout: `${(error as Error).message}\n` }
+    }
+  }
+  if (options.listWorkspaces) {
+    return { exitCode: 0, stdout: `${JSON.stringify(stepWorkspaces(steps, known.npm))}\n` }
+  }
   const runner = options.runner ?? createProcessRunner()
   const mode =
     options.kind === 'mutation' ? `${options.scope ?? 'changed'} scope` : `${options.mode} mode`

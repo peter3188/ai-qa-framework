@@ -252,6 +252,42 @@ describe('qa run', () => {
       expect(result.stdout).toContain('(got windows)')
     })
 
+    it('--workspace narrows the plan; the shadow root step is split per npm workspace', async () => {
+      const { calls, runner } = recorder()
+      const options = {
+        cwd,
+        kind: 'unit' as const,
+        impact: 'reports/impact/impact.json',
+        mode: 'shadow' as const,
+        runner,
+      }
+      await runTests({ ...options, workspaces: ['apps/android'] })
+      expect(calls).toEqual(['/apps/android: sh -c gradle test'])
+      calls.length = 0
+      await runTests({ ...options, workspaces: ['packages/lib'] })
+      expect(calls).toEqual(['/packages/lib: npm run test:unit'])
+    })
+
+    it('--workspace rejects a name that is not a workspace', async () => {
+      const result = await run(['run', 'unit', '--workspace', 'packages/lib,packages/nope'], cwd)
+      expect(result.exitCode).toBe(1)
+      expect(result.stdout).toContain('unknown workspace packages/nope')
+    })
+
+    it('--list-workspaces prints the planned workspaces as JSON and runs nothing', async () => {
+      await writeFile(
+        join(cwd, 'packages/lib/stryker.config.json'),
+        JSON.stringify({ mutate: ['src/**/*.ts'] }),
+      )
+      const result = await run(['run', 'mutation', '--scope', 'all', '--list-workspaces'], cwd)
+      expect(result).toEqual({ exitCode: 0, stdout: '["packages/lib"]\n' })
+      const narrowed = await run(
+        ['run', 'unit', '--workspace', 'apps/android/', '--list-workspaces'],
+        cwd,
+      )
+      expect(narrowed.stdout).toBe('["apps/android"]\n')
+    })
+
     it('passes --platform and --dry-run from the command line', async () => {
       const result = await run(['run', 'e2e', '--platform', 'android', '--dry-run'], cwd)
       expect(result).toEqual({ exitCode: 0, stdout: 'e2e: shadow mode, 0 step(s)\n' })
