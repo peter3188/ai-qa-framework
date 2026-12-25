@@ -94,3 +94,41 @@ export function planMutation(report: ImpactReport, options: MutationPlanOptions)
     ]
   })
 }
+
+export interface KnownWorkspaces {
+  /** npm workspaces (the root step of a shadow unit run is split over these). */
+  npm: readonly string[]
+  /** Every workspace a step may run in: npm workspaces and qa.config `projects` dirs. */
+  all: readonly string[]
+}
+
+/** The root step (`cwd: '.'`, e.g. shadow `npm run test:unit`) as one step per npm workspace. */
+function expandRoot(step: Step, npm: readonly string[]): Step[] {
+  if (step.cwd !== '.') return [step]
+  const kind = step.label.split(':')[0] ?? 'run'
+  return npm.map((dir) => ({ ...step, cwd: dir, label: `${kind}: ${dir} (all)` }))
+}
+
+/**
+ * Narrows a plan to some workspaces, so CI can run one matrix job per workspace (`qa run
+ * --workspace`). Order stays the plan's. A selected workspace with nothing planned gives no step;
+ * a name that is not a workspace is an error (a typo would otherwise run nothing and pass).
+ */
+export function filterSteps(
+  steps: readonly Step[],
+  workspaces: readonly string[],
+  known: KnownWorkspaces,
+): Step[] {
+  const unknown = workspaces.filter((w) => !known.all.includes(w))
+  if (unknown.length > 0) {
+    throw new Error(`unknown workspace ${unknown.join(', ')} (known: ${known.all.join(', ')})`)
+  }
+  return steps
+    .flatMap((step) => expandRoot(step, known.npm))
+    .filter((step) => workspaces.includes(step.cwd))
+}
+
+/** The workspaces a plan runs in, in plan order and once each (`qa run --list-workspaces`). */
+export function stepWorkspaces(steps: readonly Step[], npm: readonly string[]): string[] {
+  return [...new Set(steps.flatMap((step) => expandRoot(step, npm)).map((step) => step.cwd))]
+}

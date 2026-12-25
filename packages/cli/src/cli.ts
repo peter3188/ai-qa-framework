@@ -29,8 +29,8 @@ Usage:
   qa impact [--base origin/main] [--head HEAD] [--out reports/impact] [--summary <file>]
   qa impact verify --impact <impact.json> --vitest <report.json>... --playwright <report.json>...
            [--out reports/impact] [--summary <file>] [--strict]
-  qa run unit|e2e --impact <impact.json> [--mode shadow|enforce] [--platform npm,android,…] [--dry-run]
-  qa run mutation --impact <impact.json> [--scope changed|all] [--platform npm,android,…] [--dry-run]
+  qa run unit|e2e --impact <impact.json> [--mode shadow|enforce] [--platform npm,android,…] [--workspace <dir,…>] [--list-workspaces] [--dry-run]
+  qa run mutation --impact <impact.json> [--scope changed|all] [--platform npm,android,…] [--workspace <dir,…>] [--list-workspaces] [--dry-run]
   qa gate --vitest <report.json>... --playwright <report.json>... --lcov <lcov.info>...
           [--trace <trace.json>] [--impact <impact.json>] [--jobs <json>] [--base <sha>]
           [--mutation <mutation.json>...] [--out reports/gate] [--summary <file>] [--run-url <url>]
@@ -134,6 +134,8 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
       mode: { type: 'string', default: 'shadow' },
       platform: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
+      workspace: { type: 'string' },
+      'list-workspaces': { type: 'boolean', default: false },
       env: { type: 'string' },
       'max-steps': { type: 'string' },
       policy: { type: 'string' },
@@ -202,8 +204,14 @@ export async function run(argv: readonly string[], cwd: string): Promise<Command
 
   const platforms = values.platform?.split(',').map((p) => p.trim())
   const badPlatform = platforms?.find((p) => p !== 'npm' && !platformSchema.safeParse(p).success)
+  const workspaces = values.workspace
+    ?.split(',')
+    .map((w) => w.trim().replace(/\/+$/, ''))
+    .filter((w) => w !== '')
   const runSelection = {
     ...(platforms ? { platforms } : {}),
+    ...(workspaces ? { workspaces } : {}),
+    listWorkspaces: values['list-workspaces'],
     dryRun: values['dry-run'],
   }
 
