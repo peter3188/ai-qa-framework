@@ -115,6 +115,7 @@
 | 요구사항 | 기존 `requirements/REQ-xxx.md` | `components`는 블랙박스에서 무시. 대신 선택 필드 `entry`(시작 경로)·`pages`(관련 경로 패턴)를 추가 |
 | 기획서 | `specs/*.md` (자유 형식 Markdown) | PDF·Figma 등은 사람이 Markdown으로 옮기는 것을 v1 계약으로 함. 기획서 문장은 **기대값 후보**로만 쓰고, 확정 판정은 REQ AC에 연결된 것만(§5.3) |
 | 테스트 계정 | 환경변수 이름 참조 `accounts: [{ role: 'member', user: 'QA_MEMBER_USER', password: 'QA_MEMBER_PASSWORD' }]` | 값은 설정·로그·리포트에 남기지 않음. 입력할 때 드라이버가 마스킹 |
+| 로그인 절차 | `login: { account: 'member', steps: [...qa-checks 단계], successText: '…' }`. 입력값 `{user}`·`{password}`가 계정의 비밀값으로 바뀜 | 자유 탐색 시작 전과 결함 재실행(Replayer) 전마다 실행. trace 시작 **전**에 해서 trace에 비밀번호가 남지 않음. 실패하면 `environment-error`로 멈춤. 설계 모드 행은 자기 `setup`을 씀 |
 | 차터 | `charters/*.md` 또는 CLI 인자 | 탐색 세션의 목적·범위·시간 상자(SBTM). 없으면 REQ에서 자동 생성 |
 | 예산 | `blackbox.budgets` + CLI 덮어쓰기 | §4.5 |
 
