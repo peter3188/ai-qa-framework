@@ -95,6 +95,35 @@ describe('evaluateExpectations', () => {
     expect(one({ countEquals: { line: '- alert', min: 2 } })?.passed).toBe(false)
   })
 
+  it('counts and finds targets the explorer cannot act on (headings …) from the snapshot', () => {
+    const list = [
+      '- heading "내 예약" [level=1]',
+      '- list:',
+      '  - listitem:',
+      '    - heading "예약 R-1" [level=2]',
+      '  - listitem:',
+      '    - heading "예약 R-2" [level=2]',
+      '    - heading "예약 \\"R-3\\"" [level=2]',
+      '- button "로그인" [disabled]',
+    ].join('\n')
+    const reservations = { role: 'heading', name: '/^예약 R-\\d+$/', nth: 0 }
+    expect(one({ countEquals: { target: reservations, count: 2 } }, page(list))?.passed).toBe(true)
+    expect(one({ countEquals: { target: reservations, count: 1 } }, page(list))).toMatchObject({
+      passed: false,
+      actual: 'heading "/^예약 R-\\d+$/" 2개 (http://shop/cart)',
+    })
+    expect(
+      one({ countEquals: { target: { role: 'heading', name: '예약 "R-3"', nth: 0 }, count: 1 } }, page(list))
+        ?.passed,
+    ).toBe(true)
+    const title = { role: 'heading', name: '내 예약', nth: 0 }
+    expect(one({ elementState: { target: title, state: 'present' } }, page(list))?.passed).toBe(true)
+    expect(one({ elementState: { target: title, state: 'absent' } }, page(CART))?.passed).toBe(true)
+    // Not among the observed elements either: the state comes from the snapshot's [disabled].
+    const login = { role: 'button', name: '로그인', nth: 0 }
+    expect(one({ elementState: { target: login, state: 'disabled' } }, page(list))?.passed).toBe(true)
+  })
+
   it('noChange compares the page before and after the step under test', () => {
     const before = page(CART.replace('3개', '5개'))
     expect(one({ noChange: { pattern: '/(\\d+)개/' } }, page(CART), page(CART))?.passed).toBe(true)

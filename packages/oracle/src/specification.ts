@@ -7,6 +7,7 @@ import {
   type Observation,
   type OracleResult,
   type SpecExpectation,
+  type SpecTarget,
 } from '@aqf/core'
 
 /*
@@ -60,6 +61,40 @@ export function labeledValue(snapshot: string, label: string): string | undefine
   return undefined
 }
 
+// `- role "name" [attr]…` — one element line of Playwright's aria snapshot.
+const NODE_LINE = /^\s*- ([a-z]+)(?: "((?:[^"\\]|\\.)*)")?((?: \[[^\]]*\])*)/
+
+interface SnapshotNode {
+  role: string
+  name: string
+  disabled: boolean
+}
+
+/**
+ * Every element line of the snapshot (headings, list items, cells …). The observation's
+ * `elements` hold only what the explorer can act on, so a heading target never matched there.
+ */
+export function snapshotNodes(snapshot: string): SnapshotNode[] {
+  return snapshot.split('\n').flatMap((raw) => {
+    const match = NODE_LINE.exec(unquoteAriaLine(raw))
+    if (!match?.[1]) return []
+    let name = match[2] ?? ''
+    try {
+      name = JSON.parse(`"${name}"`) as string
+    } catch {
+      // keep the raw text
+    }
+    return [{ role: match[1], name, disabled: (match[3] ?? '').includes('[disabled]') }]
+  })
+}
+
+/** Elements matching a target: the acted-on elements first, the snapshot when there are none. */
+function elementsFor(after: Observation, target: SpecTarget) {
+  const acted = matchingElements(after.elements, target)
+  if (acted.length > 0 || target.url !== undefined) return acted
+  return matchingElements(snapshotNodes(after.snapshot), target)
+}
+
 const numberOf = (text: string) => Number(text.replaceAll(/[,\s]/g, ''))
 
 function firstMatch(text: string, pattern: string): string | undefined {
@@ -111,7 +146,7 @@ function check(expectation: SpecExpectation, ctx: ExpectationContext): Check {
   }
   if ('elementState' in expectation) {
     const { target, state } = expectation.elementState
-    const element = matchingElements(after.elements, target)[target.nth]
+    const element = elementsFor(after, target)[target.nth]
     const actual = element ? (element.disabled ? 'disabled' : 'enabled') : 'absent'
     const passed =
       state === 'present'
@@ -128,7 +163,7 @@ function check(expectation: SpecExpectation, ctx: ExpectationContext): Check {
   if ('countEquals' in expectation) {
     const { target, line, count, min } = expectation.countEquals
     const n = target
-      ? matchingElements(after.elements, target).length
+      ? elementsFor(after, target).length
       : after.snapshot.split('\n').filter((l) => new RegExp(s(line ?? '')).test(l)).length
     const what = target ? describeTarget(target) : `줄 ~ ${line ?? ''}`
     return {
