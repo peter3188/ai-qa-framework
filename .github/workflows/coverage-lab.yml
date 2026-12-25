@@ -8,8 +8,6 @@
 name: coverage-lab
 
 on:
-  push: # TEMP: remove before review
-    branches: [feature/blackbox-coverage-lab]
   workflow_dispatch:
     inputs:
       mutants:

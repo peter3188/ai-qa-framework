@@ -17,9 +17,9 @@
 
 ## 2. 저장소 상태
 
-- 진행 상태의 기준은 `docs/roadmap.md` "한눈에 보기" 표다. 2026-12-20 기준:
+- 진행 상태의 기준은 `docs/roadmap.md` "한눈에 보기" 표다. 2026-12-25 기준:
   - 완료: Phase 0–10(요구사항·추적성, 변경 영향 분석, Quality Gate G0–G10, mutation, 로컬 LLM testgen, 장애 회귀, 대시보드, CLI v0.1.0·`qa.yml`, 위험도 기반 자동 머지, 멀티 플랫폼 어댑터), 트랙 A Phase 11(Android)·12(iOS)·14(Electron·React Native), 트랙 B B0–B3, B4(로컬 LLM 탐색 정책, 기본은 결정적), B5(결함 → 장애 초안·회귀 스펙)
-  - 진행 중: 트랙 B B6(nightly 평가 기록·대시보드 블랙박스 섹션·G11/G12 warn)
+  - 구현 완료·DoD 대기: 트랙 B B6(nightly 평가 기록·대시보드 블랙박스 섹션·G11/G12 warn, 외부 저장소 대상 `explore-target`). DoD는 nightly 2주(2027-01-03 무렵)
   - 보류: Phase 13 Unity(Unity 계정·Secrets 없음, 재개 조건은 roadmap), B6의 `playwright-mcp` 어댑터
 - 기존 Unity 게임 저장소(`Apartment_survival`)와는 분리되어 있다(`docs/architecture.md` §1.3 결정 A).
   그 저장소의 파일은 이 프레임워크 작업에서 수정하지 않는다.
@@ -50,6 +50,7 @@ apps/sample-react-native   # Phase 14b, Expo. 자체 lockfile을 가진 선언 �
 apps/sample-shop  # (트랙 B2) 결함 주입 블랙박스 평가용 SUT. 결함은 evals/blackbox/faults.yaml, 기본은 모두 꺼짐
 packages/browser · explore · oracle   # (트랙 B1) 블랙박스 QA. 서로 import 금지, 조립은 cli
 evals/blackbox     # (트랙 B2) 결함 카탈로그·라벨
+evals/coverage-lab # 처음 보는 기획서 → 앱 → REQ → 결함 10개 커버리지 실험 (coverage-lab.yml, docs/blackbox-qa.md §10.7)
 charters/          # (트랙 B4) SBTM 탐색 차터 (--charter). specs/(기획서)는 예정
 packages/*        # core, requirements, impact, testgen, runner, gate, incidents, cli
                   # 루트 package.json `workspaces`: packages/*는 자동, apps는 명시 목록이다 — 새 npm 앱은 이 목록에 추가한다
@@ -125,6 +126,7 @@ npm run qa -- explore eval --faults evals/blackbox/faults.yaml --repeat 3   # (�
 npm run qa -- dashboard publish --eval reports/explore-eval/eval.json --data qa-data --run-id <id> --sha <sha> --ref main   # (트랙 B6) 평가를 qa-data 이력(index.json blackbox)에 기록 → 대시보드 블랙박스 섹션
 npm run qa -- explore run --env <name> --policy llm --charter charters/sample-shop.md   # (트랙 B4) 로컬 LLM(Ollama, blackbox.llm.model)이 행동 선택. --judge unchecked|all: LLM 판단 오라클(최대 suspected)
 npm run qa -- explore stop <run-id>     # 실행 중인 탐색을 다음 단계에서 중지 · explore resume <run-id>: checkpoint에서 이어서
+gh workflow run coverage-lab.yml   # 기획서 기반 블랙박스 커버리지 실험(원본 + 결함 10개 병렬, 채점)
 gh workflow run explore-target.yml -f repository=<owner/repo> -f req=REQ-001   # 다른 저장소의 웹앱을 CI에서 띄워 블랙박스 검증 (대상에 qa.config.mjs + requirements/ 필요)
 ```
 
