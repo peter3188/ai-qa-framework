@@ -113,15 +113,21 @@ describe('evaluateExpectations', () => {
       actual: 'heading "/^예약 R-\\d+$/" 2개 (http://shop/cart)',
     })
     expect(
-      one({ countEquals: { target: { role: 'heading', name: '예약 "R-3"', nth: 0 }, count: 1 } }, page(list))
-        ?.passed,
+      one(
+        { countEquals: { target: { role: 'heading', name: '예약 "R-3"', nth: 0 }, count: 1 } },
+        page(list),
+      )?.passed,
     ).toBe(true)
     const title = { role: 'heading', name: '내 예약', nth: 0 }
-    expect(one({ elementState: { target: title, state: 'present' } }, page(list))?.passed).toBe(true)
+    expect(one({ elementState: { target: title, state: 'present' } }, page(list))?.passed).toBe(
+      true,
+    )
     expect(one({ elementState: { target: title, state: 'absent' } }, page(CART))?.passed).toBe(true)
     // Not among the observed elements either: the state comes from the snapshot's [disabled].
     const login = { role: 'button', name: '로그인', nth: 0 }
-    expect(one({ elementState: { target: login, state: 'disabled' } }, page(list))?.passed).toBe(true)
+    expect(one({ elementState: { target: login, state: 'disabled' } }, page(list))?.passed).toBe(
+      true,
+    )
   })
 
   it('noChange compares the page before and after the step under test', () => {
