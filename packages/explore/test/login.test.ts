@@ -105,12 +105,13 @@ const LOGIN = {
 }
 
 function environment(login: unknown = LOGIN): ResolvedEnvironment {
+  // `null` = no log-in declared (undefined would take the default).
   const check = checkEnvironment(
     blackboxEnvironmentSchema.parse({
       name: 'local',
       baseUrl: `${BASE}/`,
       accounts: [{ role: 'member', user: 'QA_USER', password: 'QA_PASSWORD' }],
-      login,
+      ...(login === null ? {} : { login }),
     }),
     { denyHostPatterns: [] },
   )
@@ -175,7 +176,7 @@ describe('logIn', () => {
     const result = await logIn(site, environment(broken))
     expect(result.ok).toBe(false)
     expect(result).toMatchObject({ steps: 0 })
-    expect(await logIn(site, environment(undefined))).toEqual({ ok: true, steps: 0 })
+    expect(await logIn(site, environment(null))).toEqual({ ok: true, steps: 0 })
   })
 })
 
