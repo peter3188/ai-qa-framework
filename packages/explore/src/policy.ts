@@ -80,7 +80,11 @@ export function candidates(
     if (FILLABLE.has(element.role)) {
       inputs.forEach((value, k) => {
         const action: BrowserAction = { kind: 'fill', ref: element.ref, value }
-        ;(fills[k] ??= []).push({ action, element, signature: actionSignature(state, action, element) })
+        ;(fills[k] ??= []).push({
+          action,
+          element,
+          signature: actionSignature(state, action, element),
+        })
       })
     } else if (CLICKABLE.has(element.role)) {
       if (!options.allowRisky && isRiskyActionName(element.name)) {
