@@ -182,7 +182,7 @@ LLM 없이(B3) 수용 기준을 브라우저 검증으로 바꾸기 위해, REQ 
 | 입력 영역(`field` + `domain`) | 경계값·동등분할. `integer`·`length` 범위는 AC에서, `html`은 실제 입력란의 `min`/`max`/`maxlength`/`required`에서 | `min-1·min·min+1·중간·max-1·max·max+1·큰 값` + 소수·문자·빈 값. AC가 기대를 정하지 않은 클래스는 행을 만들지 않음 |
 | 결정표(`factors` + `rules`) | 조건 조합 | 2요인까지 전체, 3요인 이상 pairwise(결정적 탐욕 알고리즘). 어떤 규칙도 정하지 않은 조합은 행을 만들지 않음 |
 
-- 기대 검사(명세 오라클): `textVisible`·`textHidden`·`valueEquals`·`urlMatches`·`elementState`·`countEquals`·`noChange`(실행 전후 값 비교)·`labeledValue`(용어→값, 예: 할인 → 3,000원)·`ordered`(숫자 순서). 일관성 오라클: `consistency.afterReload`·`afterBack`.
+- 기대 검사(명세 오라클): `textVisible`·`textHidden`·`valueEquals`·`urlMatches`·`elementState`·`countEquals`·`noChange`(실행 전후 값 비교)·`labeledValue`(용어→값, 예: 할인 → 3,000원)·`ordered`(숫자 순서). 일관성 오라클: `consistency.afterReload`·`afterBack`. 요소를 가리키는 기대(`elementState`·`countEquals`)는 탐색기가 조작할 수 있는 요소(버튼·링크·입력란 등)에서 먼저 찾고, 없으면 aria 스냅샷의 모든 요소 줄(제목·목록 항목·표 칸 등)에서 찾는다(커버리지 실험에서 발견: 전에는 `heading` 대상이 늘 0개로 세어졌다).
 - `unspecified.acceptedIf`: AC가 정하지 않은 입력(예: 소문자 쿠폰)을 화면이 **받아들이면** `spec-question`(기획 확인 필요), 거부하면(보수적 동작) 통과.
 - 단계: `navigate` · `click` · `clickTwice` · `fill` · `press` · `reload` · `back` · `waitFor: { text, timeoutMs }`. `waitFor`는 글자(또는 `/정규식/`)가 aria 스냅샷에 나타날 때까지 기다린다(기본 30초, 최대 5분). 한 판이 시간으로 끝나는 게임처럼 결과 화면이 늦게 나오는 흐름용이며, 재실행·회귀 스펙도 같은 방식으로 기다린다.
 - 실행: 행마다 데이터 초기화(`resetCommand`) → 새 브라우저 컨텍스트 → 준비 → 검증 단계 → 기대 검사. 실패한 행은 같은 방식으로 `maxReplayAttempts`번 다시 실행하고(LLM 없음), **모두 재현된 결정적 실패만 `confirmed`**(ADR-025). 확정된 행은 준비 단계를 하나씩 빼 보며 최소화한다.
