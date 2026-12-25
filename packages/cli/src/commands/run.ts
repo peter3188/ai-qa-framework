@@ -186,9 +186,7 @@ export async function runTests(options: RunOptions): Promise<CommandResult> {
   const projects = config.projects.filter((p) => wants(p.platform))
   const graphs = await readModuleGraphs(options.cwd, projects)
   steps.push(...declaredSteps(projects, report, options, { graphs, ignore: config.impact.ignore }))
-  const npmDirs = [
-    ...new Set([...report.unit.projects, ...report.e2e.projects].map((p) => p.dir)),
-  ]
+  const npmDirs = [...new Set([...report.unit.projects, ...report.e2e.projects].map((p) => p.dir))]
   const known = { npm: npmDirs, all: [...npmDirs, ...config.projects.map((p) => p.dir)] }
   if (options.workspaces) {
     try {

@@ -75,16 +75,30 @@ describe('filterSteps / stepWorkspaces (CI matrix shards)', () => {
   const known = { npm: ['apps/web', 'packages/lib', 'packages/core'], all: [] as string[] }
   known.all = [...known.npm, 'apps/android']
   const mutation: Step[] = [
-    { command: 'npx', args: ['stryker', 'run'], cwd: 'packages/lib', label: 'mutation: packages/lib (all)' },
-    { command: 'npx', args: ['stryker', 'run'], cwd: 'packages/core', label: 'mutation: packages/core (all)' },
-    { command: 'sh', args: ['-c', 'gradle pitest'], cwd: 'apps/android', label: 'mutation: apps/android (android)' },
+    {
+      command: 'npx',
+      args: ['stryker', 'run'],
+      cwd: 'packages/lib',
+      label: 'mutation: packages/lib (all)',
+    },
+    {
+      command: 'npx',
+      args: ['stryker', 'run'],
+      cwd: 'packages/core',
+      label: 'mutation: packages/core (all)',
+    },
+    {
+      command: 'sh',
+      args: ['-c', 'gradle pitest'],
+      cwd: 'apps/android',
+      label: 'mutation: apps/android (android)',
+    },
   ]
 
   it('keeps only the steps of the selected workspaces, in plan order', () => {
-    expect(filterSteps(mutation, ['apps/android', 'packages/lib'], known).map((s) => s.cwd)).toEqual([
-      'packages/lib',
-      'apps/android',
-    ])
+    expect(
+      filterSteps(mutation, ['apps/android', 'packages/lib'], known).map((s) => s.cwd),
+    ).toEqual(['packages/lib', 'apps/android'])
   })
 
   it('a selected workspace with nothing planned gives no step (not an error)', () => {
@@ -94,7 +108,12 @@ describe('filterSteps / stepWorkspaces (CI matrix shards)', () => {
   it('splits the root shadow step into the selected npm workspaces', () => {
     const shadow = planRun(report, 'unit', 'shadow')
     expect(filterSteps(shadow, ['packages/core', 'apps/android'], known)).toEqual([
-      { command: 'npm', args: ['run', 'test:unit'], cwd: 'packages/core', label: 'unit: packages/core (all)' },
+      {
+        command: 'npm',
+        args: ['run', 'test:unit'],
+        cwd: 'packages/core',
+        label: 'unit: packages/core (all)',
+      },
     ])
   })
 
@@ -105,7 +124,11 @@ describe('filterSteps / stepWorkspaces (CI matrix shards)', () => {
   })
 
   it('lists the workspaces a plan runs in (root step expanded), for a matrix', () => {
-    expect(stepWorkspaces(mutation, known.npm)).toEqual(['packages/lib', 'packages/core', 'apps/android'])
+    expect(stepWorkspaces(mutation, known.npm)).toEqual([
+      'packages/lib',
+      'packages/core',
+      'apps/android',
+    ])
     expect(stepWorkspaces(planRun(report, 'unit', 'shadow'), known.npm)).toEqual(known.npm)
     expect(stepWorkspaces([...mutation, mutation[0] as Step], known.npm)).toHaveLength(3)
   })
