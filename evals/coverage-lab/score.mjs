@@ -58,6 +58,14 @@ out(
 out(
   `- 기획 확인 필요: ${base.questions.join(', ') || '없음'} ${questionOk ? '✅ (소문자 쿠폰, 기대대로)' : '❌ REQ-003:AC3 기대'}`,
 )
+const free = find(join(root, 'none'), 'run.json')
+  .map((p) => JSON.parse(readFileSync(p, 'utf8')))
+  .filter((r) => r.mode === 'explore')
+for (const r of free) {
+  out(
+    `- 자유 탐색: ${r.usage.steps}단계 · 상태 ${r.coverage.states} · 전이 ${r.coverage.transitions} · 연속 전이 쌍 ${r.coverage.transitionPairs} · 종료 ${r.stopReason} · 확정 ${r.verdicts.confirmed} · 의심 ${r.verdicts.suspected}`,
+  )
+}
 out()
 out('### 결함 사본')
 out()

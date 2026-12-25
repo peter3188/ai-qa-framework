@@ -8,6 +8,8 @@
 name: coverage-lab
 
 on:
+  push: # TEMP: remove before review
+    branches: [feature/blackbox-coverage-lab]
   workflow_dispatch:
     inputs:
       mutants:
@@ -78,6 +80,10 @@ jobs:
         continue-on-error: true
         env:
           STEPS: ${{ inputs.explore_steps || '60' }}
+          # The made-up service's test account, published in specs/study-room-booking.md §2.
+          # Not a secret; a real target keeps these in GitHub Secrets.
+          LAB_USER: tester
+          LAB_PASSWORD: pass1234
         run: >-
           node --disable-warning=ExperimentalWarning "$GITHUB_WORKSPACE/packages/cli/src/main.ts"
           explore run --env local --max-steps "$STEPS" --out .qa/explore-free --summary "$GITHUB_STEP_SUMMARY"
