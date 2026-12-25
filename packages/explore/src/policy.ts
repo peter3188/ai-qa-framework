@@ -59,7 +59,10 @@ export interface CandidateOptions {
 
 /**
  * Every action the deterministic policy may take on this page, in the order it prefers them:
- * fill each input with each class, then click, then the consistency actions reload and back.
+ * every input with the first input class, then the clicks (they may submit or navigate), then the
+ * remaining classes class by class, then the consistency actions reload and back. Filling every
+ * class of every input first kept a form with several inputs from ever being submitted before
+ * the no-progress limit (evals/coverage-lab).
  */
 export function candidates(
   observation: Observation,
@@ -67,17 +70,18 @@ export function candidates(
   environment: ResolvedEnvironment,
   options: CandidateOptions = {},
 ): { candidates: Candidate[]; skipped: Skipped[] } {
-  const fills: Candidate[] = []
+  /** fills[k]: every input with input class k. */
+  const fills: Candidate[][] = []
   const clicks: Candidate[] = []
   const skipped: Skipped[] = []
   const inputs = options.inputs ?? GENERIC_INPUTS
   for (const element of observation.elements) {
     if (element.disabled) continue
     if (FILLABLE.has(element.role)) {
-      for (const value of inputs) {
+      inputs.forEach((value, k) => {
         const action: BrowserAction = { kind: 'fill', ref: element.ref, value }
-        fills.push({ action, element, signature: actionSignature(state, action, element) })
-      }
+        ;(fills[k] ??= []).push({ action, element, signature: actionSignature(state, action, element) })
+      })
     } else if (CLICKABLE.has(element.role)) {
       if (!options.allowRisky && isRiskyActionName(element.name)) {
         skipped.push({ reason: 'risky-action', detail: `${element.role} "${element.name}"` })
@@ -98,7 +102,8 @@ export function candidates(
     const action: BrowserAction = { kind }
     return { action, signature: actionSignature(state, action) }
   })
-  return { candidates: [...fills, ...clicks, ...meta], skipped }
+  const [first = [], ...rest] = fills
+  return { candidates: [...first, ...clicks, ...rest.flat(), ...meta], skipped }
 }
 
 function resolve(url: string, base: string): string {

@@ -34,23 +34,57 @@ const observation = observationSchema.parse({
 })
 
 describe('candidates (deterministic policy)', () => {
-  it('fills inputs with every generic class first, then clicks, then reload and back', () => {
+  it('fills each input with the first class, then clicks, then the other classes, then reload and back', () => {
     const { candidates: list } = candidates(observation, 's', environment())
     const kinds = list.map((c) => `${c.action.kind}:${'ref' in c.action ? c.action.ref : ''}`)
     expect(kinds).toEqual([
-      ...GENERIC_INPUTS.map(() => 'fill:e4'),
+      'fill:e4',
       'click:e1',
       'click:e3',
       'click:e7',
+      ...GENERIC_INPUTS.slice(1).map(() => 'fill:e4'),
       'reload:',
       'back:',
     ])
-    expect(
-      list.slice(0, GENERIC_INPUTS.length).map((c) => (c.action as { value: string }).value),
-    ).toEqual([...GENERIC_INPUTS])
+    const fills = list.filter((c) => c.action.kind === 'fill')
+    expect(fills.map((c) => (c.action as { value: string }).value)).toEqual([...GENERIC_INPUTS])
     expect(new Set(list.map((c) => c.signature)).size).toBe(list.length)
     expect(list[0]?.signature).toBe('s|fill|spinbutton|수량|text')
     expect(list.at(-1)).toEqual({ action: { kind: 'back' }, signature: 's|back|-|-|' })
+  })
+
+  it('reaches the clicks of a form with many inputs within a few steps (class by class)', () => {
+    // 5 inputs × 10 classes used to come before any click: 50 steps without a new state, so
+    // the run stopped at noProgressLimit (25) on a booking form (evals/coverage-lab).
+    const form = observationSchema.parse({
+      url: 'http://127.0.0.1:3100/reserve',
+      title: 'Reserve',
+      snapshot: '',
+      elements: [
+        ...['이름', '인원', '시간', '쿠폰', '메모'].map((name, i) => ({
+          ref: `e${i + 1}`,
+          role: 'textbox',
+          name,
+        })),
+        { ref: 'e6', role: 'button', name: '예약하기' },
+        { ref: 'e7', role: 'link', name: '내 예약', url: '/my' },
+      ],
+    })
+    const { candidates: list } = candidates(form, 's', environment())
+    const firstClick = list.findIndex((c) => c.action.kind === 'click')
+    expect(firstClick).toBe(5)
+    expect(list.slice(0, 5).map((c) => (c.action as { value: string }).value)).toEqual(
+      Array(5).fill(GENERIC_INPUTS[0]),
+    )
+    // The second class follows the clicks, input by input.
+    expect(list.slice(7, 12).map((c) => 'ref' in c.action && c.action.ref)).toEqual([
+      'e1',
+      'e2',
+      'e3',
+      'e4',
+      'e5',
+    ])
+    expect(list.filter((c) => c.action.kind === 'fill')).toHaveLength(5 * GENERIC_INPUTS.length)
   })
 
   it('skips risky actions and links to other hosts, and says so', () => {
