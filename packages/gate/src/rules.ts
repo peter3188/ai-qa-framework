@@ -280,6 +280,8 @@ export function unmeasuredSources(
 ): string[] {
   return diff
     .filter((f) => f.added.length > 0 && SOURCE.test(f.path) && !CONFIG.test(f.path))
+    // `impact.ignore`: files that select no tests (docs, fixtures with their own workflow).
+    .filter((f) => !impactConfig.ignore.some((glob) => matchesGlob(f.path, glob)))
     .filter((f) => !isTestFile(f.path, impactConfig) && !coverage.has(f.path))
     .filter((f) => {
       const workspace = f.path.split('/').slice(0, 2).join('/')
