@@ -278,16 +278,18 @@ export function unmeasuredSources(
   workspaces: readonly string[],
   impactConfig: ImpactConfig,
 ): string[] {
-  return diff
-    .filter((f) => f.added.length > 0 && SOURCE.test(f.path) && !CONFIG.test(f.path))
-    // `impact.ignore`: files that select no tests (docs, fixtures with their own workflow).
-    .filter((f) => !impactConfig.ignore.some((glob) => matchesGlob(f.path, glob)))
-    .filter((f) => !isTestFile(f.path, impactConfig) && !coverage.has(f.path))
-    .filter((f) => {
-      const workspace = f.path.split('/').slice(0, 2).join('/')
-      return f.path.split('/').length > 2 && !workspaces.includes(workspace)
-    })
-    .map((f) => f.path)
+  return (
+    diff
+      .filter((f) => f.added.length > 0 && SOURCE.test(f.path) && !CONFIG.test(f.path))
+      // `impact.ignore`: files that select no tests (docs, fixtures with their own workflow).
+      .filter((f) => !impactConfig.ignore.some((glob) => matchesGlob(f.path, glob)))
+      .filter((f) => !isTestFile(f.path, impactConfig) && !coverage.has(f.path))
+      .filter((f) => {
+        const workspace = f.path.split('/').slice(0, 2).join('/')
+        return f.path.split('/').length > 2 && !workspaces.includes(workspace)
+      })
+      .map((f) => f.path)
+  )
 }
 
 /** G5: coverage of the lines this change added or modified. */

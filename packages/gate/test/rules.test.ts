@@ -303,11 +303,18 @@ describe('G5: diff coverage', () => {
         added('evals/coverage-lab/score.mjs', { 1: 'console.log(1)' }),
       ].join('\n'),
     )
-    const base = { diff, coverage: coverageOf({ [SRC]: { 1: 1 } }), coverageWorkspaces: ['apps/web'] }
+    const base = {
+      diff,
+      coverage: coverageOf({ [SRC]: { 1: 1 } }),
+      coverageWorkspaces: ['apps/web'],
+    }
     expect(rule(context(base), 'G5').status).toBe('failed')
     const ignored = context({
       ...base,
-      impactConfig: { ...config.impact, ignore: [...config.impact.ignore, 'evals/coverage-lab/**'] },
+      impactConfig: {
+        ...config.impact,
+        ignore: [...config.impact.ignore, 'evals/coverage-lab/**'],
+      },
     })
     expect(rule(ignored, 'G5')).toMatchObject({ status: 'passed', summary: '100% (1/1줄)' })
   })
