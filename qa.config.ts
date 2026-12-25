@@ -1,8 +1,13 @@
 // AI-QA Framework settings. Defaults and their rationale: docs/qa-strategy.md §5.1.
 // Changing a Quality Gate threshold needs its own PR that also updates that document.
-import { defineQaConfig } from '@aqf/core'
+import { defineQaConfig, impactConfigSchema } from '@aqf/core'
 
 export default defineQaConfig({
+  impact: {
+    // evals/coverage-lab is a black-box fixture (a made-up app + scorer), run and scored by
+    // coverage-lab.yml — not unit-tested code. It selects no tests and G5 asks no coverage of it.
+    ignore: [...impactConfigSchema.parse({}).ignore, 'evals/coverage-lab/**'],
+  },
   // Non-npm sample apps (docs/multiplatform.md). CI runs each with `qa run --platform <name>`.
   projects: [
     {
