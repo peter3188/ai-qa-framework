@@ -182,8 +182,10 @@ jobs:
           name: impact
           path: reports/impact
       # Stryker incremental results (stryker.config.json incrementalFile) carried between runs:
-      # unchanged mutants are not re-tested. Saved under a new key every run; PRs restore main's.
-      - uses: actions/cache@v4
+      # unchanged mutants are not re-tested. Restored from this branch or main, saved under a new
+      # key every run — also when the run fails or runs out of time, so the packages that finished
+      # are not mutated again next time (a first full run can take longer than the step limit).
+      - uses: actions/cache/restore@v4
         with:
           path: |
             packages/*/reports/mutation/stryker-incremental.json
@@ -194,7 +196,16 @@ jobs:
             stryker-incremental-main-
       # PRs mutate only the changed files (fast); pushes to main mutate everything.
       - name: qa run mutation
+        # Below the job limit so the cache is still saved when a full run is too slow.
+        timeout-minutes: 50
         run: npm run qa -- run mutation --platform npm --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}"
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            packages/*/reports/mutation/stryker-incremental.json
+            apps/*/reports/mutation/stryker-incremental.json
+          key: stryker-incremental-${{ github.ref_name }}-${{ github.run_id }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
