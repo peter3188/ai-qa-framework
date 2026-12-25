@@ -1,4 +1,4 @@
-# Black-box coverage experiment (evals/coverage-lab, docs/blackbox-qa.md §10.3).
+# Black-box coverage experiment (evals/coverage-lab, docs/blackbox-qa.md §10.7).
 #
 # A made-up product (study-room booking) was specified in evals/coverage-lab/specs/, implemented in
 # site/ from that spec only, and turned into requirements/ with qa-checks. This workflow serves the

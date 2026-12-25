@@ -5,6 +5,7 @@
 //   node mutants.mjs <id|none> <out-dir>      node mutants.mjs --list
 import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 /** expect: 이 결함이 들어가면 'confirmed'가 나와야 하는 REQ:AC (기획서에서 도출, README 표 참고). */
 export const MUTANTS = {
@@ -101,7 +102,10 @@ function apply(id, out) {
   )
 }
 
-if (process.argv[2] === '--list') {
+const main = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+if (!main) {
+  // imported by score.mjs
+} else if (process.argv[2] === '--list') {
   console.log(JSON.stringify(Object.keys(MUTANTS)))
 } else if (process.argv[2]) {
   apply(process.argv[2], process.argv[3] ?? '/tmp/coverage-lab-site')
