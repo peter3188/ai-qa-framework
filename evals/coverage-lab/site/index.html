@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>스터디룸 예약 — 로그인</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-page="login">
+    <main>
+      <h1>스터디룸 예약</h1>
+      <form id="login" novalidate>
+        <label>아이디 <input id="id" autocomplete="off" /></label>
+        <label>비밀번호 <input id="pw" type="password" /></label>
+        <button id="login-btn" type="submit">로그인</button>
+        <p id="msg" role="alert"></p>
+      </form>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

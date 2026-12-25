@@ -36,7 +36,7 @@
 | B3 | 명세 기반 테스트 | `design` 모드, 기법별 후보 생성, 명세·일관성 오라클, 판정 5종, Replayer·최소화 | 2주 | B2 | 완료 (#34) — 탐지율 80%, 대조군 오탐 0 |
 | B4 | LLM 탐색 | LLM 정책, `explore` 모드(차터·투어·오류 추정), 토큰 예산, resume | 2주 | B3 | PR 검토 중 (#41) — LLM 탐지율 85% vs 결정적 80%, 기본값은 결정적 유지 |
 | B5 | 회귀 전환 | `promote`(INC 초안·Playwright 회귀 스펙·기획 확인 Issue), 판정 → `TestRunResult` → 추적성 | 1.5주 | B3 | 완료 (#37 → #38) |
-| B6 | 운영 연동 | `explore.yml` nightly, 대시보드 섹션, Playwright MCP 어댑터, G11·G12(warn) | 1.5주 | B4, B5 | 진행 중 — nightly 기록·대시보드·G11/G12 PR 검토, MCP 어댑터 보류 |
+| B6 | 운영 연동 | `explore.yml` nightly, 대시보드 섹션, Playwright MCP 어댑터, G11·G12(warn) | 1.5주 | B4, B5 | 구현 완료 — DoD(nightly 2주) 판정 대기(2027-01-03 무렵), MCP 어댑터 보류 |
 
 ---
 
@@ -366,6 +366,7 @@ DoD: nightly 평가가 2주 연속 `docs/blackbox-qa.md` §10.4 기준을 만족
 - **보류 — `playwright-mcp` 어댑터**: 재현 확인(ADR-025)과 안전 차단(ADR-026)은 in-process 드라이버가 맡아야 해서, MCP 어댑터는 탐색 중 행동만 바꾼다. 지금 필요한 사용자가 없고 CLI 번들에서 빼는 구성이 커서 후속으로 둔다. 시작 조건: MCP 호스트 안에서 탐색하려는 요구가 생길 때.
 - **보류 — 스테이징 대상**: 사용자 결정 대기(`docs/blackbox-qa.md` §14.2).
 - DoD는 nightly 기록이 쌓인 뒤 판정한다(2주).
+- **외부 대상·커버리지 실험** (2026-12-22~25): `explore-target.yml`로 다른 저장소 웹앱 검증(첫 적용: 돌잔치 웹게임, 12행 통과). `evals/coverage-lab`으로 처음 보는 기획서에서 도입 절차 전체를 검증(결함 10/10 검출, 원본 오탐 0, `docs/blackbox-qa.md` §10.7). 남은 공백: 자유 탐색 전 로그인(`accounts`)이 구현되지 않음.
 
 ## 리스크와 대응
 
