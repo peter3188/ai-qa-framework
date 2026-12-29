@@ -65,6 +65,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       ios: ${{ steps.ios.outputs.selected }}
+      mutation: ${{ steps.mutation.outputs.workspaces }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -100,6 +101,17 @@ jobs:
           else
             echo "selected=false" >> "$GITHUB_OUTPUT"
           fi
+      # One mutation job per workspace (the `mutation` matrix): a full run on main took 70+ min in
+      # one job (Dec 2026); in parallel it takes as long as the slowest workspace (cli, ~18 min).
+      - name: Plan mutation workspaces (qa run --list-workspaces)
+        id: mutation
+        env:
+          SCOPE: ${{ github.event_name == 'pull_request' && 'changed' || 'all' }}
+        run: |
+          list=$(npm run -s qa -- run mutation --platform npm --scope "$SCOPE" --list-workspaces)
+          echo "$list"
+          node -e 'if (!Array.isArray(JSON.parse(process.argv[1]))) process.exit(1)' "$list"
+          echo "workspaces=$list" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: impact
@@ -184,11 +196,18 @@ jobs:
           retention-days: 14
 
   mutation:
-    name: mutation (stryker)
+    name: mutation (${{ matrix.workspace }})
     needs: impact
+    # Nothing to mutate (no source change in an npm workspace): skipped, which G0 counts as passed.
+    if: needs.impact.outputs.mutation != '[]'
     runs-on: ubuntu-latest
-    # A full run on main grew past 40 min (Dec 2026); the incremental cache below keeps it short.
-    timeout-minutes: 60
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: ${{ fromJSON(needs.impact.outputs.mutation) }}
+    env:
+      WORKSPACE: ${{ matrix.workspace }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -202,35 +221,33 @@ jobs:
         with:
           name: impact
           path: reports/impact
-      # Stryker incremental results (stryker.config.json incrementalFile) carried between runs:
-      # unchanged mutants are not re-tested. Restored from this branch or main, saved under a new
-      # key every run — also when the run fails or runs out of time, so the packages that finished
-      # are not mutated again next time (a first full run can take longer than the step limit).
+      # Stryker incremental results (stryker.config.json incrementalFile) carried between runs, per
+      # workspace: unchanged mutants are not re-tested. Saved even when the run fails or times out.
       - uses: actions/cache/restore@v4
         with:
-          path: |
-            packages/*/reports/mutation/stryker-incremental.json
-            apps/*/reports/mutation/stryker-incremental.json
-          key: stryker-incremental-${{ github.ref_name }}-${{ github.run_id }}
+          path: ${{ matrix.workspace }}/reports/mutation/stryker-incremental.json
+          key: stryker-incremental-${{ github.ref_name }}-${{ matrix.workspace }}-${{ github.run_id }}
           restore-keys: |
-            stryker-incremental-${{ github.ref_name }}-
-            stryker-incremental-main-
+            stryker-incremental-${{ github.ref_name }}-${{ matrix.workspace }}-
+            stryker-incremental-main-${{ matrix.workspace }}-
       # PRs mutate only the changed files (fast); pushes to main mutate everything.
       - name: qa run mutation
-        # Below the job limit so the cache is still saved when a full run is too slow.
-        timeout-minutes: 50
-        run: npm run qa -- run mutation --platform npm --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}"
+        timeout-minutes: 35
+        run: npm run qa -- run mutation --platform npm --scope "${{ github.event_name == 'pull_request' && 'changed' || 'all' }}" --workspace "$WORKSPACE"
       - if: always()
         uses: actions/cache/save@v4
         with:
-          path: |
-            packages/*/reports/mutation/stryker-incremental.json
-            apps/*/reports/mutation/stryker-incremental.json
-          key: stryker-incremental-${{ github.ref_name }}-${{ github.run_id }}
+          path: ${{ matrix.workspace }}/reports/mutation/stryker-incremental.json
+          key: stryker-incremental-${{ github.ref_name }}-${{ matrix.workspace }}-${{ github.run_id }}
+      - name: Artifact name
+        if: always()
+        id: artifact
+        run: echo "name=mutation-reports-${WORKSPACE//\//-}" >> "$GITHUB_OUTPUT"
+      # Two search paths keep the workspace folder in the artifact (their common root is the repo).
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mutation-reports
+          name: ${{ steps.artifact.outputs.name }}
           path: |
             packages/*/reports/mutation/
             apps/*/reports/mutation/
@@ -569,7 +586,8 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: mutation-reports
+          pattern: mutation-reports-*
+          merge-multiple: true
           path: .
       - uses: actions/download-artifact@v4
         continue-on-error: true

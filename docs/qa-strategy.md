@@ -116,7 +116,7 @@
 
 | 파일 | 트리거 | 내용 |
 |---|---|---|
-| `ci.yml` | `pull_request`, `push: main` | 정적검사 → 영향 분석 → unit/e2e/mutation 병렬 → gate |
+| `ci.yml` | `pull_request`, `push: main` | 정적검사 → 영향 분석 → unit/e2e/mutation 병렬 → gate. mutation은 영향 분석이 고른 npm 워크스페이스마다 잡 하나(`qa run --list-workspaces` → matrix, 워크스페이스별 Stryker incremental 캐시). 고를 것이 없으면 잡을 건너뛴다(G0 통과) |
 | `nightly.yml` | `schedule` (매일 02:23 KST), `workflow_dispatch` | 전체 unit·E2E(chromium)를 병렬 3회 실행 → `qa flaky`로 비교 → "Nightly flaky report" 이슈 갱신 (§5.3). 전체 mutation은 main push, 영향 분석 누락은 shadow 모드 `qa impact verify`가 담당 |
 | `ai-testgen.yml` | PR 라벨 `ai:generate-tests`, `workflow_dispatch` | testgen → 검증 → 대상 브랜치로 별도 PR |
 | `incident.yml` | Issue 라벨 `incident`, `workflow_dispatch`(issue 번호) | INC 문서 + 재현 테스트 초안 → 리뷰 브랜치 + Issue 코멘트 |
